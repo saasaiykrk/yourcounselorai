@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 evals/out/
 .venv/
+
+# The web panel build (made by the deploy from mobile/, see app/web_panel.py)
+app/web_panel_build/

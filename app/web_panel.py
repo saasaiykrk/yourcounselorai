@@ -1,0 +1,66 @@
+"""
+The counsellors' web panel at /web/: the same Flutter app as on the phone, built for the browser
+(`flutter build web`, see .github/workflows/deploy.yml) and served from this origin, so the API needs no CORS.
+It is the app, not a separate product: sign-in, consults, reports, history, calendar, knowledge and account
+all go through the same /v1 endpoints and the same checks (the cleaner runs in the browser, inspect() on the
+server). The build is not in git; without it /web/ answers 404.
+"""
+from __future__ import annotations
+
+import pathlib
+from collections.abc import Callable
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import RedirectResponse, Response
+
+WEB_DIR = pathlib.Path(__file__).parent / "web_panel_build"
+
+_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript",
+          ".wasm": "application/wasm", ".json": "application/json", ".css": "text/css", ".png": "image/png",
+          ".ico": "image/x-icon", ".svg": "image/svg+xml", ".ttf": "font/ttf", ".otf": "font/otf",
+          ".woff2": "font/woff2", ".frag": "application/octet-stream", ".bin": "application/octet-stream",
+          ".txt": "text/plain; charset=utf-8"}
+
+RAZORPAY = ("https://checkout.razorpay.com", "https://api.razorpay.com", "https://lumberjack.razorpay.com")
+# Flutter draws text itself; for a character our bundled fonts lack it fetches a Noto fallback from here.
+GOOGLE_FONTS = "https://fonts.gstatic.com"
+
+
+def headers(supabase_url: str) -> dict:
+    supabase = [supabase_url, supabase_url.replace("https://", "wss://", 1)] if supabase_url else []
+    connect = " ".join(["'self'", *supabase, *RAZORPAY, GOOGLE_FONTS])
+    return {
+        "Content-Security-Policy": (
+            "default-src 'self'; "
+            # 'wasm-unsafe-eval': Flutter's renderer (CanvasKit) is WebAssembly. No eval, no inline scripts.
+            f"script-src 'self' 'wasm-unsafe-eval' {RAZORPAY[0]}; "
+            "style-src 'self' 'unsafe-inline'; "     # Flutter sets element styles at runtime
+            f"font-src 'self' data: {GOOGLE_FONTS}; img-src 'self' data: blob:; "
+            f"connect-src {connect}; worker-src 'self' blob:; "
+            # Education pages (/learn/, this origin) and Razorpay's checkout open in frames.
+            f"frame-src 'self' {RAZORPAY[0]} {RAZORPAY[1]}; "
+            f"object-src 'none'; base-uri 'self'; form-action 'self' {RAZORPAY[1]}; frame-ancestors 'none'"),
+        # Never cache: a new deploy must reach every open browser at its next load.
+        "Cache-Control": "no-cache",
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+        "X-Robots-Tag": "noindex, nofollow",
+    }
+
+
+def install(app: FastAPI, supabase_url: Callable[[], str], web_dir: pathlib.Path | None = None) -> None:
+    root = (web_dir or WEB_DIR).resolve()
+
+    @app.get("/web", include_in_schema=False)
+    def web_panel_root():
+        return RedirectResponse("/web/", status_code=308)
+
+    @app.get("/web/{path:path}", include_in_schema=False)
+    def web_panel(path: str = ""):
+        file = (root / (path or "index.html")).resolve()
+        if not file.is_relative_to(root) or not file.is_file():
+            raise HTTPException(404, "not found")
+        media = _TYPES.get(file.suffix.lower())
+        if media is None:
+            raise HTTPException(404, "not found")
+        return Response(file.read_bytes(), media_type=media, headers=headers(supabase_url()))

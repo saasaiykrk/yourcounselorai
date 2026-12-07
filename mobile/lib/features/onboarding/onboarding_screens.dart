@@ -110,7 +110,7 @@ class WelcomeScreen extends StatelessWidget {
               children: [
                 _Promise(
                   icon: Icons.lock_outline_rounded,
-                  title: 'Client identities stay on your phone.',
+                  title: 'Client identities stay on your device.',
                   text: ' Names and numbers are removed before anything is sent.',
                 ),
                 SizedBox(height: 16),

@@ -166,6 +166,19 @@ ADDON_JS = """
   var LINKS = __LINKS__;
   var CAN_PRINT = __PRINT__;
   var NOTE = __NOTE__;
+  // 0. Inside the web panel (/web/ on this same server, which shows these pages in a frame): a locked
+  //    print button asks the panel to offer the purchase, as the app does. Unlocked, the module's own
+  //    print window opens, as in any browser.
+  if (!CAN_PRINT && !window.YCApp && window.parent !== window) {
+    try {
+      var top = window.parent.location;
+      if (top.origin === location.origin && top.pathname.indexOf("/web/") === 0) {
+        window.YCApp = { postMessage: function (m) {
+          window.parent.postMessage({ yc: String(m), page: location.href }, location.origin);
+        } };
+      }
+    } catch (e) { /* framed by another site: no bridge */ }
+  }
   // 1. Links to other pages by file name -> the signed page link.
   function relink(root) {
     (root || document).querySelectorAll("a[href]").forEach(function (a) {
@@ -252,7 +265,8 @@ PAGE_HEADERS = {
     "Content-Security-Policy": ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' "
                                 "https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; "
                                 "img-src 'self' data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; "
-                                "frame-ancestors 'none'"),
+                                # Framed only by this server's own web panel (/web/).
+                                "frame-ancestors 'self'"),
 }
 
 

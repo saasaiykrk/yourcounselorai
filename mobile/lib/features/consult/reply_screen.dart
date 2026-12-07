@@ -92,7 +92,7 @@ class _ReplyScreenState extends ConsumerState<ReplyScreen> {
           icon: Icons.chat_bubble_outline_rounded,
           tone: Tone.neutral,
           title: 'No reply to show',
-          message: 'Replies are never stored on this phone. Start a new consult.',
+          message: 'Replies are never stored on this device. Start a new consult.',
           actions: [FilledButton(onPressed: _newConsult, child: const Text('New consult'))],
         ),
       );

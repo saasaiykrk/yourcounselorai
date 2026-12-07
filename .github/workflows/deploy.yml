@@ -1,8 +1,8 @@
 name: deploy
-# CD for the backend (API + /admin web page): after `ci` passes on main, build
-# and roll out the new Cloud Run revision, then check /health. Only runs when
-# backend files changed (app/, skill/, shared/, requirements.txt, Dockerfile,
-# .gcloudignore); the mobile app is released separately by its owner. No keys are stored in GitHub: the job
+# CD for the backend (API + /admin web page + the counsellors' web panel at /web/): after `ci` passes on main,
+# build the web panel from mobile/ (Flutter, for the browser), build and roll out the new Cloud Run revision,
+# then check /health and /web/. Only runs when backend or app files changed (app/, skill/, shared/, mobile/,
+# requirements.txt, Dockerfile, .gcloudignore); the phone app itself is released separately by its owner. No keys are stored in GitHub: the job
 # signs in to Google Cloud with Workload Identity Federation, which only trusts
 # this repository's main branch. Setup and rollback: docs/DEPLOY.md.
 #
@@ -70,11 +70,28 @@ jobs:
           fi
           CHANGED=$(git diff --name-only HEAD^1 HEAD)
           echo "$CHANGED"
-          if echo "$CHANGED" | grep -qE '^(app/|skill/|shared/|requirements\.txt$|Dockerfile$|\.gcloudignore$)'; then
+          if echo "$CHANGED" | grep -qE '^(app/|skill/|shared/|mobile/|requirements\.txt$|Dockerfile$|\.gcloudignore$)'; then
             echo "backend=true" >> "$GITHUB_OUTPUT"
           else
             echo "backend=false" >> "$GITHUB_OUTPUT"; echo "No backend changes: nothing to deploy."
           fi
+
+      # The counsellors' web panel: the same app, built for the browser and served by the API at /web/
+      # (app/web_panel.py). Fonts and the renderer are bundled (no CDN); the build is not kept in git.
+      - uses: subosito/flutter-action@v2
+        if: steps.changes.outputs.backend == 'true'
+        with:
+          flutter-version: "3.47.5"
+          channel: stable
+      - name: Build the web panel
+        if: steps.changes.outputs.backend == 'true'
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter build web --release --base-href /web/ --no-web-resources-cdn --no-wasm-dry-run \
+            --dart-define-from-file=config/live.json
+          rm -rf ../app/web_panel_build && cp -r build/web ../app/web_panel_build
+          test -s ../app/web_panel_build/main.dart.js
 
       - uses: google-github-actions/auth@v2
         if: steps.changes.outputs.backend == 'true'
@@ -126,6 +143,7 @@ jobs:
           if problems:
               sys.exit("Smoke test failed: " + ", ".join(problems))
           PY
+          curl -fsS "$URL/web/" | grep -q flutter_bootstrap.js || { echo "::error::$URL/web/ is not serving the web panel"; exit 1; }
 
       - name: Roll back if the smoke test failed
         if: failure() && env.PREV != ''

@@ -229,7 +229,7 @@ class _CaseField extends StatelessWidget {
               children: [
                 const Icon(Icons.lock_outline_rounded, size: 15, color: AppColors.muted),
                 const SizedBox(width: 6),
-                const Expanded(child: Text('Never stored on this phone', style: AppText.caption)),
+                const Expanded(child: Text('Never stored on this device', style: AppText.caption)),
                 ValueListenableBuilder(
                   valueListenable: controller,
                   builder: (_, value, _) => Text('${value.text.length} / 12,000', style: AppText.caption),

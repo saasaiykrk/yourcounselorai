@@ -207,7 +207,7 @@ class _OwnKeyScreenState extends ConsumerState<OwnKeyScreen> {
                   icon: Icons.lock_outline_rounded,
                   text:
                       'Your key is checked with Anthropic, stored encrypted on our server and never shown again — only '
-                      'its last 4 characters. It is never stored on this phone. Case text is still cleaned of '
+                      'its last 4 characters. It is never stored on this device. Case text is still cleaned of '
                       'identifiers before anything is sent.',
                 ),
               ],

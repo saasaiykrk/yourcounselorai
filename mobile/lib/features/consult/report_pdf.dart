@@ -9,6 +9,7 @@ library;
 
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/pdf.dart';
@@ -17,6 +18,7 @@ import 'package:printing/printing.dart';
 
 import '../../core/api/api_models.dart';
 import '../../core/content/safety_content.dart';
+import '../../core/web/web_bridge.dart';
 
 // --- markdown → blocks ----------------------------------------------------------------
 
@@ -505,8 +507,7 @@ Future<Uint8List> buildReportPdf(ConsultReply reply, {required DateTime generate
 typedef ReportPdfExporter = Future<void> Function(Uint8List bytes, String fileName);
 
 /// Opens the system "Save as PDF / Print" screen: the clinician chooses where the
-/// file goes, and the app itself keeps no copy.
+/// file goes, and the app itself keeps no copy. In the web panel the browser downloads it.
 final reportPdfExporterProvider = Provider<ReportPdfExporter>(
-  (ref) =>
-      (bytes, fileName) => Printing.layoutPdf(onLayout: (_) async => bytes, name: fileName),
+  (ref) => kIsWeb ? downloadPdf : (bytes, fileName) => Printing.layoutPdf(onLayout: (_) async => bytes, name: fileName),
 );

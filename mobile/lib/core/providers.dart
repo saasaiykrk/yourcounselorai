@@ -2,6 +2,7 @@
 /// current [AppMode]. Tests override these providers with fakes.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -72,7 +73,11 @@ final billingRepositoryProvider = Provider<BillingRepository>(
 );
 
 final paymentGatewayProvider = Provider<PaymentGateway>(
-  (ref) => AppConfig.previewMode ? const UnsupportedPaymentGateway() : RazorpayGateway(),
+  (ref) => AppConfig.previewMode
+      ? const UnsupportedPaymentGateway()
+      : kIsWeb
+      ? const RazorpayWebGateway()
+      : RazorpayGateway(),
 );
 
 /// Credits, plans, own-key status and notices. Re-read after a report or a purchase.

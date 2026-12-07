@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import 'core/auth/auth_service.dart';
 import 'core/config.dart';
 import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
+import 'core/web/web_frame.dart';
 import 'router.dart';
 
 Future<void> main() async {
@@ -34,6 +36,8 @@ class YourCounselorApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       routerConfig: router,
+      // The web panel on a wide screen: the app in a centred column, so lines stay readable.
+      builder: kIsWeb ? (context, child) => WebFrame(child: child ?? const SizedBox.shrink()) : null,
     );
   }
 }
