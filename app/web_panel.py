@@ -10,9 +10,6 @@ from __future__ import annotations
 import pathlib
 from collections.abc import Callable
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import RedirectResponse, Response
-
 WEB_DIR = pathlib.Path(__file__).parent / "web_panel_build"
 
 _TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript",
@@ -48,7 +45,11 @@ def headers(supabase_url: str) -> dict:
     }
 
 
-def install(app: FastAPI, supabase_url: Callable[[], str], web_dir: pathlib.Path | None = None) -> None:
+def install(app, supabase_url: Callable[[], str], web_dir: pathlib.Path | None = None) -> None:
+    # FastAPI is imported here, so the headers above can be tested with the standard library only (CI's first step).
+    from fastapi import HTTPException
+    from fastapi.responses import RedirectResponse, Response
+
     root = (web_dir or WEB_DIR).resolve()
 
     @app.get("/web", include_in_schema=False)
