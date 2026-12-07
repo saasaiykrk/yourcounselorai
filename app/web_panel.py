@@ -1,9 +1,10 @@
 """
-The counsellors' web panel at /web/: the same Flutter app as on the phone, built for the browser
+The counsellors' web panel at /yc-app/: the same Flutter app as on the phone, built for the browser
 (`flutter build web`, see .github/workflows/deploy.yml) and served from this origin, so the API needs no CORS.
 It is the app, not a separate product: sign-in, consults, reports, history, calendar, knowledge and account
 all go through the same /v1 endpoints and the same checks (the cleaner runs in the browser, inspect() on the
-server). The build is not in git; without it /web/ answers 404.
+server). The build is not in git; without it /yc-app/ answers 404.
+It was first published at /web/, which now redirects here.
 """
 from __future__ import annotations
 
@@ -11,6 +12,8 @@ import pathlib
 from collections.abc import Callable
 
 WEB_DIR = pathlib.Path(__file__).parent / "web_panel_build"
+PREFIX = "/yc-app"          # the address; the Flutter build is made with --base-href /yc-app/ (deploy.yml)
+OLD_PREFIX = "/web"         # the first address, kept as a redirect
 
 _TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript",
           ".wasm": "application/wasm", ".json": "application/json", ".css": "text/css", ".png": "image/png",
@@ -52,11 +55,17 @@ def install(app, supabase_url: Callable[[], str], web_dir: pathlib.Path | None =
 
     root = (web_dir or WEB_DIR).resolve()
 
-    @app.get("/web", include_in_schema=False)
+    @app.get(PREFIX, include_in_schema=False)
     def web_panel_root():
-        return RedirectResponse("/web/", status_code=308)
+        return RedirectResponse(PREFIX + "/", status_code=308)
 
-    @app.get("/web/{path:path}", include_in_schema=False)
+    # Links to the first address (/web/) still work.
+    @app.get(OLD_PREFIX, include_in_schema=False)
+    @app.get(OLD_PREFIX + "/{path:path}", include_in_schema=False)
+    def web_panel_old(path: str = ""):
+        return RedirectResponse(PREFIX + "/", status_code=308)
+
+    @app.get(PREFIX + "/{path:path}", include_in_schema=False)
     def web_panel(path: str = ""):
         file = (root / (path or "index.html")).resolve()
         if not file.is_relative_to(root) or not file.is_file():

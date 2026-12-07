@@ -33,7 +33,7 @@ const kPrivacyDoc = InfoDoc(
       'On Android, screenshots and screen recording are blocked on case screens. On iPhone, the app is '
           'blurred in the app switcher.',
       'Phone backups are off for the app, and no crash-reporting or analytics tools are used.',
-      'In the web panel (app.yourcounselor.in/web) the same checks run in your browser. Case text and replies '
+      'In the web panel (app.yourcounselor.in/yc-app) the same checks run in your browser. Case text and replies '
           'stay only in the open tab and are gone when you sign out or close it. A browser cannot block '
           'screenshots, so use the web panel only on your own computer, and sign out when you finish.',
     ]),

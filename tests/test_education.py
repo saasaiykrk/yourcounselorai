@@ -175,7 +175,7 @@ class ApiTests(unittest.TestCase):
         self.assertIn("var CAN_PRINT = true;", page.text)
         self.assertIn('"subscriptionActive": true', page.text)
         self.assertIn('"name": "Dev clinician"', page.text, "the viewer's name for the watermark")
-        # Framed only by this server's own web panel (/web/), never by another site.
+        # Framed only by this server's own web panel (/yc-app/), never by another site.
         self.assertIn("frame-ancestors 'self'", page.headers["content-security-policy"])
         self.assertEqual(page.headers["cache-control"], "private, no-store")
         pdf = self.get(next(p for p in pages if p["kind"] == "handout")["url"])
