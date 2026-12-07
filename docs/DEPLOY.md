@@ -310,8 +310,8 @@ currency, and /admin → Payments shows ₹ and $ totals separately. No migratio
    request). Until it is approved, a dollar checkout fails, so leave the rate at 0.
 2. /admin → Pricing Plans → set the rate (e.g. 85) → Save.
 
-## Web panel for counsellors (https://app.yourcounselor.in/web/)
-The same app as on the phone, built for the browser and served by the API at `/web/` (`app/web_panel.py`). Every
+## Web panel for counsellors (https://app.yourcounselor.in/yc-app)
+The same app as on the phone, built for the browser and served by the API at `/yc-app/` (`app/web_panel.py`; the first address, `/web/`, redirects there). Every
 deploy builds it from `mobile/` (deploy workflow, "Build the web panel"), so a merge that changes the app also
 updates the panel. Counsellors sign in with the same email code and see the same consults, reports, history,
 calendar, knowledge pages and account. No database migration or new secret is needed.

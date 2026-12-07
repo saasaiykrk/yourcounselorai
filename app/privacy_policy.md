@@ -62,7 +62,7 @@ We may disclose information if required by law.
 - Data is encrypted in transit (HTTPS).
 - Clients' booking details and API keys are encrypted at rest (AES-256-GCM).
 - On the phone, case text is kept in memory only and never saved. Screenshots are blocked on case screens, and app backups are off.
-- In the web panel (https://app.yourcounselor.in/web/), case text and replies are kept only in the open browser tab, never saved, and gone when you sign out or close it. The browser keeps only your sign-in, so you stay signed in until you sign out. Browsers cannot block screenshots, so use the web panel on your own computer.
+- In the web panel (https://app.yourcounselor.in/yc-app), case text and replies are kept only in the open browser tab, never saved, and gone when you sign out or close it. The browser keeps only your sign-in, so you stay signed in until you sign out. Browsers cannot block screenshots, so use the web panel on your own computer.
 - Administrator access to consults is limited to safety review, and every access is recorded.
 
 ## 6. How long we keep it

@@ -1,4 +1,4 @@
-"""The counsellors' web panel at /web/ (app/web_panel.py): the Flutter build is served from this origin with a
+"""The counsellors' web panel at /yc-app/ (app/web_panel.py): the Flutter build is served from this origin with a
 strict CSP, nothing outside the build can be read, and the education pages it frames only talk to it."""
 import importlib.util
 import pathlib
@@ -19,10 +19,11 @@ class WebPanelHeaderTests(unittest.TestCase):
 
     def test_web_is_not_a_booking_link_name(self):
         self.assertIn("web", booking.RESERVED_SLUGS)
+        self.assertIn("yc-app", booking.RESERVED_SLUGS)
 
     def test_education_pages_bridge_only_to_the_panel_and_only_when_locked(self):
         page = education.ADDON_JS
-        self.assertIn('top.pathname.indexOf("/web/") === 0', page)
+        self.assertIn('top.pathname.indexOf("/yc-app/") === 0', page)
         self.assertIn("if (!CAN_PRINT && !window.YCApp && window.parent !== window)", page)
         self.assertIn("window.parent.postMessage({ yc: String(m), page: location.href }, location.origin)", page)
         self.assertIn("frame-ancestors 'self'", education.PAGE_HEADERS["Content-Security-Policy"])
@@ -50,21 +51,26 @@ class WebPanelRouteTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_index_and_files_are_served_with_the_csp(self):
-        r = self.client.get("/web/")
+        r = self.client.get("/yc-app/")
         self.assertEqual(r.status_code, 200)
         self.assertIn("YourCounselor", r.text)
         self.assertIn("wasm-unsafe-eval", r.headers["content-security-policy"])
         self.assertEqual(r.headers["cache-control"], "no-cache")
-        js = self.client.get("/web/main.dart.js")
+        js = self.client.get("/yc-app/main.dart.js")
         self.assertEqual(js.status_code, 200)
         self.assertTrue(js.headers["content-type"].startswith("text/javascript"))
 
     def test_bare_path_redirects(self):
-        r = self.client.get("/web", follow_redirects=False)
-        self.assertEqual((r.status_code, r.headers["location"]), (308, "/web/"))
+        r = self.client.get("/yc-app", follow_redirects=False)
+        self.assertEqual((r.status_code, r.headers["location"]), (308, "/yc-app/"))
+
+    def test_the_first_address_redirects_to_the_new_one(self):
+        for path in ("/web", "/web/", "/web/main.dart.js"):
+            r = self.client.get(path, follow_redirects=False)
+            self.assertEqual((r.status_code, r.headers["location"]), (308, "/yc-app/"), path)
 
     def test_nothing_outside_the_build_or_of_unknown_type(self):
-        for path in ("/web/../secret.txt", "/web/%2e%2e/secret.txt", "/web/missing.js", "/web/assets/notes.unknown"):
+        for path in ("/yc-app/../secret.txt", "/yc-app/%2e%2e/secret.txt", "/yc-app/missing.js", "/yc-app/assets/notes.unknown"):
             self.assertEqual(self.client.get(path).status_code, 404, path)
 
 
