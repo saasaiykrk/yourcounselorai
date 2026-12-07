@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import '../api/billing_models.dart';
+import '../web/web_bridge.dart';
 
 /// What Razorpay's checkout reported. This is never proof of payment: the app sends it to the
 /// server, which checks the signature and asks Razorpay itself before granting anything.
@@ -91,7 +92,18 @@ class RazorpayGateway implements PaymentGateway {
   }
 }
 
-/// Where payments can't run (preview, web). Never pretends a payment happened.
+/// Razorpay Standard Checkout in the browser (the web panel). Holds only the public key id from the server.
+class RazorpayWebGateway implements PaymentGateway {
+  const RazorpayWebGateway();
+
+  @override
+  bool get supported => kIsWeb;
+
+  @override
+  Future<CheckoutResult> open(CheckoutDetails details) => razorpayWebCheckout(details);
+}
+
+/// Where payments can't run (preview, desktop). Never pretends a payment happened.
 class UnsupportedPaymentGateway implements PaymentGateway {
   const UnsupportedPaymentGateway();
 

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
@@ -9,6 +10,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/education/education_repository.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/web/web_bridge.dart';
 import 'print_unlock.dart';
 
 /// Where a tap inside a page goes.
@@ -56,8 +58,88 @@ class EducationReaderScreen extends StatelessWidget {
   final PrintOffer? offer;
 
   @override
-  Widget build(BuildContext context) =>
-      page.kind == 'handout' ? _PdfHandoutView(page: page, offer: offer) : _WebPageView(page: page, offer: offer);
+  Widget build(BuildContext context) => page.kind == 'handout'
+      ? (kIsWeb ? _BrowserHandoutView(page: page, offer: offer) : _PdfHandoutView(page: page, offer: offer))
+      : (kIsWeb ? _FramedPageView(page: page, offer: offer) : _WebPageView(page: page, offer: offer));
+}
+
+/// The web panel: the page in a frame. Unlocked, the module's own print buttons open its print window
+/// as in any browser; locked, they ask for the purchase and the frame reloads once it is paid.
+class _FramedPageView extends ConsumerStatefulWidget {
+  const _FramedPageView({required this.page, this.offer});
+
+  final EducationPage page;
+  final PrintOffer? offer;
+
+  @override
+  ConsumerState<_FramedPageView> createState() => _FramedPageViewState();
+}
+
+class _FramedPageViewState extends ConsumerState<_FramedPageView> {
+  int _loads = 0;
+
+  Future<void> _buy(Uri? current) async {
+    final slug = pageSlug(current) ?? widget.page.slug;
+    final page = slug == widget.page.slug
+        ? widget.page
+        : EducationPage(slug: slug, title: widget.page.title, kind: 'module', url: current.toString());
+    if (await unlockPrinting(context, ref, page, widget.offer) && mounted) setState(() => _loads++);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(widget.page.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+    body: educationFrame(url: Uri.parse(widget.page.url), onBuy: _buy, key: ValueKey(_loads)),
+  );
+}
+
+/// The web panel's Case History PDF: the browser's own PDF viewer once printing is unlocked (it prints and
+/// saves). Locked, only the purchase is offered: a browser viewer can't show a PDF without allowing a save.
+class _BrowserHandoutView extends ConsumerStatefulWidget {
+  const _BrowserHandoutView({required this.page, this.offer});
+
+  final EducationPage page;
+  final PrintOffer? offer;
+
+  @override
+  ConsumerState<_BrowserHandoutView> createState() => _BrowserHandoutViewState();
+}
+
+class _BrowserHandoutViewState extends ConsumerState<_BrowserHandoutView> {
+  late bool _canPrint = widget.page.canPrint;
+
+  Future<void> _buy() async {
+    if (await unlockPrinting(context, ref, widget.page, widget.offer) && mounted) setState(() => _canPrint = true);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(widget.page.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+    body: _canPrint
+        ? educationFrame(url: Uri.parse(widget.page.url), onBuy: (_) {})
+        : Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'In the web panel this PDF opens once printing is unlocked. '
+                    'You can also read it in the YourCounselor app.',
+                    style: AppText.bodyMuted,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: _buy,
+                    icon: const Icon(Icons.print_outlined),
+                    label: const Text('Print / Save as PDF'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+  );
 }
 
 class _WebPageView extends ConsumerStatefulWidget {

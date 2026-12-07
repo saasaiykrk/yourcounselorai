@@ -23,9 +23,9 @@ class InfoDoc {
 
 const kPrivacyDoc = InfoDoc(
   title: 'How we protect client data',
-  intro: 'YourCounselor is built so that client identities never leave your phone.',
+  intro: 'YourCounselor is built so that client identities never leave your phone or computer.',
   sections: [
-    InfoSection('On your phone', [
+    InfoSection('On your phone or computer', [
       'Before anything is sent, the app removes names, phone numbers, email addresses, ID numbers and '
           'similar identifiers, and shows you what it removed.',
       'Send stays locked until you confirm the case contains no identifiers.',
@@ -33,6 +33,9 @@ const kPrivacyDoc = InfoDoc(
       'On Android, screenshots and screen recording are blocked on case screens. On iPhone, the app is '
           'blurred in the app switcher.',
       'Phone backups are off for the app, and no crash-reporting or analytics tools are used.',
+      'In the web panel (app.yourcounselor.in/web) the same checks run in your browser. Case text and replies '
+          'stay only in the open tab and are gone when you sign out or close it. A browser cannot block '
+          'screenshots, so use the web panel only on your own computer, and sign out when you finish.',
     ]),
     InfoSection('On our server', [
       'The server checks the text for identifiers again and refuses it if any are found.',

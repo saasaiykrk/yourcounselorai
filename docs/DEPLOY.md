@@ -310,6 +310,20 @@ currency, and /admin → Payments shows ₹ and $ totals separately. No migratio
    request). Until it is approved, a dollar checkout fails, so leave the rate at 0.
 2. /admin → Pricing Plans → set the rate (e.g. 85) → Save.
 
+## Web panel for counsellors (https://app.yourcounselor.in/web/)
+The same app as on the phone, built for the browser and served by the API at `/web/` (`app/web_panel.py`). Every
+deploy builds it from `mobile/` (deploy workflow, "Build the web panel"), so a merge that changes the app also
+updates the panel. Counsellors sign in with the same email code and see the same consults, reports, history,
+calendar, knowledge pages and account. No database migration or new secret is needed.
+
+- **Payments in the browser** use Razorpay's web checkout with the same key and server checks as the app.
+  Razorpay live mode accepts payments only from websites listed for the account: in the Razorpay Dashboard →
+  Account & Settings → Website and app details, make sure `https://app.yourcounselor.in` is listed.
+- **Different from the phone:** a browser cannot block screenshots (the privacy policy and "How we protect client
+  data" say so); report PDFs download instead of opening the print screen; the Case History PDF opens once
+  printing is unlocked.
+- **Supabase:** nothing to change (email-code sign-in needs no redirect URL).
+
 ## Google Calendar + Google Meet for bookings: run migration 020 first
 
 Each consultant connects their own Google account in the app (Calendar → Booking settings → **Connect Google

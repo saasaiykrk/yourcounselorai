@@ -34,7 +34,7 @@ SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$")
 # or a name a page may need later.
 RESERVED_SLUGS = {"admin", "api", "book", "manage", "assets", "health", "healthz", "v1", "dev", "static", "help",
                   "learn", "delete-account", "docs", "redoc", "openapi", "privacy", "terms", "status", "app", "www",
-                  "login", "signin", "about", "contact", "support", "pricing", "plans", "favicon", "robots"}
+                  "login", "signin", "about", "contact", "support", "pricing", "plans", "favicon", "robots", "web"}
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[A-Za-z]{2,24}$")
 NAME_RE = re.compile(r"^[^\d<>@{}\[\]\\/|=+*#$%^&_~`\"]{1,40}$")
 # What kind of session an appointment is: one tag, or none. The client picks it on the booking page;

@@ -61,7 +61,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 from typing import Annotated
 
-from . import account_page, ai_admin_api, billing_api, booking_api, byok, db, deid, education, privacy_page, status_page
+from . import account_page, ai_admin_api, billing_api, booking_api, byok, db, deid, education, privacy_page, status_page, web_panel
 from .ai_settings import AiStore, ModelRouter
 from .consultation import ConsultationEngine, ConsultationError, public_view
 from .dev_admin import DevAdminStore, DevConsultationStore, DevHistoryStore
@@ -1087,6 +1087,9 @@ def dev_clean(body: CleanIn):
     return {"redactions": [{"type": x.type, "start": x.start, "end": x.end} for x in r.redactions],
             "warnings": r.warnings, "cleaned": r.text, "is_clean": r.is_clean}
 
+
+# The counsellors' web panel: the app built for the browser (app/web_panel.py).
+web_panel.install(app, _supabase_url)
 
 # Booking pages at the top level (https://<server>/<link name>). Must stay the LAST route: everything above matches first.
 booking_api.install_short_links(app)
