@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "status": "DRAFT: verify every number before release and re-check every 6 months",
+  "default_country": "IN",
+  "resources": {
+    "IN": [
+      {"name": "Tele-MANAS (Govt. of India, 24x7, multilingual)", "phone": "14416", "alt_phone": "1-800-891-4416", "use": "all sensitive topics"},
+      {"name": "Emergency", "phone": "112", "use": "immediate danger"},
+      {"name": "Women Helpline", "phone": "181", "use": "domestic violence, abuse of women"},
+      {"name": "Childline", "phone": "1098", "use": "child abuse, children in distress"}
+    ]
+  },
+  "short_line": {
+    "en": "In crisis? Call Tele-MANAS 14416 (free, 24x7) or 112.",
+    "hi": "संकट में हैं? Tele-MANAS 14416 (मुफ़्त, 24x7) या 112 पर कॉल करें।"
+  },
+  "note": "The repo already has an approved crisis-resources list (per the Reel Studio plan). If so, use that list and delete this file."
+}

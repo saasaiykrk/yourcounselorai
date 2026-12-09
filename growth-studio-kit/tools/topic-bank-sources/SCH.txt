@@ -1,0 +1,160 @@
+# Exam stress and study
+Exam stress in school students | Panic before exams | Some stress helps; Too much blocks memory; Breathing resets; Use an exam calm plan | pln | EXAMCALM
+Study timetable that works | Timetables never followed | Realistic blocks; Breaks built in; Review weekly; Use a study timetable | tpl | TIMETABLE
+Forgetting in exams | Mind goes blank | Practise recall; Sleep before exams; Calm start routine; Use a recall practice sheet | wks | BLANK
+Board exam pressure | Class 10 and 12 fear | Boards are one step; Steady revision; Talk about fears; Use a board exam plan | pln | BOARDEXAM
+Homework battles | Fights over homework | Set a fixed time; Break into chunks; Praise effort; Use a homework routine | tpl | HOMEWORK
+Poor marks and self-esteem | "I'm dumb" after a test | Marks aren't intelligence; Find the gap; Small wins; Use a test reflection sheet | wks | MARKS
+Note-making skills | Messy notes | Use simple structures; Mind maps; Review notes; Use a note-making template | tpl | NOTES
+Concentration in class | Mind wanders | Sit in front; Active listening; Movement breaks; Use a focus checklist | chk | FOCUS
+Phones while studying | Distracted by phone | Phone outside room; Timed sessions; Rewards; Use a phone-free study tracker | trk | PHONEOFF
+Reading habits | Kids don't read | Choice matters; Daily 15 minutes; Read together; Use a reading log | trk | READING
+Maths anxiety | Fear of maths | Anxiety, not inability; Practise basics; Ask early; Use a maths confidence ladder | wks | MATHSFEAR
+Revision strategies | Revising too late | Spaced revision; Self-tests; Mix topics; Use a revision planner | tpl | REVISE
+Exam results and parents | Fear of telling parents | Plan the talk; Share effort; Ask for help; Use a results talk script | scr | TELLPARENT
+Cheating pressure | Friends cheat | Know your values; Risks; Ask for help instead; Use a values checklist | chk | HONEST
+Toppers' pressure | Must always rank first | Worth isn't rank; Balance; Talk to someone; Use a pressure release plan | pln | RANKONE
+# Bullying and safety
+Spotting bullying | Child won't say what's wrong | Watch signs; Ask open questions; Believe them; Use a bullying signs checklist | chk | BULLYING
+Cyberbullying | Hurtful messages online | Don't reply; Save evidence; Report and block; Use a cyberbullying action plan | pln | CYBER | S
+Bystander courage | Students watch and do nothing | Small actions help; Tell an adult; Support the target; Use an upstander card | tpl | UPSTANDER
+When your child is the bully | Shock and shame | Stay calm; Understand why; Repair harm; Use a parent action plan | pln | BULLYKID
+Teasing about looks | Body shaming in class | It's not okay; Responses that work; Report it; Use a reply script | scr | LOOKS
+Exclusion and loneliness at school | Child left out | Loneliness hurts; Build one friendship; Join clubs; Use a friendship plan | pln | LEFTOUT
+Safe and unsafe touch | Parents unsure how to teach | Body ownership; Name body parts; Tell a trusted adult; Use a body safety card | tpl | BODYSAFE | S
+School safety for teachers | Teachers miss warning signs | Know the signs; Listen; Follow protocol; Use a teacher safety checklist | chk | WARNSIGNS | S
+Ragging and seniors | Fear of seniors | It's illegal; Know helplines; Tell someone; Use an anti-ragging card | tpl | RAGGING
+Online safety for students | Sharing too much online | Privacy settings; Think before posting; Report strangers; Use an online safety checklist | chk | ONLINE
+Peer pressure | Doing things to fit in | Pressure is common; Say no lines; Choose friends wisely; Use a say-no script | scr | PEERS
+Gossip and rumours | Rumour spread about me | Don't fuel it; Talk to the source; Get adult help; Use a rumour response plan | pln | RUMOURS
+Fights between friends | Best friend stopped talking | Cool down; Repair talk; Accept some endings; Use a friendship repair script | scr | FRIENDFIX
+Self-harm awareness for schools | Students hurting themselves | Notice signs; Stay calm; Refer to counsellor; Use a referral checklist | chk | SELFHARM | S
+Anti-bullying class culture | Bullying keeps returning | Clear rules; Kindness routines; Reporting box; Use a class charter | tpl | KINDCLASS
+# Emotions and wellbeing
+School refusal | Child won't go to school | Anxiety underneath; Gradual return; Teamwork with school; Use a return plan | pln | REFUSAL
+Test anxiety signs | Stomach aches on test days | Body shows anxiety; Validate it; Coping steps; Use a test anxiety worksheet | wks | TESTWORRY
+Anger in students | Outbursts in class | Anger has triggers; Cool-down options; Repair after; Use an anger thermometer | tpl | ANGER
+Sadness in students | Child seems low | Notice changes; Talk gently; Refer if persistent; Use a mood check | chk | LOWMOOD | S
+Mindfulness in classrooms | Restless classes | One-minute practices; Daily routine; Model it; Use a classroom mindfulness card | tpl | MINDFUL
+Self-esteem in students | "I'm not good at anything" | Find strengths; Praise effort; Small challenges; Use a strengths jar | tpl | SELFESTEEM
+Emotional check-ins | Teachers don't know how students feel | Daily mood meter; Quick chats; Act on patterns; Use a mood meter | tpl | MOODMETER
+Stress signs in teens | Teens hide stress | Sleep and appetite changes; Irritability; Ask directly; Use a stress signs list | chk | TEENSTRESS
+Grief in school children | Student lost a parent | Grief looks different; Allow space; Support plan; Use a grief support plan | pln | LOSS | S
+Gratitude practice | Negative class mood | Daily three good things; Gratitude wall; Share stories; Use a gratitude journal | trk | GRATITUDE
+Body image in teens | Teens hate their bodies | Media isn't real; Body does things; Kind self-talk; Use a body image worksheet | wks | BODYTALK
+Perfectionism in students | Rewriting work again and again | Good enough is fine; Time limits; Celebrate tries; Use a perfectionism ladder | wks | GOODENOUGH
+Sleep for students | Tired in class | Teens need more sleep; Screens off; Fixed wake time; Use a sleep tracker | trk | SLEEP
+Coping skills toolbox | Students don't know how to cope | Many tools; Practise when calm; Pick your top 3; Use a coping toolbox | tpl | TOOLBOX
+Help-seeking stigma | "Counsellor is for mad people" | Counselling is for everyone; Confidential; Early help; Use a myths poster | tpl | ASKHELP
+# Learning differences
+Dyslexia signs | Child struggles to read | Not laziness; Early signs; Assessment helps; Use a dyslexia signs checklist | chk | DYSLEXIA
+ADHD in classrooms | Child can't sit still | Brain-based difference; Structure helps; Movement breaks; Use a classroom ADHD strategies card | tpl | ADHDCLASS
+Dyscalculia | Numbers confuse my child | Real learning difference; Hands-on maths; Assessment; Use a numbers support sheet | wks | NUMBERS
+Slow learners | Child always behind | Pace differs; Small steps; Celebrate progress; Use a progress tracker | trk | SLOWPACE
+Assessment for learning issues | Unsure if child needs testing | When to assess; Who does it; What follows; Use an assessment guide | chk | ASSESS
+Accommodations in exams | Unaware of exam support | Know board provisions; Documents needed; Apply early; Use an accommodations checklist | chk | EXAMAIDS
+Autism in mainstream schools | Inclusion struggles | Predictable routines; Sensory needs; Peer awareness; Use an inclusion plan | pln | INCLUSION
+Handwriting difficulties | Messy, slow writing | Could be dysgraphia; OT support; Typing options; Use a handwriting check | chk | WRITING
+Labelling children | Fear of labels | Labels can open help; Child first; Strengths focus; Use a strengths profile | tpl | NOLABEL
+Parents and IEPs | Don't understand IEPs | Know the plan; Ask questions; Review regularly; Use an IEP meeting prep sheet | wks | IEP
+Gifted learners | Bored in class | Enrichment; Avoid labels; Social needs; Use an enrichment plan | pln | ENRICH
+Speech and language delays | Child talks late | Signs to watch; Early therapy; Talk-rich home; Use a speech milestones checklist | chk | SPEECH
+Attention vs anxiety | Looks like ADHD but is it anxiety? | Both affect focus; Assessment helps; Different support; Use a comparison sheet | wks | ATTENTION
+Teacher strategies for diverse learners | Mixed-ability classes | Differentiate tasks; Visual aids; Check understanding; Use a differentiation planner | tpl | DIVERSE
+Celebrating different minds | Stigma of learning differences | Famous different thinkers; Strengths; Inclusion; Use a different-minds poster | tpl | NEURODIV
+# Parents and school
+Parent-teacher meetings | Dread PTMs | Go with questions; Listen for patterns; Plan together; Use a PTM question sheet | wks | PTM
+Supporting without hovering | Helicopter parenting | Step back; Guide, don't do; Let them fail safely; Use a do-and-don't list | chk | HOVER
+Talking to kids about school days | "How was school?" "Fine." | Better questions; Timing matters; Listen fully; Use a question card set | tpl | HOWSCHOOL
+Changing schools | Child nervous about new school | Visit first; Keep routines; Stay in touch with old friends; Use a new-school plan | pln | NEWSCHOOL
+Parents and marks pressure | Parents push for 95% | Pressure backfires; Effort focus; Celebrate growth; Use a parent self-check | chk | PUSH
+Screen rules on school nights | Late-night phones | Family rules; Device charging outside rooms; Model it; Use a family media plan | pln | SCREENRULE
+Working parents and school | No time for school involvement | Small daily touchpoints; Weekend reviews; Teacher emails; Use a busy-parent plan | pln | BUSYPARENT
+Tuition overload | Child exhausted by tuitions | Is it needed?; Rest matters; Ask your child; Use a tuition review | chk | TUITION
+School anxiety in parents | Parents more anxious than kids | Your worry spreads; Calm yourself first; Trust the process; Use a parent calm plan | pln | PARENTCALM
+Report cards conversations | Report card day fights | Start with strengths; Ask how they feel; Plan together; Use a report card talk script | scr | REPORTCARD
+Sibling comparisons in school | "Why can't you be like your brother?" | Comparison harms; Unique strengths; Praise privately; Use a no-comparison card | tpl | SIBCOMPARE
+Teachers and parents as partners | Blame between school and home | Shared goal; Regular contact; Solve together; Use a partnership plan | pln | PARTNERS
+Parenting through exams | Home tense during exams | Calm home; Food and sleep; Fewer reminders; Use an exam-season home plan | pln | HOMECALM
+Homework help without doing it | Parents finish homework | Guide with questions; Let mistakes stay; Praise effort; Use a homework helper card | tpl | GUIDE
+School transitions | Primary to middle school shock | More teachers and work; Organisation skills; Talk about changes; Use a transition checklist | chk | TRANSITION
+# Teachers' wellbeing
+Teacher burnout | Exhausted teachers | Burnout is real; Boundaries; Peer support; Use a teacher burnout check | chk | BURNOUT
+Classroom management stress | Noisy classes | Clear routines; Positive cues; Consistency; Use a routines plan | pln | ROUTINES
+Difficult parents | Aggressive parent meetings | Stay calm; Listen first; Document; Use a parent meeting script | scr | HOSTILE
+Workload for teachers | Endless correction | Batch tasks; Feedback shortcuts; Say no sometimes; Use a workload planner | tpl | WORKLOAD
+Teachers' emotional labour | Always smiling, inside tired | Name it; Recovery breaks; Talk to peers; Use a recharge list | chk | RECHARGE
+New teacher anxiety | First year overwhelm | Normal learning curve; Find a mentor; Small wins; Use a first-year plan | pln | NEWTEACHER
+Teachers and voice care | Sore throat daily | Voice is a tool; Hydrate; Mic and pauses; Use a voice care checklist | chk | VOICE
+Teacher self-compassion | Guilt over bad days | You're human; Reflect, don't ruminate; Repair; Use a self-compassion card | tpl | KINDSELF
+Staffroom conflicts | Tension with colleagues | Address early; Assume good intent; Involve leadership; Use a conflict script | scr | STAFFROOM
+Online teaching fatigue | Screen exhaustion | Breaks; Camera-off times; Varied activities; Use an online teaching plan | pln | ZOOMTIRED
+Recognising student distress | Teachers unsure how to help | Notice changes; Ask kindly; Refer to counsellor; Use a referral guide | chk | REFER
+Teacher-student boundaries | Unclear boundaries | Professional warmth; Clear rules; School policy; Use a boundaries checklist | chk | BOUNDARY
+Celebrating teachers | Teachers feel unseen | Thank-you culture; Share wins; Peer appreciation; Use an appreciation wall | tpl | THANKYOU
+Teachers' work-life balance | Marking at midnight | Set cut-off time; Plan ahead; Rest; Use a balance tracker | trk | CUTOFF
+Teacher growth | Stuck in routine | Learn one new thing; Peer observation; Reflect; Use a growth plan | pln | TEACHGROW
+# Social skills and friendships
+Making friends at school | Child has no friends | Shared interests; Practise starters; Clubs; Use a friendship starters card | tpl | FRIENDSHIP
+Shy children | Child won't speak in class | Shyness is okay; Small brave steps; Don't label; Use a brave steps ladder | wks | SHY
+Conflict resolution for kids | Fights in the playground | Stop, think, talk; Win-win ideas; Adult help; Use a conflict steps card | tpl | SOLVEIT
+Empathy in students | Kids unkind to each other | Perspective-taking; Stories; Praise kindness; Use an empathy activity sheet | wks | EMPATHY
+Social media and friendships | Drama in group chats | Pause before replying; Talk in person; Leave toxic groups; Use a group chat rules card | tpl | GROUPCHAT
+Leadership in students | Want to be class monitor | Lead by example; Listen; Share credit; Use a student leader plan | pln | MONITOR
+Teamwork in projects | One student does all the work | Clear roles; Check-ins; Fair credit; Use a project roles chart | tpl | PROJECT
+Saying sorry | Kids won't apologise | Real apology steps; Repair action; Model it; Use an apology steps card | tpl | SORRY
+Assertiveness for students | Can't say no | Passive vs assertive; I-statements; Practise; Use an assertive script | scr | ASSERTIVE
+Romantic crushes in school | Teen crush drama | Normal feelings; Respect boundaries; Talk to someone; Use a crush talk guide | chk | CRUSH
+Online friendships | Friends met online | Know the risks; Privacy; Tell a parent; Use an online friends checklist | chk | NETFRIEND
+Belonging at school | Feels like an outsider | Belonging matters; Find a group; Teachers help; Use a belonging plan | pln | BELONG
+Sportsmanship | Sore losers | Winning and losing; Praise effort; Shake hands; Use a fair-play card | tpl | FAIRPLAY
+Respect for differences | Mocking accents or backgrounds | Diversity in class; Curiosity not mockery; Stand up; Use a respect pledge | tpl | RESPECT
+Kindness challenges | Want a kinder class | Daily kind acts; Kindness wall; Celebrate; Use a kindness challenge | trk | KINDNESS
+# Adolescence and growing up
+Puberty talks | Parents avoid the talk | Start early; Simple facts; Open door; Use a puberty talk guide | chk | PUBERTY
+Periods at school | Girls miss school during periods | Normalise; School supplies; Pain help; Use a period-ready checklist | chk | PERIODS
+Teen mood swings | Teen moody all the time | Brain changes; Stay calm; Connect daily; Use a teen connection plan | pln | MOODY
+Identity in teens | "Who am I?" | Exploration is normal; Values; Safe space; Use an identity worksheet | wks | WHOAMI
+Teens and secrets | Teen stopped sharing | Privacy is normal; Stay available; Trust grows; Use a trust-building plan | pln | SECRETS
+Risky behaviour in teens | Teens trying risky things | Brain loves risk; Clear limits; Talk not lecture; Use a risk talk script | scr | RISKY
+Teen relationships | Teen dating worries | Healthy vs unhealthy; Consent; Open talks; Use a healthy relationships checklist | chk | DATING
+Pornography exposure in teens | Teen found watching porn | Stay calm; Talk about real relationships; Set filters; Use a parent talk script | scr | PORNTALK | S
+Gender and sexuality questions | Teen questioning identity | Listen without judgement; Get informed; Support; Use a supportive parent guide | chk | QUESTION | S
+Teen independence | Teen wants more freedom | Earned freedom; Clear rules; Gradual trust; Use a freedom ladder | wks | FREEDOM
+Teen anger at parents | Constant arguments | Pick battles; Calm talk; Repair; Use an argument reset plan | pln | ARGUE
+Teen motivation | Teen doesn't care about anything | Find their interest; Autonomy; Small goals; Use a motivation plan | pln | DONTCARE
+Substance curiosity in teens | Teen offered alcohol | Facts not fear; Refusal skills; Open door; Use a refusal script | scr | REFUSE
+Teens and body changes | Teens embarrassed | Normal changes; Accurate info; Respect privacy; Use a body changes FAQ | chk | CHANGES
+Teen self-care | Teens ignore self-care | Sleep, food, movement; Small routines; Model it; Use a teen self-care tracker | trk | SELFCARE
+# School counselling services
+What a school counsellor does | Students don't know counsellor role | Support for many issues; Confidential limits; How to book; Use a counsellor info card | tpl | COUNSELLOR
+Confidentiality in schools | Students fear being reported | What stays private; Safety exceptions; Trust; Use a confidentiality explainer | chk | PRIVATE
+Referral pathways | Teachers unsure when to refer | Signs to refer; Steps; Follow-up; Use a referral flowchart | tpl | PATHWAY
+Group sessions in school | Counsellors stretched thin | Group topics; Ground rules; Follow-up; Use a group session plan | pln | GROUPS
+Wellness week ideas | Planning a mental health week | Themes; Activities; Involve parents; Use a wellness week plan | pln | WELLWEEK
+Crisis response in school | Unprepared for crisis | Plan in advance; Roles; Aftercare; Use a crisis plan template | tpl | CRISIS | S
+Peer support programmes | Students trust peers more | Train peer helpers; Clear limits; Supervision; Use a peer support plan | pln | PEERHELP
+Parent workshops | Low parent turnout | Practical topics; Short sessions; Follow-up material; Use a workshop plan | pln | WORKSHOP
+Mental health curriculum | No wellbeing lessons | Weekly lesson; Age-appropriate; Measure impact; Use a curriculum outline | tpl | CURRICULUM
+Suggestion boxes | Students won't speak up | Anonymous channel; Act visibly; Share results; Use a feedback box plan | pln | SUGGEST
+Career guidance in schools | No career support | Early exploration; Aptitude; Parent sessions; Use a school career plan | pln | GUIDANCE
+Screening for wellbeing | Missing struggling students | Simple screens; Consent; Follow-up; Use a screening checklist | chk | SCREENING
+Counsellor self-care | Counsellor overwhelmed | Supervision; Boundaries; Rest; Use a counsellor self-care plan | pln | CARE
+Working with school leadership | Leaders don't prioritise wellbeing | Show data; Small pilots; Share stories; Use a leadership pitch | scr | LEADERSHIP
+Measuring wellbeing programmes | No proof of impact | Pick simple measures; Before and after; Share results; Use a programme tracker | trk | IMPACT
+# Digital life and screens
+Gaming and school performance | Grades drop due to gaming | Set gaming windows; Homework first; Watch for overuse; Use a gaming balance plan | pln | GAMING
+Reels and attention span | Can't focus after scrolling | Short videos train short focus; Scroll-free study blocks; Rebuild focus slowly; Use a focus rebuild plan | pln | REELS
+AI tools for homework | Students copy from AI | Use AI to learn, not copy; Know school rules; Show your thinking; Use an AI study rules card | tpl | AIHOMEWORK
+Sleep and late-night screens | Up till 2 a.m. online | Blue light and stimulation; Device curfew; Charge outside room; Use a screen curfew plan | pln | CURFEW
+Online gaming spending | Child spent money in games | Lock payment methods; Talk about value; Allowance rules; Use a spending rules checklist | chk | INGAME
+Sharing photos online | Regret after posting | Digital footprint lasts; Ask before posting others; Privacy settings; Use a think-before-post card | tpl | FOOTPRINT
+Online strangers and grooming | Child chatting with strangers | Know grooming signs; Open talk; Report and block; Use a grooming signs checklist | chk | GROOMING | S
+Social media age limits | Underage accounts | Know the age rules; Delay where possible; Supervise first accounts; Use a first-account plan | pln | FIRSTAPP
+Comparison on Instagram | Teens feel ugly or poor | Filters aren't real; Curate the feed; Offline worth; Use a feed clean-up checklist | chk | FILTERS
+Digital detox for families | Everyone on phones at home | Phone-free zones; Family activities; Model it; Use a detox challenge | trk | UNPLUG
+Online classes and focus | Distracted during online class | Camera-on habits; Notes by hand; Break routine; Use an online class checklist | chk | CAMON
+Fake news and students | Kids believe viral rumours | Check sources; Pause before sharing; Ask an adult; Use a fact-check card | tpl | FACTCHECK
+Screen time for young kids | Toddlers on phones | Age limits guide; Co-view; Replace with play; Use a screen time guide | chk | TODDLER
+Healthy tech habits for teachers | Teachers glued to phones | Model good habits; Phone-free lessons; Set reply hours; Use a teacher tech plan | pln | TECHTEACH
+Digital citizenship | Kids rude online | Online kindness; Respect privacy; Report harm; Use a digital citizenship pledge | tpl | NETIZEN

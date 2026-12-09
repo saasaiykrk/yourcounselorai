@@ -1,0 +1,178 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "Script",
+ "type": "object",
+ "required": [
+  "hook_family",
+  "language",
+  "title",
+  "label",
+  "hooks",
+  "beats",
+  "points",
+  "keyword",
+  "guide_name",
+  "caption",
+  "pinned_comment",
+  "dm_reply",
+  "filming_notes",
+  "end_card",
+  "estimated_seconds"
+ ],
+ "properties": {
+  "hook_family": {
+   "enum": [
+    "trending_news",
+    "storytelling",
+    "retention",
+    "challenge",
+    "shocking",
+    "shock_curiosity",
+    "hppc"
+   ]
+  },
+  "language": {
+   "enum": [
+    "en",
+    "hi",
+    "hinglish"
+   ]
+  },
+  "title": {
+   "type": "string"
+  },
+  "label": {
+   "type": "string",
+   "maxLength": 40
+  },
+  "source": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "hooks": {
+   "type": "array",
+   "minItems": 3,
+   "maxItems": 3,
+   "items": {
+    "type": "string"
+   }
+  },
+  "beats": {
+   "type": "array",
+   "minItems": 4,
+   "maxItems": 4,
+   "items": {
+    "type": "object",
+    "required": [
+     "beat",
+     "spoken",
+     "visual",
+     "onscreen"
+    ],
+    "properties": {
+     "beat": {
+      "enum": [
+       "H",
+       "P1",
+       "P2",
+       "C"
+      ]
+     },
+     "seconds": {
+      "type": "string"
+     },
+     "spoken": {
+      "type": "string"
+     },
+     "visual": {
+      "type": "string"
+     },
+     "onscreen": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "points": {
+   "type": "array",
+   "minItems": 4,
+   "maxItems": 4,
+   "items": {
+    "type": "object",
+    "required": [
+     "title",
+     "spoken"
+    ],
+    "properties": {
+     "title": {
+      "type": "string"
+     },
+     "spoken": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "retention_notes": {
+   "type": "string"
+  },
+  "keyword": {
+   "type": "string",
+   "pattern": "^[A-Z]{3,10}$"
+  },
+  "guide_name": {
+   "type": "string"
+  },
+  "caption": {
+   "type": "object",
+   "required": [
+    "first_line",
+    "body",
+    "hashtags"
+   ],
+   "properties": {
+    "first_line": {
+     "type": "string"
+    },
+    "body": {
+     "type": "string"
+    },
+    "hashtags": {
+     "type": "array",
+     "maxItems": 5,
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "pinned_comment": {
+   "type": "string"
+  },
+  "dm_reply": {
+   "type": "string"
+  },
+  "filming_notes": {
+   "type": "string"
+  },
+  "end_card": {
+   "type": "string"
+  },
+  "metric": {
+   "type": "string"
+  },
+  "honesty_notes": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "estimated_seconds": {
+   "type": "integer",
+   "minimum": 15,
+   "maximum": 90
+  }
+ }
+}

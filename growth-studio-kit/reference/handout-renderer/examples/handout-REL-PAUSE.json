@@ -1,0 +1,160 @@
+{
+ "keyword": "PAUSE",
+ "title": "The Pause Plan for Couples",
+ "promise": "Stop a fight from becoming a wound. Fill this in together in 15 minutes.",
+ "why_now": null,
+ "points": [
+  {
+   "title": "Notice your body's alarm",
+   "why": "Fights escalate when your heart rate rises and you stop hearing each other.",
+   "how": "Agree on 2 signs that you're flooding, like a hot face or a tight jaw.",
+   "example": "Riya notices her voice getting louder and her hands shaking."
+  },
+  {
+   "title": "Use a shared pause word",
+   "why": "A word you both agreed on in a calm moment doesn't feel like an attack in a heated one.",
+   "how": "Pick one neutral word and agree that either partner can use it.",
+   "example": "They chose 'Chai break'."
+  },
+  {
+   "title": "Take 20 minutes apart, then return",
+   "why": "Your body needs about 20 minutes to settle; walking out without a return time feels like abandonment.",
+   "how": "Say when you'll come back, then do something calming, not rehearsing the argument.",
+   "example": "'Chai break, I'll be back at 9:20.'"
+  },
+  {
+   "title": "Write your Pause Plan together",
+   "why": "A plan made calmly is the one you'll actually use when it's hard.",
+   "how": "Fill in the plan below together this week and keep it on your phone.",
+   "example": "See the filled-in example below."
+  }
+ ],
+ "core_tool": {
+  "heading": "Your Pause Plan",
+  "intro": "Fill this in together when you're both calm.",
+  "kind": "table",
+  "columns": [
+   "Part",
+   "Our plan"
+  ],
+  "widths": [
+   56,
+   118
+  ],
+  "row_space": 10,
+  "rows": [
+   [
+    "Partner A's 2 flooding signs",
+    ""
+   ],
+   [
+    "Partner B's 2 flooding signs",
+    ""
+   ],
+   [
+    "Our pause word",
+    ""
+   ],
+   [
+    "How long we pause",
+    ""
+   ],
+   [
+    "What A does to calm down",
+    ""
+   ],
+   [
+    "What B does to calm down",
+    ""
+   ],
+   [
+    "How we restart the talk",
+    ""
+   ],
+   [
+    "What we never say in a fight",
+    ""
+   ]
+  ]
+ },
+ "worked_example": {
+  "heading": "Riya and Kabir's plan",
+  "rows": [
+   [
+    "Flooding signs",
+    "Riya: loud voice, shaking hands. Kabir: goes silent, clenched jaw."
+   ],
+   [
+    "Pause word",
+    "'Chai break'"
+   ],
+   [
+    "Pause length",
+    "20 minutes, back at the time said out loud"
+   ],
+   [
+    "Calming",
+    "Riya: a walk around the building. Kabir: music with headphones."
+   ],
+   [
+    "Restart",
+    "'I want to understand you. Can you tell me again?'"
+   ],
+   [
+    "Never say",
+    "'You always…' or bringing up family"
+   ]
+  ]
+ },
+ "plan7": [
+  {
+   "task": "Read this guide together.",
+   "minutes": 10
+  },
+  {
+   "task": "Each write your 2 flooding signs.",
+   "minutes": 5
+  },
+  {
+   "task": "Choose your pause word.",
+   "minutes": 5
+  },
+  {
+   "task": "Fill in the Pause Plan.",
+   "minutes": 15
+  },
+  {
+   "task": "Practise the pause once on a small disagreement.",
+   "minutes": 10
+  },
+  {
+   "task": "Talk about what worked.",
+   "minutes": 10
+  },
+  {
+   "task": "Save the plan on both phones.",
+   "minutes": 2
+  }
+ ],
+ "faq": [
+  {
+   "q": "What if my partner refuses to come back after the pause?",
+   "a": "Agree in advance on a return time and keep it short. If one of you often avoids returning, that pattern is worth exploring with a couples counsellor."
+  },
+  {
+   "q": "Isn't pausing just avoiding the problem?",
+   "a": "No. Avoiding means never returning. A pause has a return time, so you come back calm enough to actually solve it."
+  },
+  {
+   "q": "When should we see a professional?",
+   "a": "If fights involve threats, fear, pushing or hitting, or if you can't calm down even after pausing, please reach out for professional help. If you feel unsafe, call 112."
+  }
+ ],
+ "quick_win": "Tonight, ask your partner: 'What do you notice in your body when we start fighting?' Just listen. Don't fix it.",
+ "mistakes": [
+  "Using the pause word as a weapon to end every hard talk.",
+  "Pausing without saying when you'll return.",
+  "Spending the pause rehearsing your argument instead of calming down."
+ ],
+ "cta_body": "If the same fights keep coming back, a few sessions can help you both feel heard. Message me to book a free discovery call."
+}
