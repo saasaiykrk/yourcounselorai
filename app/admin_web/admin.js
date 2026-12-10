@@ -271,7 +271,7 @@ function selectView(name, filter) {
     else tab.removeAttribute("aria-current");
     $("panel-" + v).hidden = v !== name;
   }
-  if (name === "clinicians") { if (filter != null) setSeg("clinician-filter", (clinicianStatus = filter)); loadClinicians(); loadAutoApprove(); }
+  if (name === "clinicians") { if (filter != null) setSeg("clinician-filter", (clinicianStatus = filter)); loadClinicians(); loadAutoApprove(); loadGrowthSwitch(); }
   else if (name === "incidents") { if (filter != null) setSeg("incident-filter", (incidentStatus = filter)); loadIncidents(); }
   else if (name === "pricing") loadPricing();
   else if (name === "subs") loadSubs(filter);
@@ -373,6 +373,32 @@ async function setAutoApprove() {
   } catch (err) {
     box.checked = !on;
     if (err.message !== "signed-out") $("auto-approve-error").textContent = "Couldn't save: " + err.message;
+  } finally {
+    box.disabled = false;
+  }
+}
+
+// The Growth Studio switch (off by default).
+async function loadGrowthSwitch() {
+  const box = $("growth-switch");
+  try {
+    box.checked = (await api("GET", "/v1/admin/growth-settings")).enabled;
+    box.disabled = false;
+  } catch (err) {
+    if (err.message !== "signed-out") $("growth-switch-error").textContent = "Couldn't load the switch.";
+  }
+}
+
+async function setGrowthSwitch() {
+  const box = $("growth-switch"), on = box.checked;
+  $("growth-switch-error").textContent = "";
+  box.disabled = true;
+  try {
+    await api("PUT", "/v1/admin/growth-settings", { enabled: on });
+    toast(on ? "Growth Studio is on for verified counsellors" : "Growth Studio is off");
+  } catch (err) {
+    box.checked = !on;
+    if (err.message !== "signed-out") $("growth-switch-error").textContent = "Couldn't save: " + err.message;
   } finally {
     box.disabled = false;
   }
@@ -825,6 +851,7 @@ async function start() {
   wireSeg("incident-filter", (v) => { incidentStatus = v; $("incident-detail").hidden = true; loadIncidents(); });
   $("clinician-search").addEventListener("input", renderClinicians);
   $("auto-approve").addEventListener("change", setAutoApprove);
+  $("growth-switch").addEventListener("change", setGrowthSwitch);
   $("refresh-overview").addEventListener("click", () => { loadOverview(); loadCounts(); });
   $("refresh-clinicians").addEventListener("click", () => { loadClinicians(); loadCounts(); });
   $("refresh-incidents").addEventListener("click", () => { loadIncidents(); loadCounts(); });

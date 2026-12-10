@@ -64,6 +64,8 @@ from typing import Annotated
 from . import account_page, ai_admin_api, billing_api, booking_api, byok, db, deid, education, privacy_page, status_page, web_panel
 from .ai_settings import AiStore, ModelRouter
 from .consultation import ConsultationEngine, ConsultationError, public_view
+from .growth import api as growth_api
+from .growth.store import DbStore as GrowthDbStore, MemoryStore as GrowthMemoryStore
 from .dev_admin import DevAdminStore, DevConsultationStore, DevHistoryStore
 from .icd import ICD11Client, OfflineICD11
 from .inspector import ICD_CODE_RE
@@ -399,7 +401,7 @@ def healthz(request: Request, format: str | None = Query(None, pattern="^(json|h
 
 @app.get("/v1/me")
 def me(user: dict = Depends(current_user)):
-    features = {"consultation": CFG.consultation_enabled, "billing": BILLING.enabled()}
+    features = {"consultation": CFG.consultation_enabled, "billing": BILLING.enabled(), "growth": _growth_on()}
     if CFG.dev_mode and user["id"] == "dev-clinician":
         return {**_DEV_CLINICIAN, "features": {**features, "unlocked": sorted(BILLING.features(user["id"]))}}
     row = db.get_clinician(user["id"])
@@ -859,6 +861,19 @@ def _booking_store():
 
 BOOKING = booking_api.BookingService(CFG, None if CFG.dev_mode else _booking_store(), lambda: not CFG.dev_mode)
 booking_api.install(app, BOOKING, verified_clinician, BILLING.features)
+
+
+# --- Growth Studio (app/growth/; growth-studio-kit/PLAN.md) ------------------
+GROWTH = GrowthMemoryStore() if CFG.dev_mode else GrowthDbStore(db._conn)
+growth_brand_kit_required = growth_api.install(app, GROWTH, verified_clinician, admin, normalize_mobile)
+
+
+def _growth_on() -> bool:
+    """The admin's Growth Studio switch; off if it can't be read (before migration 021)."""
+    try:
+        return GROWTH.enabled()
+    except Exception:      # noqa: BLE001 - fail closed
+        return False
 
 
 # --- Education (free teaching pages for every signed-in user; app/education.py) ---

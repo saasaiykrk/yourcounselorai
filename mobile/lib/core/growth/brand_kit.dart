@@ -1,0 +1,248 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import '../api/api_client.dart';
+
+/// Growth Studio, step 1: the counsellor's Brand Kit (server: app/growth/). Every later tool (scripts, reels,
+/// guides, lead page) uses it. Everything in it is typed by the counsellor; nothing is filled in by AI.
+class BrandKit {
+  const BrandKit({
+    required this.fields,
+    this.hasPhoto = false,
+    this.photoVersion,
+    this.hasLogo = false,
+    this.logoVersion,
+    this.missing = const [],
+    this.warnings = const [],
+    this.options,
+  });
+
+  factory BrandKit.fromJson(Map<String, dynamic> j) => BrandKit(
+    fields: Map<String, dynamic>.from(j['kit'] as Map? ?? const {}),
+    hasPhoto: j['has_photo'] == true,
+    photoVersion: (j['photo_version'] as num?)?.toInt(),
+    hasLogo: j['has_logo'] == true,
+    logoVersion: (j['logo_version'] as num?)?.toInt(),
+    missing: [for (final m in j['missing'] as List? ?? const []) '$m'],
+    warnings: [for (final w in j['warnings'] as List? ?? const []) '$w'],
+    options: j['options'] is Map ? BrandKitOptions.fromJson(Map<String, dynamic>.from(j['options'] as Map)) : null,
+  );
+
+  /// display_name, qualification, registration_no, specialties, languages, city, colour_primary, colour_accent,
+  /// whatsapp, booking_url, website_url, instagram_handle, facebook_url, youtube_url, google_maps_url, offer,
+  /// tone, must_say, never_say. Absent when empty.
+  final Map<String, dynamic> fields;
+  final bool hasPhoto;
+  final int? photoVersion;
+  final bool hasLogo;
+  final int? logoVersion;
+
+  /// Required fields still empty (server order), including "photo".
+  final List<String> missing;
+  final List<String> warnings;
+
+  /// Only on GET (the choices to show).
+  final BrandKitOptions? options;
+
+  bool get complete => missing.isEmpty;
+
+  String text(String key) => fields[key] is String ? fields[key] as String : '';
+
+  List<String> list(String key) => [for (final v in fields[key] as List? ?? const []) '$v'];
+
+  BrandKit copyWith({
+    Map<String, dynamic>? fields,
+    List<String>? missing,
+    List<String>? warnings,
+    bool? hasPhoto,
+    bool? hasLogo,
+    BrandKitOptions? options,
+  }) => BrandKit(
+    fields: fields ?? this.fields,
+    hasPhoto: hasPhoto ?? this.hasPhoto,
+    photoVersion: photoVersion,
+    hasLogo: hasLogo ?? this.hasLogo,
+    logoVersion: logoVersion,
+    missing: missing ?? this.missing,
+    warnings: warnings ?? this.warnings,
+    options: options ?? this.options,
+  );
+}
+
+typedef BrandChoice = ({String id, String name});
+typedef ColourPreset = ({String name, String primary, String accent});
+
+class BrandKitOptions {
+  const BrandKitOptions({
+    required this.specialties,
+    required this.languages,
+    required this.tones,
+    required this.presets,
+    required this.labels,
+  });
+
+  factory BrandKitOptions.fromJson(Map<String, dynamic> j) {
+    List<BrandChoice> choices(String k) => [
+      for (final c in j[k] as List? ?? const []) (id: '${(c as Map)['id']}', name: '${c['name']}'),
+    ];
+    return BrandKitOptions(
+      specialties: choices('specialties'),
+      languages: choices('languages'),
+      tones: choices('tones'),
+      presets: [
+        for (final p in j['colour_presets'] as List? ?? const [])
+          (name: '${(p as Map)['name']}', primary: '${p['primary']}', accent: '${p['accent']}'),
+      ],
+      labels: {for (final e in (j['labels'] as Map? ?? const {}).entries) '${e.key}': '${e.value}'},
+    );
+  }
+
+  final List<BrandChoice> specialties;
+  final List<BrandChoice> languages;
+  final List<BrandChoice> tones;
+  final List<ColourPreset> presets;
+
+  /// Field name → label ("whatsapp" → "WhatsApp number").
+  final Map<String, String> labels;
+
+  String label(String field) => labels[field] ?? field;
+
+  /// The server's list (app/growth/brand.py), for preview mode and tests.
+  static const fallback = BrandKitOptions(
+    specialties: [
+      (id: 'clinical', name: 'Clinical psychology'),
+      (id: 'counselling', name: 'Counselling psychology'),
+      (id: 'child_adolescent', name: 'Child & adolescent'),
+      (id: 'relationship', name: 'Relationship & couples'),
+      (id: 'career', name: 'Career counselling'),
+      (id: 'school', name: 'School counselling'),
+      (id: 'workplace', name: 'Workplace & corporate (EAP)'),
+      (id: 'addiction', name: 'Addiction & recovery'),
+    ],
+    languages: [(id: 'en', name: 'English'), (id: 'hi', name: 'Hindi'), (id: 'hinglish', name: 'Hinglish')],
+    tones: [
+      (id: 'warm', name: 'Warm'),
+      (id: 'professional', name: 'Professional'),
+      (id: 'casual', name: 'Friendly-casual'),
+    ],
+    presets: [
+      (name: 'Royal purple', primary: '#6A11BA', accent: '#E83C7D'),
+      (name: 'Deep teal', primary: '#0F5F63', accent: '#F2A65A'),
+      (name: 'Ocean blue', primary: '#1D4E89', accent: '#7FB7BE'),
+      (name: 'Forest green', primary: '#2F6B3A', accent: '#E9C46A'),
+      (name: 'Plum', primary: '#6B2D5C', accent: '#F28482'),
+      (name: 'Slate', primary: '#34495E', accent: '#5DADE2'),
+    ],
+    labels: {
+      'display_name': 'Display name',
+      'qualification': 'Qualification',
+      'specialties': 'Specialties',
+      'languages': 'Languages',
+      'city': 'City',
+      'colour_primary': 'Brand colour',
+      'colour_accent': 'Accent colour',
+      'whatsapp': 'WhatsApp number',
+      'offer': 'Offer',
+      'tone': 'Tone',
+      'photo': 'Photo',
+    },
+  );
+}
+
+/// #RRGGBB → WCAG contrast ratio with white (the same check as the server).
+double contrastWithWhite(String hex) {
+  final v = int.tryParse(hex.replaceFirst('#', ''), radix: 16);
+  if (v == null || hex.length != 7) return 21;
+  double ch(int c) {
+    final s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : math.pow((s + 0.055) / 1.055, 2.4).toDouble();
+  }
+
+  final l = 0.2126 * ch((v >> 16) & 0xFF) + 0.7152 * ch((v >> 8) & 0xFF) + 0.0722 * ch(v & 0xFF);
+  return 1.05 / (l + 0.05);
+}
+
+/// Growth Studio data the app reads and writes.
+abstract interface class GrowthRepository {
+  Future<BrandKit> brandKit();
+
+  /// Saves any of the fields (empty values clear them). Throws BillingRefused with the server's message when a
+  /// field is refused.
+  Future<BrandKit> saveBrandKit(Map<String, dynamic> changes);
+
+  /// "photo" or "logo"; null removes it.
+  Future<void> setImage(String which, Uint8List? image);
+
+  Future<Uint8List?> image(String which);
+}
+
+class ApiGrowthRepository implements GrowthRepository {
+  ApiGrowthRepository(this._api);
+
+  final ApiClient _api;
+
+  @override
+  Future<BrandKit> brandKit() async => BrandKit.fromJson(await _api.growthBrandKit());
+
+  @override
+  Future<BrandKit> saveBrandKit(Map<String, dynamic> changes) async =>
+      BrandKit.fromJson(await _api.saveGrowthBrandKit(changes));
+
+  @override
+  Future<void> setImage(String which, Uint8List? image) =>
+      image == null ? _api.removeGrowthImage(which) : _api.uploadGrowthImage(which, image);
+
+  @override
+  Future<Uint8List?> image(String which) => _api.growthImage(which);
+}
+
+/// Preview mode and tests: kept in memory, checked like the server's required list.
+class PreviewGrowthRepository implements GrowthRepository {
+  final Map<String, dynamic> _fields = {};
+  final Map<String, Uint8List> _images = {};
+
+  static const _required = [
+    'display_name',
+    'qualification',
+    'specialties',
+    'languages',
+    'city',
+    'colour_primary',
+    'colour_accent',
+    'whatsapp',
+    'offer',
+    'tone',
+  ];
+
+  BrandKit _view({bool withOptions = false}) => BrandKit(
+    fields: Map.of(_fields),
+    hasPhoto: _images.containsKey('photo'),
+    hasLogo: _images.containsKey('logo'),
+    missing: [
+      for (final r in _required)
+        if (_fields[r] == null) r,
+      if (!_images.containsKey('photo')) 'photo',
+    ],
+    warnings: [
+      if (_fields['colour_primary'] is String && contrastWithWhite(_fields['colour_primary'] as String) < 4.5)
+        'Your brand colour is light: white text on it will be hard to read. Choose a darker shade.',
+    ],
+    options: withOptions ? BrandKitOptions.fallback : null,
+  );
+
+  @override
+  Future<BrandKit> brandKit() async => _view(withOptions: true);
+
+  @override
+  Future<BrandKit> saveBrandKit(Map<String, dynamic> changes) async {
+    changes.forEach((k, v) => v == null || v == '' || (v is List && v.isEmpty) ? _fields.remove(k) : _fields[k] = v);
+    return _view();
+  }
+
+  @override
+  Future<void> setImage(String which, Uint8List? image) async =>
+      image == null ? _images.remove(which) : _images[which] = image;
+
+  @override
+  Future<Uint8List?> image(String which) async => _images[which];
+}

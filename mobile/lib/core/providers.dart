@@ -13,6 +13,7 @@ import 'auth/auth_service.dart';
 import 'billing/billing_repository.dart';
 import 'calendar/calendar_repository.dart';
 import 'education/education_repository.dart';
+import 'growth/brand_kit.dart';
 import 'billing/payment_gateway.dart';
 import 'api/billing_models.dart';
 import 'api/calendar_models.dart';
@@ -100,6 +101,15 @@ class OwnKeyChoice extends Notifier<bool> {
 }
 
 final useOwnKeyProvider = NotifierProvider<OwnKeyChoice, bool>(OwnKeyChoice.new);
+
+// --- Growth Studio ------------------------------------------------------------------------------
+
+final growthRepositoryProvider = Provider<GrowthRepository>(
+  (ref) => AppConfig.previewMode ? PreviewGrowthRepository() : ApiGrowthRepository(ref.watch(apiClientProvider)),
+);
+
+/// The counsellor's Brand Kit with the choices to show. Re-read with `ref.invalidate(brandKitProvider)`.
+final brandKitProvider = FutureProvider.autoDispose<BrandKit>((ref) => ref.watch(growthRepositoryProvider).brandKit());
 
 // --- calendar and online booking ----------------------------------------------------------------
 

@@ -288,6 +288,7 @@ class PreviewProfileRepository implements ProfileRepository {
       // The preview account is an admin so the Admin area can be reviewed.
       isAdmin: current == 'verified',
       guidedConsultation: current == 'verified',
+      growth: current == 'verified',
     );
   }
 

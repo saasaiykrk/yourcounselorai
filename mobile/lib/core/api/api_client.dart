@@ -327,6 +327,34 @@ class ApiClient {
     }
   }
 
+  // --- Growth Studio (app/growth/api.py) ---
+
+  Future<Map<String, dynamic>> growthBrandKit() => _send('GET', '/v1/growth/brand-kit');
+
+  Future<Map<String, dynamic>> saveGrowthBrandKit(Map<String, dynamic> changes) =>
+      _send('PUT', '/v1/growth/brand-kit', body: changes);
+
+  /// "photo" or "logo": a JPEG, PNG or WebP of at most 400 KB (the server checks its bytes).
+  Future<void> uploadGrowthImage(String which, Uint8List image) =>
+      _send('PUT', '/v1/growth/brand-kit/$which', body: {'image': base64Encode(image)});
+
+  Future<void> removeGrowthImage(String which) => _send('DELETE', '/v1/growth/brand-kit/$which');
+
+  Future<Uint8List?> growthImage(String which) async {
+    final token = await _token();
+    if (token == null) throw const Unauthorized();
+    try {
+      final r = await _dio.get<List<int>>(
+        '/v1/growth/brand-kit/$which',
+        options: Options(responseType: ResponseType.bytes, headers: {'Authorization': 'Bearer $token'}),
+      );
+      return r.data == null ? null : Uint8List.fromList(r.data!);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      throw mapDioException(e);
+    }
+  }
+
   Future<void> saveAvailability(List<WorkWindow> windows) => _send(
     'PUT',
     '/v1/calendar/availability',
