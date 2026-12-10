@@ -12,6 +12,7 @@ YourCounselor ("we", "us") is operated by Fabeminds, 5/12, Vijay Vilas, Anandnag
 - Payments for plans, single reports and single prints of education pages: plan, amount and payment status. Card, UPI and bank details are handled by Razorpay; we never see or store them.
 - Your own AI provider API key, if you choose to add one: stored encrypted, never shown again.
 - Safety reports you send us about a reply.
+- Growth Studio Brand Kit, only if you use Growth Studio: the display name, qualification, registration number (optional), specialties, languages, city, photo, logo, colours, WhatsApp number, links, offer and tone you enter. They are your own details, used only to put them on the content you create and your public pages, and deleted with your account.
 
 **From clients who book an appointment** through a clinician's booking page
 - First name, email address and the appointment time. Nothing else is asked.

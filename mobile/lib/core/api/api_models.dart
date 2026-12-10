@@ -17,6 +17,7 @@ class Me {
     this.registrationNumber,
     this.mobile,
     this.unlocked,
+    this.growth = false,
   });
 
   factory Me.fromJson(Map<String, dynamic> json) => Me(
@@ -27,6 +28,7 @@ class Me {
     isAdmin: json['is_admin'] == true,
     guidedConsultation: (json['features'] as Map?)?['consultation'] == true,
     pricing: (json['features'] as Map?)?['billing'] == true,
+    growth: (json['features'] as Map?)?['growth'] == true,
     fullName: json['full_name'] as String?,
     gender: json['gender'] as String?,
     age: (json['age_at_registration'] as num?)?.toInt(),
@@ -70,6 +72,9 @@ class Me {
   /// guided_included). Null: the server didn't say (an older server) — nothing is locked in the app;
   /// the server still checks every request.
   final Set<String>? unlocked;
+
+  /// An admin has switched Growth Studio on (/admin → Registrations).
+  final bool growth;
 
   bool has(String feature) => unlocked == null || unlocked!.contains(feature);
 

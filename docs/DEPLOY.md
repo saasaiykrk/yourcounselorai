@@ -310,6 +310,12 @@ currency, and /admin → Payments shows ₹ and $ totals separately. No migratio
    request). Until it is approved, a dollar checkout fails, so leave the rate at 0.
 2. /admin → Pricing Plans → set the rate (e.g. 85) → Save.
 
+## Growth Studio, step 1 (Brand Kit): run migration 021 first
+Run `db/migrations/021_growth_brand_kit.sql` in the Supabase SQL Editor before deploying. It adds the admin switch
+(`growth_settings`, off) and `growth_brand_kits`. Growth Studio stays hidden until an admin ticks **Growth Studio (in
+development)** in /admin → Registrations; then verified counsellors see Account → Growth Studio and the 4-page Brand
+Kit (You, Look, Contact, Voice). Plan: `growth-studio-kit/PLAN.md`.
+
 ## Web panel for counsellors (https://app.yourcounselor.in/yc-app)
 The same app as on the phone, built for the browser and served by the API at `/yc-app/` (`app/web_panel.py`; the first address, `/web/`, redirects there). Every
 deploy builds it from `mobile/` (deploy workflow, "Build the web panel"), so a merge that changes the app also

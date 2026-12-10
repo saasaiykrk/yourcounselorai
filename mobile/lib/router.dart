@@ -18,6 +18,8 @@ import 'features/consult/reply_screen.dart';
 import 'features/consultation/consultation_screen.dart';
 import 'features/education/education_screen.dart';
 import 'features/gallery/gallery_screen.dart';
+import 'features/growth/brand_kit_screen.dart';
+import 'features/growth/growth_home_screen.dart';
 import 'features/history/history_screen.dart';
 import 'features/home/home_shell.dart';
 import 'features/onboarding/onboarding_screens.dart';
@@ -60,6 +62,8 @@ GoRouter buildRouter({String initialLocation = '/'}) {
       GoRoute(path: '/account/profile', builder: (_, _) => const EditProfileScreen()),
       GoRoute(path: '/account/delete', builder: (_, _) => const DeleteAccountScreen()),
       GoRoute(path: '/calendar/settings', builder: (_, _) => const CalendarSettingsScreen()),
+      GoRoute(path: '/growth', builder: (_, _) => const GrowthHomeScreen()),
+      GoRoute(path: '/growth/brand-kit', builder: (_, _) => const BrandKitScreen()),
       GoRoute(path: '/calendar/hours', builder: (_, _) => const WorkingHoursScreen()),
       GoRoute(path: '/calendar/time-off', builder: (_, _) => const TimeOffScreen()),
       GoRoute(path: '/drafting', builder: (_, _) => const DraftingScreen()),

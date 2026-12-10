@@ -60,8 +60,8 @@ def delete_account(cid) -> str:
     themselves; another admin removes admin access first).
 
     Gone: the sign-in (auth.users, with the email), name, mobile number, gender, age, registration number and level,
-    the clinician's own AI key, and their booking pages, hours, time off and appointments (which hold
-    clients' names and emails). Consults leave the history; the de-identified copy stays for the
+    the clinician's own AI key, their Growth Studio Brand Kit, and their booking pages, hours, time off and
+    appointments (which hold clients' names and emails). Consults leave the history; the de-identified copy stays for the
     safety-review retention period, with no name or email attached. Payment records stay (tax law).
     Running plans are cancelled. Safe to run again."""
     with _conn() as c, c.transaction():
@@ -76,7 +76,7 @@ def delete_account(cid) -> str:
             c.execute("update conversations set hidden_at=now() where clinician_id=%s and hidden_at is null",
                       (str(cid),))
             for table in ("byok_credentials", "google_connections", "appointments", "time_off",
-                          "availability_windows", "booking_settings"):
+                          "availability_windows", "booking_settings", "growth_brand_kits"):
                 c.execute(f"delete from {table} where clinician_id=%s", (str(cid),))
             c.execute("update entitlements set status='cancelled' where clinician_id=%s and status='active'",
                       (str(cid),))
