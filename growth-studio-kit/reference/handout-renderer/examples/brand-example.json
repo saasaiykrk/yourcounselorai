@@ -1,0 +1,16 @@
+{
+ "display_name": "Meera Shah",
+ "qualification": "M.A. Counselling Psychology",
+ "registration_no": "",
+ "city": "Pune",
+ "photo_path": "examples/photo-placeholder.png",
+ "colour_primary": "#2F5D62",
+ "colour_accent": "#E07A5F",
+ "whatsapp_number": "+919800000000",
+ "booking_url": "https://app.yourcounselor.in/book/meera-shah",
+ "lead_page_url": "https://yourcounselor.in/c/meera-shah",
+ "instagram_handle": "@meera.example",
+ "offer_text": "Book a free 15-minute discovery call",
+ "made_with_yc": true,
+ "_note": "Fictional example counsellor. Replace with the real Brand Kit."
+}

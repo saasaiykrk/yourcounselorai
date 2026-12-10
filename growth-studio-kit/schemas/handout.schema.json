@@ -1,0 +1,223 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "Handout",
+ "type": "object",
+ "required": [
+  "keyword",
+  "title",
+  "promise",
+  "points",
+  "core_tool",
+  "worked_example",
+  "plan7",
+  "faq",
+  "quick_win",
+  "mistakes",
+  "cta_body"
+ ],
+ "properties": {
+  "keyword": {
+   "type": "string",
+   "pattern": "^[A-Z]{3,10}$"
+  },
+  "title": {
+   "type": "string"
+  },
+  "promise": {
+   "type": "string"
+  },
+  "why_now": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "properties": {
+    "text": {
+     "type": "string"
+    },
+    "source": {
+     "type": "string"
+    }
+   }
+  },
+  "points": {
+   "type": "array",
+   "minItems": 4,
+   "maxItems": 4,
+   "items": {
+    "type": "object",
+    "required": [
+     "title",
+     "why",
+     "how",
+     "example"
+    ],
+    "properties": {
+     "title": {
+      "type": "string"
+     },
+     "why": {
+      "type": "string"
+     },
+     "how": {
+      "type": "string"
+     },
+     "example": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "core_tool": {
+   "type": "object",
+   "required": [
+    "heading",
+    "kind"
+   ],
+   "properties": {
+    "heading": {
+     "type": "string"
+    },
+    "intro": {
+     "type": "string"
+    },
+    "kind": {
+     "enum": [
+      "table",
+      "checklist",
+      "numbered",
+      "text",
+      "mono"
+     ]
+    },
+    "columns": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "rows": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "widths": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "row_space": {
+     "type": "number"
+    },
+    "groups": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       },
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "text": {
+     "type": "string"
+    }
+   }
+  },
+  "worked_example": {
+   "type": "object",
+   "required": [
+    "heading",
+    "rows"
+   ],
+   "properties": {
+    "heading": {
+     "type": "string"
+    },
+    "rows": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "plan7": {
+   "type": "array",
+   "minItems": 7,
+   "maxItems": 7,
+   "items": {
+    "type": "object",
+    "required": [
+     "task",
+     "minutes"
+    ],
+    "properties": {
+     "task": {
+      "type": "string"
+     },
+     "minutes": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  "faq": {
+   "type": "array",
+   "minItems": 3,
+   "maxItems": 3,
+   "items": {
+    "type": "object",
+    "required": [
+     "q",
+     "a"
+    ],
+    "properties": {
+     "q": {
+      "type": "string"
+     },
+     "a": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "quick_win": {
+   "type": "string"
+  },
+  "mistakes": {
+   "type": "array",
+   "minItems": 3,
+   "maxItems": 3,
+   "items": {
+    "type": "string"
+   }
+  },
+  "cta_body": {
+   "type": "string"
+  }
+ }
+}

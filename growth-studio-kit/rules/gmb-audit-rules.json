@@ -1,0 +1,485 @@
+{
+ "version": "1.0",
+ "source": "Rules L1-L39 adapted from 'Local SEO' by WorkPods (Apache-2.0, packages/core registry local-checks.json). Modifications: data_source mapping, therapist notes, not-applicable rules. Rules T1-T9 written for YourCounselor.",
+ "scoring": {
+  "weights": {
+   "high": 3,
+   "medium": 2,
+   "low": 1
+  },
+  "credit": {
+   "pass": 1,
+   "partial": 0.5,
+   "fail": 0
+  },
+  "excluded_statuses": [
+   "not_checked",
+   "not_applicable"
+  ],
+  "score": "round(100*earned/possible)"
+ },
+ "statuses": [
+  "pass",
+  "partial",
+  "fail",
+  "not_checked",
+  "not_applicable"
+ ],
+ "data_sources": {
+  "places_api": "Checked automatically",
+  "website_fetch": "Checked automatically (website)",
+  "counsellor_confirms": "You confirm",
+  "not_applicable": "Not applicable for therapists"
+ },
+ "groups": {
+  "profile_basics": "Profile basics",
+  "categories": "Categories",
+  "content": "Description & services",
+  "photos": "Photos",
+  "reviews": "Reviews",
+  "posts": "Posts",
+  "website": "Website",
+  "trust": "Trust"
+ },
+ "rules": [
+  {
+   "id": "L1",
+   "title": "Phone number listed",
+   "group": "profile_basics",
+   "severity": "high",
+   "rubric": "A profile without a phone number loses calls from the Maps panel, the most common action local searchers take.",
+   "fix": "Add the main local phone number in the profile's contact section; use a local number, not a call centre.",
+   "data_source": "places_api"
+  },
+  {
+   "id": "L2",
+   "title": "Website linked",
+   "group": "profile_basics",
+   "severity": "high",
+   "rubric": "Without a website link the profile cannot send visitors on, and Google has no site to confirm the business against.",
+   "fix": "Link the website page for this location (a location page for multi-location brands, otherwise the home page).",
+   "data_source": "places_api"
+  },
+  {
+   "id": "L3",
+   "title": "Opening hours listed",
+   "group": "profile_basics",
+   "severity": "high",
+   "rubric": "Missing hours make Google show no open/closed state and push searchers who filter by 'Open now' elsewhere.",
+   "fix": "Add regular opening hours for every day, and special hours for holidays.",
+   "data_source": "places_api"
+  },
+  {
+   "id": "L4",
+   "title": "Profile claimed",
+   "group": "profile_basics",
+   "severity": "high",
+   "rubric": "An unclaimed profile can be edited by anyone and the owner cannot reply to reviews or post updates.",
+   "fix": "Claim and verify the profile with 'Own this business?' in Maps, from an account the business controls.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "L5",
+   "title": "Not permanently closed",
+   "group": "profile_basics",
+   "severity": "high",
+   "rubric": "A profile marked permanently closed drops out of local results.",
+   "fix": "If the business still trades here, reopen the profile; if it moved, update the address instead of closing.",
+   "data_source": "places_api"
+  },
+  {
+   "id": "L6",
+   "title": "Address or service area shown",
+   "group": "profile_basics",
+   "severity": "medium",
+   "rubric": "Google needs an address or a service area to know where the business competes.",
+   "fix": "Add the street address for a storefront, or the service areas for a business that visits customers.",
+   "data_source": "places_api"
+  },
+  {
+   "id": "L7",
+   "title": "Primary category set",
+   "group": "categories",
+   "severity": "high",
+   "rubric": "The primary category is the strongest relevance signal a profile has; without one the profile ranks for little.",
+   "fix": "Pick the most specific primary category that describes the core business, as the top competitors do.",
+   "data_source": "places_api"
+  },
+  {
+   "id": "L8",
+   "title": "Secondary categories used",
+   "group": "categories",
+   "severity": "medium",
+   "rubric": "Secondary categories let the profile rank for the other services it sells; Google allows up to nine.",
+   "fix": "Add the secondary categories that match services actually offered; never add ones that do not apply.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "L9",
+   "title": "Primary category fits the target search",
+   "group": "categories",
+   "severity": "high",
+   "rubric": "When the primary category does not share words with the search the business wants, it rarely ranks for it.",
+   "fix": "Choose a primary category that matches the main search; move the current one to a secondary slot if it still applies.",
+   "data_source": "places_api"
+  },
+  {
+   "id": "L10",
+   "title": "Uses the categories top competitors share",
+   "group": "categories",
+   "severity": "medium",
+   "rubric": "A category most of the top competitors use and this profile lacks is a likely relevance gap.",
+   "fix": "Review the categories competitors share and add those that describe this business truthfully.",
+   "data_source": "places_api"
+  },
+  {
+   "id": "L11",
+   "title": "Description written",
+   "group": "content",
+   "severity": "medium",
+   "rubric": "The description is the one place the owner explains the business in their own words.",
+   "fix": "Write a description of what the business does, for whom and where, with no links or promotions.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "L12",
+   "title": "Description length",
+   "group": "content",
+   "severity": "low",
+   "rubric": "Google allows 750 characters; under about 250 says too little to show relevance.",
+   "fix": "Expand the description to between 250 and 750 characters, leading with the core services.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "L13",
+   "title": "Description names the service and the place",
+   "group": "content",
+   "severity": "low",
+   "rubric": "A description that names the main service and the city confirms relevance for local searches.",
+   "fix": "Mention the main service and the city or area served in the first sentence of the description.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "L14",
+   "title": "Attributes filled",
+   "group": "content",
+   "severity": "low",
+   "rubric": "Attributes (accessibility, payments, amenities) feed filters and answers; few means missed matches.",
+   "fix": "Fill every attribute that applies in the profile's 'More' section.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "L15",
+   "title": "Services listed",
+   "group": "content",
+   "severity": "medium",
+   "rubric": "Listed services help the profile match service searches and appear in the profile's services tab.",
+   "fix": "List each service sold, with a short description, using the words customers search with.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "L16",
+   "title": "Products listed",
+   "group": "content",
+   "severity": "low",
+   "rubric": "Products show as a carousel on the profile; they are optional for service-only businesses.",
+   "fix": "Add the main products or service packages with a photo, a name and a price range.",
+   "data_source": "not_applicable",
+   "note": "Products are not relevant for most therapy practices; mark N/A unless the counsellor sells books/courses."
+  },
+  {
+   "id": "L17",
+   "title": "Enough photos",
+   "group": "photos",
+   "severity": "medium",
+   "rubric": "Profiles with few photos look abandoned and get fewer clicks and direction requests.",
+   "fix": "Add real photos of the exterior, interior, team and work; keep adding a few each month.",
+   "data_source": "places_api",
+   "note": "Places returns at most 10 photo references, so the count shows 10+ when capped."
+  },
+  {
+   "id": "L18",
+   "title": "Customers add photos to reviews",
+   "group": "photos",
+   "severity": "low",
+   "rubric": "Reviews with photos are more trusted; almost none suggests customers are not asked for them.",
+   "fix": "When asking for reviews, invite customers to add a photo of the result.",
+   "data_source": "not_applicable",
+   "note": "Clients should not be asked to add photos; excluded for therapists."
+  },
+  {
+   "id": "L19",
+   "title": "Rating",
+   "group": "reviews",
+   "severity": "high",
+   "rubric": "Searchers filter and choose by stars; under 4.0 loses clicks to better-rated neighbours.",
+   "fix": "Fix the causes the negative reviews name, then ask every satisfied customer for a review.",
+   "data_source": "places_api"
+  },
+  {
+   "id": "L20",
+   "title": "Enough reviews",
+   "group": "reviews",
+   "severity": "medium",
+   "rubric": "A handful of reviews is weak proof for searchers and a weak prominence signal for Google.",
+   "fix": "Ask for a review after each completed job, with a direct review link.",
+   "data_source": "places_api"
+  },
+  {
+   "id": "L21",
+   "title": "Review count against competitors",
+   "group": "reviews",
+   "severity": "medium",
+   "rubric": "Far fewer reviews than the competitors' median is one of the clearest prominence gaps in local results.",
+   "fix": "Set a monthly review target that closes the gap to the competitors' median within a year.",
+   "data_source": "places_api",
+   "therapist_note": "Compare counts for information only. Never ask clients for reviews to close the gap (ethics-guard)."
+  },
+  {
+   "id": "L22",
+   "title": "Recent reviews",
+   "group": "reviews",
+   "severity": "medium",
+   "rubric": "Review velocity matters: no new reviews in three months reads as a business in decline.",
+   "fix": "Make asking for a review part of every job, so new reviews arrive every month.",
+   "data_source": "places_api",
+   "note": "Places returns up to 5 most relevant reviews, so recency is partial."
+  },
+  {
+   "id": "L23",
+   "title": "Owner replies to reviews",
+   "group": "reviews",
+   "severity": "medium",
+   "rubric": "Replying to reviews shows searchers the owner cares, and Google says it is a good practice.",
+   "fix": "Reply to every review, positive and negative, ideally within a few days.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "L24",
+   "title": "Owner replies quickly",
+   "group": "reviews",
+   "severity": "low",
+   "rubric": "A reply weeks later helps little; a quick reply can turn an unhappy reviewer around.",
+   "fix": "Check new reviews weekly and reply within a few days.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "L25",
+   "title": "No unanswered negative reviews",
+   "group": "reviews",
+   "severity": "high",
+   "rubric": "A recent one- or two-star review with no reply is the first thing a careful searcher reads.",
+   "fix": "Reply to each negative review calmly and specifically, and offer to resolve it offline.",
+   "data_source": "counsellor_confirms",
+   "therapist_note": "Reply drafts must never confirm the reviewer was a client; see ethics-guard review rules."
+  },
+  {
+   "id": "L26",
+   "title": "Posted recently",
+   "group": "posts",
+   "severity": "medium",
+   "rubric": "Posts older than a month show an inactive profile; regular posts keep offers and news in front of searchers.",
+   "fix": "Publish an update, offer or event post at least weekly.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "L27",
+   "title": "Posting cadence",
+   "group": "posts",
+   "severity": "low",
+   "rubric": "A steady rhythm of posts beats bursts followed by silence.",
+   "fix": "Plan a month of posts ahead and publish on a fixed day each week.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "L28",
+   "title": "Posts link somewhere",
+   "group": "posts",
+   "severity": "low",
+   "rubric": "A post without a call-to-action button gives the reader nothing to do next.",
+   "fix": "Add a button (Book, Order, Learn more, Call) that links to the matching page.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "L29",
+   "title": "Posts carry a photo or video",
+   "group": "posts",
+   "severity": "low",
+   "rubric": "Text-only posts are easy to scroll past.",
+   "fix": "Attach a real photo or short video to every post.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "L30",
+   "title": "Website matches name, address and phone",
+   "group": "website",
+   "severity": "high",
+   "rubric": "A website that shows a different name, address or phone weakens Google's trust in the profile's details.",
+   "fix": "Show the exact profile name, address and phone on the linked page, in text and in schema.",
+   "data_source": "website_fetch"
+  },
+  {
+   "id": "L31",
+   "title": "LocalBusiness schema present",
+   "group": "website",
+   "severity": "medium",
+   "rubric": "LocalBusiness structured data states the business's details in a form search engines and agents read reliably.",
+   "fix": "Add LocalBusiness JSON-LD (or the most specific subtype) to the linked page.",
+   "data_source": "website_fetch"
+  },
+  {
+   "id": "L32",
+   "title": "LocalBusiness schema complete",
+   "group": "website",
+   "severity": "low",
+   "rubric": "Schema without address, telephone, geo or opening hours leaves out the facts local search needs.",
+   "fix": "Add name, address, telephone, geo and openingHoursSpecification to the LocalBusiness schema.",
+   "data_source": "website_fetch"
+  },
+  {
+   "id": "L33",
+   "title": "Click-to-call link",
+   "group": "website",
+   "severity": "low",
+   "rubric": "Mobile visitors expect to tap the number; a number that is only text costs calls.",
+   "fix": "Wrap the phone number in a tel: link.",
+   "data_source": "website_fetch"
+  },
+  {
+   "id": "L34",
+   "title": "Website hours match the profile",
+   "group": "website",
+   "severity": "medium",
+   "rubric": "Different hours on the website and the profile confuse customers and Google.",
+   "fix": "Make the hours on the website and its schema the same as the profile's.",
+   "data_source": "website_fetch"
+  },
+  {
+   "id": "L35",
+   "title": "Embedded map",
+   "group": "website",
+   "severity": "low",
+   "rubric": "An embedded Google map on the location page helps visitors find the business and ties the page to the place.",
+   "fix": "Embed the Google map of this business on the contact or location page.",
+   "data_source": "website_fetch"
+  },
+  {
+   "id": "L36",
+   "title": "Name free of keyword stuffing",
+   "group": "trust",
+   "severity": "high",
+   "rubric": "Adding cities or services to the business name breaks Google's guidelines and risks suspension; competitors can report it.",
+   "fix": "Use the real-world business name as on signage and documents; put services and places in categories and the description.",
+   "data_source": "places_api"
+  },
+  {
+   "id": "L37",
+   "title": "Service-area business hides its street address",
+   "group": "trust",
+   "severity": "medium",
+   "rubric": "A business that serves customers at their location but shows a street address where it does not receive them risks suspension.",
+   "fix": "If customers are not served at the address, hide it and keep only the service areas.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "L38",
+   "title": "Not temporarily closed",
+   "group": "trust",
+   "severity": "high",
+   "rubric": "A profile marked temporarily closed ranks lower and tells searchers to go elsewhere.",
+   "fix": "Remove the temporary closure as soon as the business reopens.",
+   "data_source": "places_api"
+  },
+  {
+   "id": "L39",
+   "title": "No duplicate-looking profiles at the same address",
+   "group": "trust",
+   "severity": "medium",
+   "rubric": "Two profiles with similar names at one address look like duplicates; Google may merge or suspend them.",
+   "fix": "Check each same-address profile; request removal of true duplicates through Google support.",
+   "data_source": "places_api",
+   "note": "Checked by a Text Search on the same address/phone; partial."
+  },
+  {
+   "id": "T1",
+   "title": "Therapy category is primary",
+   "group": "categories",
+   "severity": "high",
+   "rubric": "Searchers type 'psychologist' or 'counsellor near me'; a generic or medical category (e.g. Hospital, Doctor) loses those searches.",
+   "fix": "Set the primary category to the closest of: Psychologist, Counselor, Psychotherapist, Marriage or relationship counselor, Child psychologist, Family counselor, Career guidance service.",
+   "data_source": "places_api"
+  },
+  {
+   "id": "T2",
+   "title": "Description states qualification and approach",
+   "group": "content",
+   "severity": "medium",
+   "rubric": "People choose a therapist on trust; qualification, approaches (e.g. CBT), languages and online/in-person answer their first questions.",
+   "fix": "Use 'Write it for me': it builds a 750-character description from your Brand Kit only.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "T3",
+   "title": "Booking link set",
+   "group": "profile_basics",
+   "severity": "high",
+   "rubric": "A booking link turns a profile view into an appointment without a phone call, which many first-time clients prefer.",
+   "fix": "Add your YourCounselor booking page as the appointment link.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "T4",
+   "title": "Online sessions shown",
+   "group": "content",
+   "severity": "medium",
+   "rubric": "Many searchers want online therapy; the 'Online appointments' attribute and a line in the description make you eligible.",
+   "fix": "Turn on the online appointments attribute if you offer it, and mention it in the description.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "T5",
+   "title": "Languages mentioned",
+   "group": "content",
+   "severity": "low",
+   "rubric": "In India, therapy in the client's own language is a deciding factor.",
+   "fix": "Name your session languages in the description and services.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "T6",
+   "title": "Photos are professional and client-free",
+   "group": "photos",
+   "severity": "medium",
+   "rubric": "A clear headshot and the clinic entrance build trust and help people find you; photos with clients break confidentiality.",
+   "fix": "Add a headshot, the clinic exterior with signage and a room photo without people. Never post client photos.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "T7",
+   "title": "No testimonials or outcome claims in posts",
+   "group": "trust",
+   "severity": "high",
+   "rubric": "Professional ethics codes restrict testimonials and guarantees in therapy advertising; Google also removes misleading claims.",
+   "fix": "Use education posts (from your Reels) instead of testimonials or promises.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "T8",
+   "title": "Consistent name, address and phone on directories",
+   "group": "trust",
+   "severity": "medium",
+   "rubric": "Google trusts listings whose name, address and phone match across Practo, Justdial, Lybrate, your website and your lead page.",
+   "fix": "Copy the exact details from the Directory panel into each listing and tick it when done.",
+   "data_source": "counsellor_confirms"
+  },
+  {
+   "id": "T9",
+   "title": "Lead page or website links back to the profile",
+   "group": "website",
+   "severity": "low",
+   "rubric": "A page that names your practice, city and services and links to your Google profile strengthens local relevance.",
+   "fix": "Add your Google Maps link to your YourCounselor lead page (done automatically) and your website.",
+   "data_source": "website_fetch"
+  }
+ ]
+}

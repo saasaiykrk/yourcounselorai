@@ -1,0 +1,45 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "Score",
+ "type": "object",
+ "required": [
+  "scores",
+  "average",
+  "pass",
+  "fix_instructions"
+ ],
+ "properties": {
+  "scores": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 10
+   }
+  },
+  "average": {
+   "type": "number"
+  },
+  "pass": {
+   "type": "boolean"
+  },
+  "weakest": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "ethics_issues": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "fix_instructions": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  }
+ }
+}

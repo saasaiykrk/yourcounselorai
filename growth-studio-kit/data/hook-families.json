@@ -1,0 +1,54 @@
+{
+ "version": "1.0",
+ "families": [
+  {
+   "id": "trending_news",
+   "name": "Trending news",
+   "how": "Tie the topic to a real, current, verified event or viral moment, then explain the psychology.",
+   "example": "'Everyone is talking about [news]. Here's what it says about how we handle rejection…'",
+   "sensitive_ok": false
+  },
+  {
+   "id": "storytelling",
+   "name": "Storytelling",
+   "how": "A (fictional/composite or the counsellor's own) person, a problem, a turning point; points resolve it.",
+   "example": "'She checked his phone every night. Here's what finally helped her stop.' (fictional)",
+   "sensitive_ok": true
+  },
+  {
+   "id": "retention",
+   "name": "Retention",
+   "how": "Promise a concrete answer that arrives in the video; open a loop closed at point 4.",
+   "example": "'The 4th sign is the one most couples miss. Stay till the end.'",
+   "sensitive_ok": true
+  },
+  {
+   "id": "challenge",
+   "name": "Challenge",
+   "how": "A test or challenge with honest rules; the viewer plays along.",
+   "example": "'Try this 10-second test: can you name 3 feelings you had today?'",
+   "sensitive_ok": false
+  },
+  {
+   "id": "shocking",
+   "name": "Shocking",
+   "how": "A surprising but supportable statement, explained right after.",
+   "example": "'Fighting is not what ends most relationships. This is.'",
+   "sensitive_ok": false
+  },
+  {
+   "id": "shock_curiosity",
+   "name": "Shock + curiosity storytelling",
+   "how": "A startling opening line that becomes a short story.",
+   "example": "'\"I don't love you anymore\" — he said it on their anniversary. What happened next…' (fictional)",
+   "sensitive_ok": false
+  },
+  {
+   "id": "hppc",
+   "name": "HPPC warning",
+   "how": "'Never do X before checking these 4 things, the 4th is most important.'",
+   "example": "'Never start a serious talk with your partner before checking these 4 things.'",
+   "sensitive_ok": true
+  }
+ ]
+}
