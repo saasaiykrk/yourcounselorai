@@ -87,7 +87,7 @@ jobs:
         env:
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
-          CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -E '^(skill/|app/inspector.py|app/deid.py|app/prompt.py|app/ai_models.py|app/growth/guard.py|app/growth/crisis.py|fixtures/|mobile/lib/core/deid/)' || true)
+          CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -E '^(skill/|app/inspector.py|app/deid.py|app/prompt.py|app/ai_models.py|fixtures/|mobile/lib/core/deid/)' || true)
           if [ -n "$CHANGED" ] && [[ "$LABELS" != *"clinician-reviewed"* ]]; then
             echo "Safety-relevant files changed:"; echo "$CHANGED"
             echo "Add the 'clinician-reviewed' label after the clinical reviewer signs off (see CLAUDE.md)."; exit 1

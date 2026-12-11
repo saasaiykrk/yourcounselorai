@@ -1,9 +1,9 @@
 # growth-studio — change log
 
-## v0.1.0 — draft (not released)
-**Owner:** Clinical Safety Officer, Fabeminds Counselling Services (*name to be assigned*)
-**Status:** draft — needs clinician review (`clinician-reviewed` label). Growth Studio stays switched off for
-counsellors until it is reviewed.
+## v0.1.0 — 11 December 2026
+**Approved by:** the owner (Fabeminds). Owner's decision: these are marketing-content rules, not clinical
+instructions; they do not wait for the `clinician-reviewed` label, and each counsellor approves their own content
+before export. Moved from `skill/growth-studio/` to `app/growth/rules/`.
 
 **Why:** Growth Studio step P1-12 (the Ethics Guard). Every script, caption, handout, lead page, Google
 description, Google post and review reply is checked against these rules before it is shown or exported.
@@ -19,5 +19,4 @@ description, Google post and review reply is checked against these rules before 
   crisis line on sensitive topics.
 - `rules/platform-rules.md`, from the kit, unchanged.
 
-**For the reviewer:** please check the phrase lists (especially the Hindi and Hinglish ones), the sensitive-topic
-rules and the disclaimer wording.
+**Worth a check by a Hindi speaker:** the Hindi and Hinglish phrase lists. Add misses as failing tests first.

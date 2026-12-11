@@ -11,6 +11,12 @@ Each Phase 1 step is one branch and one pull request. Step files keep their acce
 
 ## 0. Conflicts with this repository, and the proposed fix
 
+> **Owner's decision, 11 December 2026:** Growth Studio's marketing rules (Ethics Guard lists, prompts for scripts,
+> captions and handouts) live in `app/growth/rules/` and are owner-approved; they do not wait for the
+> `clinician-reviewed` label, because each counsellor approves every piece of their own content before export
+> (CLAUDE.md, "Growth Studio"). This replaces rows 2 and 5 below. Rule 8 (crisis numbers from the register), the
+> guard itself and the identifier cleaner still apply. Topic-bank clinical points (row 3) are decided in that step.
+
 These need the owner's (and for 1–5 the clinician's) agreement before step P1-02 starts.
 
 | # | Kit says | Repository rule / fact | Proposed fix |

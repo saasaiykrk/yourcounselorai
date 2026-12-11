@@ -318,8 +318,8 @@ Kit (You, Look, Contact, Voice). Plan: `growth-studio-kit/PLAN.md`.
 
 ## Growth Studio, step 2 (Ethics Guard): run migration 022 first
 Run `db/migrations/022_growth_guard_log.sql` in the Supabase SQL Editor before deploying (rule ids the guard applied;
-no content). The guard's rules live in `skill/growth-studio/` and the guard itself in `app/growth/guard.py` and
-`app/growth/crisis.py`: all need the `clinician-reviewed` label, given only after a clinician has reviewed them.
+no content). The guard's rules live in `app/growth/rules/` (owner-approved marketing rules; counsellors approve each piece of their
+content; see CLAUDE.md "Growth Studio"), the guard in `app/growth/guard.py` and `app/growth/crisis.py`.
 Crisis numbers come only from `skill/clinical-assist/references/crisis-resources.md`.
 
 ## Web panel for counsellors (https://app.yourcounselor.in/yc-app)

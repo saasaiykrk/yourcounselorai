@@ -1,9 +1,7 @@
 ---
 file: ethics-guard
 version: 0.1.0
-status: DRAFT, needs the clinician-reviewed label before release
-reviewed_by: ______________________ (name, qualification, registration no.)
-reviewed_on: __________
+status: owner-approved (Fabeminds), 11 December 2026; counsellors approve every piece of their content
 source: growth-studio-kit/rules/ethics-guard.md v1.0, adapted (see CHANGELOG.md)
 ---
 

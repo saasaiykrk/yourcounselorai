@@ -1,4 +1,4 @@
-"""Growth Studio's Ethics Guard (app/growth/guard.py, app/growth/crisis.py, skill/growth-studio/rules/): every rule in
+"""Growth Studio's Ethics Guard (app/growth/guard.py, app/growth/crisis.py, app/growth/rules/): every rule in
 growth-studio-kit/phase-1/P1-12's acceptance checks, crisis numbers only from the register (CLAUDE.md rule 8), no
 identifier values returned (rule 5), the check endpoints, and the audit log in Postgres (TEST_DATABASE_URL)."""
 import base64
@@ -41,7 +41,7 @@ class CrisisRegisterTests(unittest.TestCase):
 
     def test_growth_skill_files_carry_no_number_outside_the_register(self):
         # CLAUDE.md rule 8: crisis numbers come only from crisis-resources.md.
-        for path in (ROOT / "skill" / "growth-studio").rglob("*"):
+        for path in (ROOT / "app" / "growth" / "rules").rglob("*"):
             if path.is_file():
                 text = path.read_text(encoding="utf-8")
                 for num in re.findall(r"(?<![\d.\-])\d[\d-]{2,14}\d(?![\d.\-])", text):

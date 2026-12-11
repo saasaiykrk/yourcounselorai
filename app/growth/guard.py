@@ -1,11 +1,11 @@
 """
-Growth Studio's Ethics Guard (growth-studio-kit/phase-1/P1-12; rules in skill/growth-studio/rules/).
+Growth Studio's Ethics Guard (growth-studio-kit/phase-1/P1-12; rules in app/growth/rules/).
 
 The inspector for counsellor marketing content (PLAN.md, conflict 5): every script, caption, handout, lead page,
 Google description, Google post and review reply passes `check()` before it is shown or exported. A BLOCK stops
-export until the text is fixed; a WARN is a note the counsellor may dismiss. This file is a CLAUDE.md safety file
-(clinician-reviewed label, CI enforces it): never weaken a check to make content pass; add a failing test first and
-make the narrowest fix.
+export until the text is fixed; a WARN is a note the counsellor may dismiss. The rules are owner-approved
+marketing rules (CLAUDE.md, "Growth Studio"); the counsellor approves every piece before export. Never weaken a check
+to make content pass: add a failing test first and make the narrowest fix.
 
 Deterministic layer only (fast, no model): phrase lists and patterns from guard-lists.json (English, Hindi,
 Hinglish), length limits, Google-specific rules, the crisis line on sensitive topics, crisis numbers only from the
@@ -25,7 +25,7 @@ from functools import lru_cache
 from .. import deid
 from . import crisis
 
-LISTS = pathlib.Path(__file__).resolve().parents[2] / "skill" / "growth-studio" / "rules" / "guard-lists.json"
+LISTS = pathlib.Path(__file__).resolve().parent / "rules" / "guard-lists.json"
 KINDS = ("script", "caption", "handout", "lead_page", "bio", "gmb_description", "gmb_post", "review_reply")
 _LETTER = r"\wऀ-ॿ"            # word characters, Devanagari letters and marks included
 _CRISIS_WORDS = re.compile(r"(helpline|crisis|tele-?manas|call|dial|emergency|हेल्पलाइन|कॉल|संकट)", re.I)

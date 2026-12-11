@@ -1,7 +1,7 @@
 """
 Crisis numbers for Growth Studio content, read from the one approved register,
 skill/clinical-assist/references/crisis-resources.md (CLAUDE.md rule 8). Nothing here holds a number: the
-register is parsed, and the wording around the numbers comes from skill/growth-studio/rules/ethics-guard.md
+register is parsed, and the wording around the numbers comes from app/growth/rules/ethics-guard.md
 section 9. A change to the register reaches every crisis line, disclaimer and footer at the next start.
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ from functools import lru_cache
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 REGISTER = ROOT / "skill" / "clinical-assist" / "references" / "crisis-resources.md"
-GUARD_RULES = ROOT / "skill" / "growth-studio" / "rules" / "ethics-guard.md"
+GUARD_RULES = pathlib.Path(__file__).resolve().parent / "rules" / "ethics-guard.md"
 
 # Which register row is which (matched on the service name; the numbers are taken from the row).
 _SERVICES = {"telemanas": "Tele-MANAS", "emergency": "Emergency Response Support System", "child": "Child Helpline",

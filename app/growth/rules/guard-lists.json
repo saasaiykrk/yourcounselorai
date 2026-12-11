@@ -1,6 +1,6 @@
 {
   "version": "0.1.0",
-  "status": "DRAFT: written from ethics-guard.md; needs clinician review of every list, especially Hindi and Hinglish",
+  "status": "Owner-approved, 11 December 2026. Written from ethics-guard.md. Add misses as failing tests first.",
   "notes": "Phrases match case-insensitively on whole words (Devanagari too). 'patterns' are regular expressions. Each rule names the ethics-guard.md section it comes from.",
   "block": [
     {
