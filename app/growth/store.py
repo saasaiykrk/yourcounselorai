@@ -15,6 +15,7 @@ class MemoryStore:
         self._lock = threading.Lock()
         self._enabled = False
         self._kits: dict[str, dict] = {}
+        self.guard_log: list[dict] = []
 
     def enabled(self) -> bool:
         return self._enabled
@@ -42,6 +43,11 @@ class MemoryStore:
         with self._lock:
             row = self._kits.get(str(cid))
             return (row[which], row[which + "_type"]) if row and row.get(which) else None
+
+    def log_guard(self, cid, kind: str, entries: list[tuple[str, str]], rules_version: str) -> None:
+        with self._lock:
+            self.guard_log += [{"clinician_id": str(cid), "kind": kind, "rule": rule, "action": action,
+                                "rules_version": rules_version} for rule, action in entries]
 
 
 class DbStore:
@@ -97,6 +103,15 @@ class DbStore:
             row = c.execute(f"select {which} as data, {which}_type as mime from growth_brand_kits where clinician_id=%s",
                             (str(cid),)).fetchone()
         return (bytes(row["data"]), row["mime"]) if row and row["data"] else None
+
+    def log_guard(self, cid, kind: str, entries: list[tuple[str, str]], rules_version: str) -> None:
+        """Rule ids and actions only (migration 022); never content."""
+        if not entries:
+            return
+        with self._conn() as c:
+            c.cursor().executemany(
+                """insert into growth_guard_log (clinician_id, kind, rule, action, rules_version)
+                   values (%s,%s,%s,%s,%s)""", [(str(cid), kind, rule, action, rules_version) for rule, action in entries])
 
 
 def _empty() -> dict:

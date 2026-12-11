@@ -316,6 +316,12 @@ Run `db/migrations/021_growth_brand_kit.sql` in the Supabase SQL Editor before d
 development)** in /admin → Registrations; then verified counsellors see Account → Growth Studio and the 4-page Brand
 Kit (You, Look, Contact, Voice). Plan: `growth-studio-kit/PLAN.md`.
 
+## Growth Studio, step 2 (Ethics Guard): run migration 022 first
+Run `db/migrations/022_growth_guard_log.sql` in the Supabase SQL Editor before deploying (rule ids the guard applied;
+no content). The guard's rules live in `skill/growth-studio/` and the guard itself in `app/growth/guard.py` and
+`app/growth/crisis.py`: all need the `clinician-reviewed` label, given only after a clinician has reviewed them.
+Crisis numbers come only from `skill/clinical-assist/references/crisis-resources.md`.
+
 ## Web panel for counsellors (https://app.yourcounselor.in/yc-app)
 The same app as on the phone, built for the browser and served by the API at `/yc-app/` (`app/web_panel.py`; the first address, `/web/`, redirects there). Every
 deploy builds it from `mobile/` (deploy workflow, "Build the web panel"), so a merge that changes the app also

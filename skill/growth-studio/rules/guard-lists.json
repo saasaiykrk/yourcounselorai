@@ -1,0 +1,229 @@
+{
+  "version": "0.1.0",
+  "status": "DRAFT: written from ethics-guard.md; needs clinician review of every list, especially Hindi and Hinglish",
+  "notes": "Phrases match case-insensitively on whole words (Devanagari too). 'patterns' are regular expressions. Each rule names the ethics-guard.md section it comes from.",
+  "block": [
+    {
+      "rule": "2.testimonial",
+      "section": "2",
+      "message": "Client testimonials or client stories are not allowed.",
+      "fix": "Remove it. Use a clearly labelled fictional example or your own professional view instead.",
+      "phrases": [
+        "my client said",
+        "a client of mine",
+        "one of my clients",
+        "my patient said",
+        "client testimonial",
+        "success story",
+        "testimonial",
+        "what my clients say",
+        "mere client ne kaha",
+        "mera ek client",
+        "मेरे क्लाइंट ने कहा",
+        "मेरा एक क्लाइंट",
+        "मेरे एक क्लाइंट"
+      ]
+    },
+    {
+      "rule": "2.ask_review",
+      "section": "2",
+      "message": "Never ask clients for reviews, ratings, likes or shares.",
+      "fix": "Remove the request. Reviews may only be asked from non-client audiences (workshops, organisations, peers).",
+      "phrases": [
+        "leave us a review",
+        "leave me a review",
+        "rate us 5",
+        "give us 5 stars",
+        "5-star review",
+        "review us on google",
+        "review dijiye",
+        "5 star dijiye",
+        "रिव्यू दीजिए",
+        "5 स्टार दीजिए"
+      ]
+    },
+    {
+      "rule": "3.claim",
+      "section": "3",
+      "message": "No guarantees or cure claims.",
+      "fix": "Describe what you offer, not a promised result (e.g. \"can help you manage\" instead of \"will cure\").",
+      "phrases": [
+        "cure",
+        "cures",
+        "cured",
+        "guaranteed",
+        "guarantee",
+        "permanently fix",
+        "permanent cure",
+        "never feel anxious again",
+        "never be anxious again",
+        "no. 1",
+        "number one psychologist",
+        "pakka ilaaj",
+        "ilaaj ki guarantee",
+        "hamesha ke liye theek",
+        "jad se khatam",
+        "100% theek",
+        "पक्का इलाज",
+        "इलाज की गारंटी",
+        "गारंटी",
+        "हमेशा के लिए ठीक",
+        "जड़ से खत्म",
+        "100% ठीक"
+      ],
+      "patterns": [
+        "\\b100\\s?%",
+        "\\bin\\s+\\d+\\s+days?\\s+you\\s+will\\b",
+        "\\bbest\\s+(psychologist|counsell?or|therapist|psychiatrist)\\s+in\\b"
+      ]
+    },
+    {
+      "rule": "3.diagnose_viewer",
+      "section": "3",
+      "message": "Content must not diagnose the viewer.",
+      "fix": "Say \"these can be signs worth discussing with a professional\" instead.",
+      "patterns": [
+        "\\byou\\s+(have|definitely\\s+have|probably\\s+have)\\s+(adhd|ocd|ptsd|bipolar|depression|bpd|autism|an?\\s+anxiety\\s+disorder|a\\s+personality\\s+disorder)\\b",
+        "\\bthis\\s+(means|proves)\\s+you\\s+(are|have)\\b",
+        "\\byou\\s+are\\s+(clinically\\s+)?(depressed|bipolar|narcissistic|psychotic)\\b"
+      ]
+    },
+    {
+      "rule": "4.safe_messaging",
+      "section": "4",
+      "message": "Use safe-messaging language about suicide.",
+      "fix": "Say \"died by suicide\", never \"committed suicide\"; no method or location details.",
+      "phrases": [
+        "committed suicide",
+        "commit suicide",
+        "successful suicide",
+        "failed suicide",
+        "the only way out",
+        "suicide kar li",
+        "आत्महत्या कर ली"
+      ]
+    }
+  ],
+  "review_reply_block": {
+    "rule": "2.review_relationship",
+    "section": "2",
+    "message": "Review replies must never confirm that the reviewer was a client.",
+    "fix": "Thank them for the feedback in general terms and invite them to contact the practice for any concern.",
+    "phrases": [
+      "our sessions",
+      "your sessions",
+      "your session",
+      "your therapy",
+      "your treatment",
+      "as your therapist",
+      "as your counsellor",
+      "as your counselor",
+      "glad we could help you",
+      "your progress",
+      "your diagnosis",
+      "when you came in",
+      "during your visit",
+      "your appointment",
+      "thank you for choosing",
+      "your case",
+      "aapke session",
+      "aapki therapy",
+      "aapka ilaaj",
+      "humare session",
+      "aapki progress",
+      "आपके सेशन",
+      "आपकी थेरेपी",
+      "आपका इलाज",
+      "हमारे सेशन",
+      "आपकी प्रगति"
+    ]
+  },
+  "warn": [
+    {
+      "rule": "3.unsourced_stat",
+      "section": "3",
+      "message": "A statistic without a named source.",
+      "fix": "Name the source (for example \"WHO, 2023\") or remove the number.",
+      "patterns": [
+        "\\b\\d{1,3}(\\.\\d+)?\\s?%(?![^.]*\\b(source|according to|who|nimhans|icmr|study|survey|report)\\b)",
+        "\\b\\d+\\s+(in|out of)\\s+\\d+\\s+(people|adults|indians|women|men|children|teens)\\b(?![^.]*\\b(source|according to|who|nimhans|icmr|study|survey|report)\\b)"
+      ]
+    },
+    {
+      "rule": "3.superlative",
+      "section": "3",
+      "message": "A superlative claim about yourself.",
+      "fix": "Remove it or describe your actual experience from your Brand Kit.",
+      "phrases": [
+        "the best psychologist",
+        "the best counsellor",
+        "the best counselor",
+        "the best therapist",
+        "top psychologist",
+        "top counsellor",
+        "most trusted",
+        "leading expert",
+        "world class"
+      ]
+    },
+    {
+      "rule": "5.dual_relationship",
+      "section": "5",
+      "message": "DMs offer the guide and the booking link only, not advice about a person's problem.",
+      "fix": "Invite people to get the free guide or book a session instead.",
+      "phrases": [
+        "dm me your problem",
+        "message me your problem",
+        "tell me your problem in dm",
+        "i'll tell you what's wrong",
+        "i will tell you what's wrong",
+        "apni problem dm karo",
+        "अपनी समस्या मैसेज करें"
+      ]
+    },
+    {
+      "rule": "5.shaming",
+      "section": "5",
+      "message": "Fear- or shame-based wording.",
+      "fix": "Speak to the viewer with warmth; no shaming.",
+      "phrases": [
+        "you're crazy",
+        "you are crazy",
+        "psycho",
+        "pagal",
+        "पागल"
+      ]
+    }
+  ],
+  "limits": {
+    "bio": 150,
+    "gmb_description": 750,
+    "gmb_post": 1500,
+    "caption": 2200,
+    "review_reply": 4000
+  },
+  "gmb_post_no_phone_pattern": "(?:\\+?\\d[\\d\\s-]{8,}\\d)",
+  "gmb_description_no_url_pattern": "(?:https?://|www\\.)\\S+",
+  "sensitive": {
+    "message": "Sensitive topic: the crisis line is missing.",
+    "fix": "Add the crisis line (it is filled in for you from the approved register).",
+    "crisis_fields": {
+      "script": [
+        "caption",
+        "end_card"
+      ],
+      "handout": [
+        "next_step_panel"
+      ]
+    },
+    "forbidden_hook_families": [
+      "shocking",
+      "challenge"
+    ],
+    "hook_message": "Shocking and challenge hooks are not used for sensitive topics.",
+    "hook_fix": "Use storytelling (fictional or composite), retention or HPPC."
+  },
+  "disclaimer_kinds": [
+    "handout"
+  ]
+}

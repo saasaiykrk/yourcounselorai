@@ -6,6 +6,8 @@ Growth Studio endpoints (step P1-01: Brand Kit). Installed from app/main.py.
   GET/PUT/DELETE /v1/growth/brand-kit/photo   the photo (required) as base64 JSON, like the booking photo
   GET/PUT/DELETE /v1/growth/brand-kit/logo    an optional logo
   GET/PUT /v1/admin/growth-settings           the admin's switch for the whole Growth Studio (off by default)
+  POST   /v1/growth/check                     the Ethics Guard on a piece of content (app/growth/guard.py)
+  POST   /v1/growth/check/dismiss             the counsellor dismisses warnings (blocks can't be dismissed)
 
 Every counsellor route needs a verified clinician and the switch on (404 otherwise, so a half-built feature never
 shows). Later steps protect their routes with `brand_kit_required`, which answers 409 BRAND_KIT_INCOMPLETE with the
@@ -19,7 +21,7 @@ import base64
 import binascii
 from collections.abc import Callable
 
-from . import brand
+from . import brand, guard
 
 PHOTO_MAX_BYTES = 400 * 1024
 
@@ -57,6 +59,17 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
 
     class SwitchIn(BaseModel):
         enabled: bool
+
+    class CheckIn(BaseModel):
+        kind: str
+        fields: dict[str, str]
+        sensitive: bool = False
+        hook_family: str | None = None
+        language: str = "en"
+
+    class DismissIn(BaseModel):
+        kind: str
+        rules: list[str]
 
     def counsellor(c: dict = Depends(verified_clinician)) -> dict:
         if not store.enabled():
@@ -115,6 +128,27 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
 
     image_routes("photo", "photo")
     image_routes("logo", "logo")
+
+    @app.post("/v1/growth/check")
+    def growth_check(body: CheckIn, c: dict = Depends(brand_kit_required)):
+        """Runs the guard on content the counsellor edited. Logs which rules applied (never the content)."""
+        if body.kind not in guard.KINDS or body.language not in brand.LANGUAGES:
+            raise HTTPException(422, {"error": "invalid", "message": "Unknown content kind or language."})
+        if len(body.fields) > 20 or sum(len(v) for v in body.fields.values()) > 30000:
+            raise HTTPException(422, {"error": "invalid", "message": "That is too much text to check at once."})
+        result = guard.check(body.kind, body.fields, sensitive=body.sensitive, hook_family=body.hook_family,
+                             language=body.language, brand=c["brand_kit"])
+        store.log_guard(c["id"], body.kind, [(f.rule, "blocked") for f in result.blocks] +
+                        [(f.rule, "warned") for f in result.warnings], result.rules_version)
+        return result.to_json()
+
+    @app.post("/v1/growth/check/dismiss")
+    def growth_dismiss(body: DismissIn, c: dict = Depends(brand_kit_required)):
+        warn_rules = {r["rule"] for r in guard.rules()["warn"]}
+        if body.kind not in guard.KINDS or not body.rules or any(r not in warn_rules for r in body.rules):
+            raise HTTPException(422, {"error": "invalid", "message": "Only warnings can be dismissed."})
+        store.log_guard(c["id"], body.kind, [(r, "dismissed") for r in body.rules], guard.rules()["version"])
+        return {"ok": True}
 
     @app.get("/v1/admin/growth-settings")
     def growth_settings(a: dict = Depends(admin)):
