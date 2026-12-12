@@ -23,6 +23,13 @@ This is the backend for YourCounselor, a clinical consultation aid for registere
 7. **The level (L1/L2/L3) comes only from the verified `clinicians` row.** Never take it from the request body.
 8. Crisis numbers come only from `skill/clinical-assist/references/crisis-resources.md`.
 
+## Growth Studio (`app/growth/`): owner's decision, 11 December 2026
+Counsellors' marketing content (reels, captions, free guides, lead pages, Google drafts). Its rules
+(`app/growth/rules/`) are owner-approved and do not need the `clinician-reviewed` label: each counsellor approves
+every piece of their own content before export. Still required: every piece passes the Ethics Guard
+(`app/growth/guard.py`; never weaken it, failing test first), crisis numbers only from the register (rule 8),
+identifier values never returned (rule 5), and no client information in any content.
+
 ## Files that need the `clinician-reviewed` label (CI enforces this)
 `skill/**`, `app/inspector.py`, `app/deid.py`, `app/prompt.py`, `app/ai_models.py` (approved AI models), `fixtures/**`, `mobile/lib/core/deid/**` (the app's port of the cleaner)
 

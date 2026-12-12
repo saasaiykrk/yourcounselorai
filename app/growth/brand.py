@@ -14,7 +14,7 @@ import re
 from collections.abc import Callable
 
 # The specialty list from growth-studio-kit/data/specialties.json (names only; the topic banks that hang off them
-# are clinical content and live in skill/growth-studio/ once reviewed).
+# come with the topic-bank step).
 SPECIALTIES: dict[str, str] = {
     "clinical": "Clinical psychology",
     "counselling": "Counselling psychology",

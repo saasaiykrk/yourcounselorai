@@ -246,3 +246,45 @@ class PreviewGrowthRepository implements GrowthRepository {
   @override
   Future<Uint8List?> image(String which) async => _images[which];
 }
+
+/// One rule the Ethics Guard applied (server: app/growth/guard.py).
+class GuardFinding {
+  const GuardFinding({required this.rule, required this.field, required this.message, required this.fix, this.match});
+
+  factory GuardFinding.fromJson(Map<String, dynamic> j) => GuardFinding(
+    rule: '${j['rule']}',
+    field: '${j['field']}',
+    message: '${j['message']}',
+    fix: '${j['fix']}',
+    match: j['match'] as String?,
+  );
+
+  final String rule;
+  final String field;
+  final String message;
+  final String fix;
+
+  /// The phrase that matched (never an identifier value).
+  final String? match;
+}
+
+/// The Ethics Guard's answer for one piece of content. Blocks stop export; warnings can be dismissed.
+class GuardResult {
+  const GuardResult({this.blocks = const [], this.warnings = const [], this.rulesVersion = ''});
+
+  factory GuardResult.fromJson(Map<String, dynamic> j) => GuardResult(
+    blocks: [
+      for (final b in j['blocks'] as List? ?? const []) GuardFinding.fromJson(Map<String, dynamic>.from(b as Map)),
+    ],
+    warnings: [
+      for (final w in j['warnings'] as List? ?? const []) GuardFinding.fromJson(Map<String, dynamic>.from(w as Map)),
+    ],
+    rulesVersion: '${j['rules_version'] ?? ''}',
+  );
+
+  final List<GuardFinding> blocks;
+  final List<GuardFinding> warnings;
+  final String rulesVersion;
+
+  bool get blocked => blocks.isNotEmpty;
+}
