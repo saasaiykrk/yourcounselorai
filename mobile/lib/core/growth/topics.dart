@@ -14,6 +14,7 @@ class GrowthTopic {
     required this.keyword,
     required this.sensitive,
     required this.hookFamilies,
+    this.languages = const ['en', 'hi', 'hinglish'],
     this.version = 1,
     this.confirmed = false,
     this.usedRecently = false,
@@ -35,6 +36,7 @@ class GrowthTopic {
     keyword: '${j['keyword_suggestion']}',
     sensitive: j['sensitive'] == true,
     hookFamilies: [for (final h in j['hook_families'] as List? ?? const []) '$h'],
+    languages: [for (final l in j['languages'] as List? ?? const []) '$l'],
     version: (j['version'] as num?)?.toInt() ?? 1,
     confirmed: j['confirmed'] == true,
     usedRecently: j['used_recently'] == true,
@@ -55,6 +57,9 @@ class GrowthTopic {
   final String keyword;
   final bool sensitive;
   final List<String> hookFamilies;
+
+  /// Languages the engine may write this topic in (en, hi, hinglish).
+  final List<String> languages;
   final int version;
   final bool confirmed;
   final bool usedRecently;
@@ -78,6 +83,7 @@ class GrowthTopic {
     keyword: keyword,
     sensitive: sensitive,
     hookFamilies: hookFamilies,
+    languages: languages,
     version: version,
     confirmed: true,
     usedRecently: usedRecently,

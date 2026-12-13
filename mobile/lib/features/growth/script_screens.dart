@@ -1,0 +1,517 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/api/api_exceptions.dart';
+import '../../core/growth/scripts.dart';
+import '../../core/growth/topics.dart';
+import '../../core/providers.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/surfaces.dart';
+import 'guard_banner.dart';
+
+const hookNames = {
+  'trending_news': 'Trending news',
+  'storytelling': 'Storytelling',
+  'retention': 'Retention',
+  'challenge': 'Challenge',
+  'shocking': 'Shocking',
+  'shock_curiosity': 'Shock + curiosity',
+  'hppc': 'HPPC',
+};
+const languageNames = {'en': 'English', 'hi': 'Hindi', 'hinglish': 'Hinglish'};
+
+String _errorText(Object e) => switch (e) {
+  IdentifiersDetected() =>
+    'Your line looks like it has client details (a name, number or similar). Remove them and try again.',
+  BillingRefused(:final message) => message,
+  NetworkProblem() => "Couldn't reach YourCounselor. Check your connection and try again.",
+  _ => "Something went wrong. Please try again.",
+};
+
+/// Write a script for a confirmed topic: language, hook style, an optional personal line, length.
+class ScriptSetupScreen extends ConsumerStatefulWidget {
+  const ScriptSetupScreen({super.key, required this.topic});
+
+  final GrowthTopic topic;
+
+  @override
+  ConsumerState<ScriptSetupScreen> createState() => _ScriptSetupScreenState();
+}
+
+class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
+  final _line = TextEditingController();
+  String? _language;
+  late String _hook = widget.topic.suggestedHook ?? widget.topic.hookFamilies.first;
+  double _length = 40;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _line.dispose();
+    super.dispose();
+  }
+
+  Future<void> _write(List<String> languages) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final s = await ref
+          .read(growthRepositoryProvider)
+          .createScript(
+            topicId: widget.topic.id,
+            language: _language ?? languages.first,
+            hookFamily: _hook,
+            personalLine: _line.text,
+            lengthSeconds: _length.round(),
+          );
+      if (mounted) context.pushReplacement('/growth/scripts/${s.id}');
+    } catch (e) {
+      if (mounted) setState(() => _error = _errorText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = ref.watch(brandKitProvider).value;
+    final mine = kit?.list('languages') ?? const <String>[];
+    final topicLanguages = widget.topic.languages.isEmpty ? const ['en'] : widget.topic.languages;
+    // The Brand Kit's languages this topic can be written in (the kit is complete here, so it lists at least one).
+    final languages = mine.isEmpty
+        ? topicLanguages
+        : [
+            for (final l in mine)
+              if (topicLanguages.contains(l)) l,
+          ];
+    final t = widget.topic;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Write a reel script')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          Text(t.title, style: AppText.sectionTitle),
+          const SizedBox(height: 14),
+          const Text('Language', style: AppText.label),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final l in languages)
+                ChoiceChip(
+                  key: ValueKey('script-lang-$l'),
+                  label: Text(languageNames[l] ?? l),
+                  selected: (_language ?? languages.first) == l,
+                  onSelected: (_) => setState(() => _language = l),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const Text('Hook style', style: AppText.label),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final h in t.hookFamilies)
+                ChoiceChip(
+                  key: ValueKey('script-hook-$h'),
+                  label: Text(hookNames[h] ?? h),
+                  selected: _hook == h,
+                  onSelected: (_) => setState(() => _hook = h),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            key: const ValueKey('script-line'),
+            controller: _line,
+            maxLength: 300,
+            maxLines: 3,
+            decoration: InputDecoration(
+              labelText: t.askPersonalLine ? 'Your own line (recommended)' : 'Your own line (optional)',
+              hintText: 'In one line: what do you most often see about this in your work?',
+              helperText: 'No client details. It makes the reel sound like you.',
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text('Length: about ${_length.round()} seconds', style: AppText.label),
+          Slider(
+            value: _length,
+            min: 30,
+            max: 50,
+            divisions: 4,
+            label: '${_length.round()} s',
+            onChanged: _busy ? null : (v) => setState(() => _length = v),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                _error!,
+                key: const ValueKey('script-error'),
+                style: const TextStyle(color: AppColors.crisis),
+              ),
+            ),
+          FilledButton(
+            key: const ValueKey('script-write'),
+            onPressed: _busy || languages.isEmpty ? null : () => _write(languages),
+            child: Text(_busy ? 'Writing… this can take a minute' : 'Write script'),
+          ),
+          if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
+        ],
+      ),
+    );
+  }
+}
+
+/// One script: choose the hook, edit the lines, copy the caption, approve.
+class ScriptScreen extends ConsumerStatefulWidget {
+  const ScriptScreen({super.key, required this.id});
+
+  final String id;
+
+  @override
+  ConsumerState<ScriptScreen> createState() => _ScriptScreenState();
+}
+
+class _ScriptScreenState extends ConsumerState<ScriptScreen> {
+  GrowthScript? _s;
+  Object? _loadError;
+  bool _busy = false;
+  String? _error;
+  int _hook = 0;
+  final Map<String, TextEditingController> _c = {};
+  final Set<String> _dismissed = {};
+  bool _dirty = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in _c.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      _set(await ref.read(growthRepositoryProvider).script(widget.id));
+    } catch (e) {
+      if (mounted) setState(() => _loadError = e);
+    }
+  }
+
+  void _set(GrowthScript s) {
+    if (!mounted) return;
+    for (final c in _c.values) {
+      c.dispose();
+    }
+    _c
+      ..clear()
+      ..addAll({
+        for (final (i, b) in s.beats.indexed) 'beat$i': TextEditingController(text: '${b['spoken'] ?? ''}'),
+        'first_line': TextEditingController(text: '${s.caption['first_line'] ?? ''}'),
+        'body': TextEditingController(text: '${s.caption['body'] ?? ''}'),
+        'pinned_comment': TextEditingController(text: '${s.script['pinned_comment'] ?? ''}'),
+        'dm_reply': TextEditingController(text: '${s.script['dm_reply'] ?? ''}'),
+        'end_card': TextEditingController(text: '${s.script['end_card'] ?? ''}'),
+      });
+    for (final c in _c.values) {
+      c.addListener(() {
+        if (!_dirty) setState(() => _dirty = true);
+      });
+    }
+    setState(() {
+      _s = s;
+      _hook = 0;
+      _dirty = false;
+    });
+  }
+
+  Map<String, dynamic> _edits() {
+    final s = _s!;
+    final hooks = [...s.hooks];
+    if (_hook > 0 && _hook < hooks.length) hooks.insert(0, hooks.removeAt(_hook));
+    return {
+      'hooks': hooks,
+      'beats': [
+        for (final (i, _) in s.beats.indexed) {'spoken': i == 0 && _hook > 0 ? hooks.first : _c['beat$i']!.text},
+      ],
+      'caption': {'first_line': _c['first_line']!.text, 'body': _c['body']!.text},
+      'pinned_comment': _c['pinned_comment']!.text,
+      'dm_reply': _c['dm_reply']!.text,
+      'end_card': _c['end_card']!.text,
+    };
+  }
+
+  Future<void> _act(Future<GrowthScript> Function() action, {bool replace = false}) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final s = await action();
+      if (!mounted) return;
+      if (replace && s.id != widget.id) {
+        context.pushReplacement('/growth/scripts/${s.id}');
+        return;
+      }
+      _set(s);
+    } catch (e) {
+      if (mounted) setState(() => _error = _errorText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _copy(String text, String what) {
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$what copied')));
+  }
+
+  Widget _field(String key, String label, {int maxLines = 3, bool copy = false}) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextField(
+      key: ValueKey('sc-$key'),
+      controller: _c[key],
+      enabled: !_s!.approved && !_busy,
+      minLines: 1,
+      maxLines: maxLines,
+      decoration: InputDecoration(
+        labelText: label,
+        suffixIcon: copy
+            ? IconButton(
+                icon: const Icon(Icons.copy_rounded, size: 18),
+                tooltip: 'Copy',
+                onPressed: () => _copy(_c[key]!.text, label),
+              )
+            : null,
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _s;
+    if (s == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Reel script')),
+        body: Center(
+          child: _loadError == null
+              ? const CircularProgressIndicator()
+              : TextButton(onPressed: _load, child: Text("${_errorText(_loadError!)} Retry")),
+        ),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(title: Text(s.approved ? 'Approved script' : 'Reel script')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          Text(s.title, style: AppText.sectionTitle),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _Pill(hookNames[s.hookFamily] ?? s.hookFamily),
+              _Pill(languageNames[s.language] ?? s.language),
+              _Pill('~${s.estimatedSeconds} s'),
+              _Pill('Keyword: ${s.keyword}', tone: Tone.brand),
+              if (s.scoreAverage != null)
+                _Pill('Score ${s.scoreAverage!.toStringAsFixed(1)}', tone: s.scorePass ? Tone.brand : Tone.check),
+            ],
+          ),
+          const SizedBox(height: 12),
+          GuardBanner(result: s.guard, dismissed: _dismissed, onDismiss: (w) => setState(() => _dismissed.add(w.rule))),
+          if (s.approved)
+            const NoticeBanner(
+              icon: Icons.check_circle_outline,
+              text: 'Approved. Recording with the teleprompter comes in the next update.',
+            ),
+          const SizedBox(height: 8),
+          const Text('Hook (first 2 seconds)', style: AppText.label),
+          RadioGroup<int>(
+            groupValue: _hook,
+            onChanged: (v) => s.approved
+                ? null
+                : setState(() {
+                    _hook = v ?? 0;
+                    _dirty = true;
+                  }),
+            child: Column(
+              children: [
+                for (final (i, h) in s.hooks.indexed)
+                  RadioListTile<int>(
+                    key: ValueKey('sc-hook-$i'),
+                    contentPadding: EdgeInsets.zero,
+                    value: i,
+                    title: Text(h, style: AppText.small),
+                    subtitle: i == 0 ? const Text('Recommended', style: AppText.caption) : null,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text('What you say', style: AppText.label),
+          const SizedBox(height: 8),
+          for (final (i, b) in s.beats.indexed) ...[
+            Text(
+              '${const {'H': 'Hook', 'P1': 'Proof', 'P2': 'The 4 points', 'C': 'Call to action'}[b['beat']] ?? b['beat']}'
+              ' · ${b['seconds'] ?? ''} · on screen: ${b['onscreen'] ?? ''}',
+              style: AppText.caption,
+            ),
+            const SizedBox(height: 4),
+            _field('beat$i', 'Spoken', maxLines: 5),
+          ],
+          const Text('Caption', style: AppText.label),
+          const SizedBox(height: 8),
+          _field('first_line', 'First line (with the keyword)', maxLines: 2),
+          _field('body', 'Body', maxLines: 5),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('sc-copy-caption'),
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              label: const Text('Copy whole caption'),
+              onPressed: () => _copy(s.captionText, 'Caption'),
+            ),
+          ),
+          _field('pinned_comment', 'Pinned comment', copy: true),
+          _field('dm_reply', 'Reply to people who comment the keyword', maxLines: 4, copy: true),
+          _field('end_card', 'End card', maxLines: 2),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                _error!,
+                key: const ValueKey('sc-error'),
+                style: const TextStyle(color: AppColors.crisis),
+              ),
+            ),
+          if (!s.approved) ...[
+            if (_dirty)
+              OutlinedButton(
+                key: const ValueKey('sc-save'),
+                onPressed: _busy
+                    ? null
+                    : () => _act(() => ref.read(growthRepositoryProvider).editScript(s.id, _edits())),
+                child: const Text('Save my edits'),
+              ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    key: const ValueKey('sc-new-hooks'),
+                    onPressed: _busy
+                        ? null
+                        : () => _act(
+                            () => ref.read(growthRepositoryProvider).regenerateScript(s.id, 'hooks'),
+                            replace: true,
+                          ),
+                    child: const Text('New hooks'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    key: const ValueKey('sc-new-script'),
+                    onPressed: _busy
+                        ? null
+                        : () => _act(
+                            () => ref.read(growthRepositoryProvider).regenerateScript(s.id, 'all'),
+                            replace: true,
+                          ),
+                    child: const Text('New script'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              key: const ValueKey('sc-approve'),
+              onPressed: _busy || _dirty || s.guard.blocked
+                  ? null
+                  : () => _act(() => ref.read(growthRepositoryProvider).approveScript(s.id)),
+              child: Text(_dirty ? 'Save your edits first' : 'Approve script'),
+            ),
+            if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill(this.text, {this.tone = Tone.neutral});
+
+  final String text;
+  final Tone tone;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(color: tone.background, borderRadius: BorderRadius.circular(20)),
+    child: Text(
+      text,
+      style: TextStyle(fontSize: 12, color: tone.foreground, fontWeight: FontWeight.w600),
+    ),
+  );
+}
+
+/// Growth Studio → My scripts.
+class ScriptsListScreen extends ConsumerWidget {
+  const ScriptsListScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    appBar: AppBar(title: const Text('My scripts')),
+    body: FutureBuilder<List<GrowthScript>>(
+      future: ref.read(growthRepositoryProvider).scripts(),
+      builder: (context, snap) {
+        if (snap.hasError) return Center(child: Text(_errorText(snap.error!), style: AppText.smallMuted));
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        final list = snap.data!;
+        if (list.isEmpty) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text("No scripts yet. Pick one of Today's topics to write your first.", style: AppText.bodyMuted),
+            ),
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          children: [
+            for (final s in list)
+              ListTile(
+                key: ValueKey('script-${s.id}'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(s.title, style: AppText.label),
+                subtitle: Text(
+                  '${s.approved ? 'Approved' : 'Draft'} · ${s.keyword} · ${languageNames[s.language] ?? s.language}',
+                  style: AppText.caption,
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push('/growth/scripts/${s.id}'),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+}

@@ -1,0 +1,101 @@
+"""
+Growth Studio, step 5: the script engine (growth-studio-kit/phase-1/P1-04). One confirmed topic becomes a reel
+script in the counsellor's voice and language: 3 hooks, 4 beats (hook, proof, process, call to action), the 4 points,
+one comment keyword, caption, pinned comment, DM reply and end card.
+
+Pure helpers here (no database, no web framework); the endpoints are in scripts_api.py and the model calls go
+through core.GrowthAI (cleaner, Ethics Guard, grader loop).
+"""
+from __future__ import annotations
+
+import re
+
+from . import core, crisis
+
+LENGTHS = (30, 50)                # seconds (kit: 30-50)
+DAILY_LIMIT = 20                  # generations per counsellor per day, until plan limits (P1-14)
+_EDITABLE_TEXT = ("title", "label", "retention_notes", "guide_name", "pinned_comment", "dm_reply", "filming_notes",
+                  "end_card")
+
+
+def generation_inputs(topic, *, hook_family: str, language: str, length_seconds: int, personal_line: str | None,
+                      taken_keywords: list[str]) -> dict:
+    families = {f["id"]: f for f in core.data("hook-families")["families"]}
+    return {"topic": topic.view(), "hook_family": hook_family, "hook_family_guide": families[hook_family],
+            "language": language, "length_seconds": length_seconds, "personal_line": personal_line or None,
+            "taken_keywords": taken_keywords, **core.crisis_inputs(language, topic.sensitive)}
+
+
+def guard_fields(s: dict) -> dict:
+    """The script's parts, named for the Ethics Guard (caption and end card carry the crisis line when sensitive)."""
+    cap = s.get("caption") or {}
+    return {"hook": "\n".join(s.get("hooks") or []),
+            "spoken": "\n".join(b.get("spoken", "") for b in s.get("beats") or []) + "\n" +
+                      "\n".join(p.get("spoken", "") for p in s.get("points") or []),
+            "on_screen": "\n".join([s.get("label", ""), *(b.get("onscreen", "") for b in s.get("beats") or [])]),
+            "caption": "\n".join([cap.get("first_line", ""), cap.get("body", ""), " ".join(cap.get("hashtags") or [])]),
+            "end_card": s.get("end_card", ""), "pinned_comment": s.get("pinned_comment", ""),
+            "dm_reply": s.get("dm_reply", ""), "title": s.get("title", "")}
+
+
+def extra_problems(s: dict, topic, taken_keywords: list[str], hook_family: str, language: str) -> list[str]:
+    """What the schema and the guard can't see (P1-04 rules)."""
+    out = []
+    want = [p.strip().lower() for p in topic.points]
+    got = [str((p or {}).get("title", "")).strip().lower() for p in s.get("points") or []]
+    if got != want:
+        out.append("The 4 points[].title must be exactly the topic's 4 points, in order: " + " | ".join(topic.points))
+    if s.get("keyword") in taken_keywords:
+        out.append(f"The keyword {s.get('keyword')} is already used by this counsellor; choose another.")
+    if s.get("hook_family") != hook_family or s.get("language") != language:
+        out.append(f"Use hook_family {hook_family} and language {language}.")
+    kw = s.get("keyword") or ""
+    first = (s.get("caption") or {}).get("first_line", "")
+    if kw and kw not in first:
+        out.append(f"The caption's first line must contain the keyword {kw}.")
+    if kw and kw not in (s.get("end_card") or ""):
+        out.append(f"The end card must show the keyword {kw}.")
+    return out
+
+
+def words_per_second(language: str) -> float:
+    return 2.0 if language == "hi" else 2.3
+
+
+def estimate_seconds(s: dict, language: str) -> int:
+    words = sum(len(re.findall(r"\S+", b.get("spoken", ""))) for b in s.get("beats") or [])
+    return round(words / words_per_second(language))
+
+
+def apply_edits(stored: dict, edits: dict) -> dict:
+    """The counsellor's edits to a draft: text fields, hooks, the beats' spoken/visual/onscreen, caption parts.
+    Structure, keyword and points stay as generated (the keyword is unique per counsellor; points come from the
+    confirmed topic). Returns the new script; the caller re-checks it with the schema, cleaner and guard."""
+    s = {**stored}
+    for k in _EDITABLE_TEXT:
+        if isinstance(edits.get(k), str):
+            s[k] = edits[k]
+    if isinstance(edits.get("hooks"), list) and len(edits["hooks"]) == len(stored.get("hooks") or []):
+        s["hooks"] = [str(h) for h in edits["hooks"]]
+    if isinstance(edits.get("beats"), list) and len(edits["beats"]) == len(stored.get("beats") or []):
+        s["beats"] = [{**old, **{f: str(new[f]) for f in ("spoken", "visual", "onscreen") if isinstance(new, dict)
+                                  and isinstance(new.get(f), str)}}
+                      for old, new in zip(stored["beats"], edits["beats"])]
+    if isinstance(edits.get("caption"), dict):
+        cap = {**(stored.get("caption") or {})}
+        for f in ("first_line", "body"):
+            if isinstance(edits["caption"].get(f), str):
+                cap[f] = edits["caption"][f]
+        if isinstance(edits["caption"].get("hashtags"), list):
+            cap["hashtags"] = [str(h) for h in edits["caption"]["hashtags"]][:5]
+        s["caption"] = cap
+    return s
+
+
+def edited_text(s: dict) -> str:
+    """Everything a counsellor can type into, for the identifier cleaner."""
+    return "\n".join(v for v in guard_fields(s).values() if v)
+
+
+def sensitive_line(topic, language: str) -> str | None:
+    return crisis.short_line(language) if topic.sensitive else None

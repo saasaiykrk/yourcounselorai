@@ -1,0 +1,146 @@
+import 'brand_kit.dart';
+
+/// A reel script (server: app/growth/scripts_api.py). `script` keeps the server's JSON (hooks, beats, points,
+/// caption, pinned_comment, dm_reply, end_card, …) so edits go back unchanged in shape.
+class GrowthScript {
+  const GrowthScript({
+    required this.id,
+    required this.topicId,
+    required this.status,
+    required this.hookFamily,
+    required this.language,
+    required this.keyword,
+    required this.script,
+    required this.guard,
+    this.scoreAverage,
+    this.scorePass = false,
+    this.scores = const {},
+    this.estimatedSeconds = 0,
+  });
+
+  factory GrowthScript.fromJson(Map<String, dynamic> j) {
+    final score = Map<String, dynamic>.from(j['score'] as Map? ?? const {});
+    return GrowthScript(
+      id: '${j['id']}',
+      topicId: '${j['topic_id']}',
+      status: '${j['status']}',
+      hookFamily: '${j['hook_family']}',
+      language: '${j['language']}',
+      keyword: '${j['keyword']}',
+      script: Map<String, dynamic>.from(j['script'] as Map? ?? const {}),
+      guard: GuardResult.fromJson(Map<String, dynamic>.from(j['guard'] as Map? ?? const {})),
+      scoreAverage: (score['average'] as num?)?.toDouble(),
+      scorePass: score['pass'] == true,
+      scores: {for (final e in (score['scores'] as Map? ?? const {}).entries) '${e.key}': (e.value as num).toInt()},
+      estimatedSeconds: (j['estimated_seconds'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final String id;
+  final String topicId;
+
+  /// draft or approved.
+  final String status;
+  final String hookFamily;
+  final String language;
+  final String keyword;
+  final Map<String, dynamic> script;
+  final GuardResult guard;
+  final double? scoreAverage;
+  final bool scorePass;
+  final Map<String, int> scores;
+  final int estimatedSeconds;
+
+  bool get approved => status == 'approved';
+
+  String get title => '${script['title'] ?? ''}';
+
+  List<String> get hooks => [for (final h in script['hooks'] as List? ?? const []) '$h'];
+
+  List<Map<String, dynamic>> get beats => [
+    for (final b in script['beats'] as List? ?? const []) Map<String, dynamic>.from(b as Map),
+  ];
+
+  Map<String, dynamic> get caption => Map<String, dynamic>.from(script['caption'] as Map? ?? const {});
+
+  /// The caption as it is pasted into Instagram: first line, body, hashtags.
+  String get captionText => [
+    '${caption['first_line'] ?? ''}',
+    '${caption['body'] ?? ''}',
+    [for (final h in caption['hashtags'] as List? ?? const []) '$h'].join(' '),
+  ].where((s) => s.trim().isNotEmpty).join('\n\n');
+}
+
+/// Preview mode and tests: a script in the server's shape.
+Map<String, dynamic> previewScriptJson(String id, String topicId, {String status = 'draft'}) => {
+  'id': id,
+  'topic_id': topicId,
+  'status': status,
+  'hook_family': 'retention',
+  'language': 'en',
+  'keyword': 'LISTEN',
+  'estimated_seconds': 38,
+  'score': {
+    'scores': {'scroll_stop': 9, 'audience_fit': 9, 'proof': 9, 'ethics_compliance': 10},
+    'average': 9.3,
+    'pass': true,
+  },
+  'guard': {'block': false, 'blocks': <Object>[], 'warnings': <Object>[]},
+  'script': {
+    'title': 'Why your partner stops listening mid-fight',
+    'label': 'Stop the loop 🔁',
+    'hooks': [
+      'Never argue again without checking these 4 things.',
+      'Do your fights go round in circles?',
+      'The 4th one is the one most couples miss.',
+    ],
+    'beats': [
+      {
+        'beat': 'H',
+        'seconds': '0-3',
+        'spoken': 'Never argue again without checking these 4 things.',
+        'visual': 'Close-up',
+        'onscreen': 'Stop the loop 🔁',
+      },
+      {
+        'beat': 'P1',
+        'seconds': '3-10',
+        'spoken': 'As a counselling psychologist, I see this every week.',
+        'visual': 'Mid shot',
+        'onscreen': '4 things',
+      },
+      {
+        'beat': 'P2',
+        'seconds': '10-32',
+        'spoken': 'One – lower your voice first. Two – start with "I feel". Three – reflect back.',
+        'visual': 'Point pops',
+        'onscreen': '1 · 2 · 3',
+      },
+      {
+        'beat': 'C',
+        'seconds': '32-40',
+        'spoken': 'The 4th is a listening checklist. Comment LISTEN and I will send it.',
+        'visual': 'Face to camera',
+        'onscreen': 'Comment LISTEN',
+      },
+    ],
+    'points': [
+      {'title': 'Lower your voice first', 'spoken': 'Lower your voice first'},
+      {'title': 'Start with "I feel", not "You always"', 'spoken': 'Start with I feel'},
+      {'title': 'Reflect back before replying', 'spoken': 'Reflect back'},
+      {'title': 'Use a listening checklist', 'spoken': 'Use a listening checklist'},
+    ],
+    'keyword': 'LISTEN',
+    'guide_name': 'Listening Checklist',
+    'caption': {
+      'first_line': 'Comment LISTEN for my free Listening Checklist 📋',
+      'body': 'Small changes help couples feel heard.',
+      'hashtags': ['#couplescounselling', '#pune'],
+    },
+    'pinned_comment': "Comment LISTEN and I'll send you the checklist.",
+    'dm_reply': 'Thank you! Here is your guide: {GUIDE_LINK}. Book a call: {BOOKING_LINK}',
+    'filming_notes': 'Window light, phone at eye level.',
+    'end_card': 'Comment LISTEN',
+    'estimated_seconds': 38,
+  },
+};

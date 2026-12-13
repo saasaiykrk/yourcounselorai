@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exceptions.dart';
 import '../../core/growth/topics.dart';
@@ -38,16 +39,15 @@ class _TopicsScreenState extends ConsumerState<TopicsScreen> {
   }
 
   Future<void> _open(GrowthTopic t) async {
-    final changed = await showModalBottomSheet<bool>(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => TopicSheet(topic: t),
     );
-    if (changed == true) {
-      ref.invalidate(todaysTopicsProvider);
-      if (_search != null) _runSearch();
-    }
+    if (!mounted) return;
+    ref.invalidate(todaysTopicsProvider); // a confirmation may have changed
+    if (_search != null) _runSearch();
   }
 
   @override
@@ -179,7 +179,7 @@ class _Chip extends StatelessWidget {
   );
 }
 
-/// A topic's audience, pain and 4 points, and the counsellor's confirmation. Pops `true` once confirmed.
+/// A topic's audience, pain and 4 points, the counsellor's confirmation, then "Write reel script".
 class TopicSheet extends ConsumerStatefulWidget {
   const TopicSheet({super.key, required this.topic});
 
@@ -192,6 +192,7 @@ class TopicSheet extends ConsumerStatefulWidget {
 class _TopicSheetState extends ConsumerState<TopicSheet> {
   bool _checked = false;
   bool _sensitiveAck = false;
+  late bool _confirmed = widget.topic.confirmed;
   bool _busy = false;
   String? _error;
 
@@ -206,7 +207,7 @@ class _TopicSheetState extends ConsumerState<TopicSheet> {
     });
     try {
       await ref.read(growthRepositoryProvider).confirmTopic(t.id, sensitiveAck: _sensitiveAck);
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) setState(() => _confirmed = true);
     } on BillingRefused catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on ApiException {
@@ -258,9 +259,20 @@ class _TopicSheetState extends ConsumerState<TopicSheet> {
               ),
             ),
           const SizedBox(height: 8),
-          if (t.confirmed)
-            const NoticeBanner(icon: Icons.check_circle_outline, text: "You've confirmed this topic.")
-          else ...[
+          if (_confirmed) ...[
+            const NoticeBanner(icon: Icons.check_circle_outline, text: "You've confirmed this topic."),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              key: const ValueKey('topic-write'),
+              icon: const Icon(Icons.edit_note_rounded),
+              label: const Text('Write reel script'),
+              onPressed: () {
+                final router = GoRouter.of(context);
+                Navigator.of(context).pop();
+                router.push('/growth/scripts/new', extra: t.confirmed ? t : t.confirmedCopy());
+              },
+            ),
+          ] else ...[
             CheckboxListTile(
               key: const ValueKey('topic-check'),
               contentPadding: EdgeInsets.zero,
@@ -290,8 +302,6 @@ class _TopicSheetState extends ConsumerState<TopicSheet> {
               child: const Text('Confirm topic'),
             ),
           ],
-          const SizedBox(height: 6),
-          const Text('Writing the reel script from a topic comes in the next update.', style: AppText.caption),
         ],
       ),
     ),

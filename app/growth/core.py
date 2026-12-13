@@ -262,10 +262,11 @@ class GrowthAI:
 
     def produce(self, skill_name: str, grader_name: str, inputs: dict, schema_name: str, *, kind: str,
                 guard_fields: Callable[[dict], dict], brand: dict, sensitive: bool = False,
-                hook_family: str | None = None, language: str = "en", cid=None) -> Generation:
+                hook_family: str | None = None, language: str = "en", cid=None,
+                extra_check: Callable[[dict], list[str]] | None = None) -> Generation:
         """Generate, guard, grade and improve. A guard block is sent back as fix instructions (it counts as a
-        retry). Returns the best version that passed the guard, with its score; raises GrowthAIError if no
-        version passed the guard."""
+        retry), and so is any problem `extra_check` finds (e.g. a keyword already used). Returns the best version
+        that passed both, with its score; raises GrowthAIError if none did."""
         sk = skill(skill_name)
         best: Generation | None = None
         fix: list[str] = []
@@ -276,8 +277,9 @@ class GrowthAI:
             checked = guard.check(kind, guard_fields(out), sensitive=sensitive, hook_family=hook_family,
                                   language=language, brand=brand)
             previous = out
-            if checked.block:
-                fix = [f"{f.message} {f.fix}" for f in checked.blocks][:5]
+            extra = extra_check(out) if extra_check else []
+            if checked.block or extra:
+                fix = ([f"{f.message} {f.fix}" for f in checked.blocks] + extra)[:5]
                 continue
             score = self.generate(grader_name, {"output": out, "inputs": inputs}, "score", brand=brand, cid=cid,
                                   max_tokens=1500)
