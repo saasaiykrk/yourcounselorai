@@ -340,6 +340,21 @@ class ApiClient {
 
   Future<void> removeGrowthImage(String which) => _send('DELETE', '/v1/growth/brand-kit/$which');
 
+  /// A Growth Studio file (a free guide's PDF): `path` is below /v1/growth/.
+  Future<Uint8List> growthBytes(String path) async {
+    final token = await _token();
+    if (token == null) throw const Unauthorized();
+    try {
+      final r = await _dio.get<List<int>>(
+        '/v1/growth/$path',
+        options: Options(responseType: ResponseType.bytes, headers: {'Authorization': 'Bearer $token'}),
+      );
+      return Uint8List.fromList(r.data ?? const []);
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
   /// Other Growth Studio endpoints (topics, …): `path` is below /v1/growth/.
   Future<Map<String, dynamic>> growth(
     String method,

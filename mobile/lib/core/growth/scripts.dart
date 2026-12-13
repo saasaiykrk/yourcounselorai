@@ -144,3 +144,37 @@ Map<String, dynamic> previewScriptJson(String id, String topicId, {String status
     'estimated_seconds': 38,
   },
 };
+
+/// A free guide (server: app/growth/handouts_api.py). The PDF is rendered on request with the current Brand Kit.
+class GrowthHandout {
+  const GrowthHandout({
+    required this.id,
+    required this.scriptId,
+    required this.keyword,
+    required this.title,
+    required this.promise,
+    required this.pages,
+    this.scoreAverage,
+    this.guard = const GuardResult(),
+  });
+
+  factory GrowthHandout.fromJson(Map<String, dynamic> j) => GrowthHandout(
+    id: '${j['id']}',
+    scriptId: '${j['script_id']}',
+    keyword: '${j['keyword']}',
+    title: '${j['title'] ?? ''}',
+    promise: '${j['promise'] ?? ''}',
+    pages: (j['pages'] as num?)?.toInt() ?? 0,
+    scoreAverage: ((j['score'] as Map?)?['average'] as num?)?.toDouble(),
+    guard: GuardResult.fromJson(Map<String, dynamic>.from(j['guard'] as Map? ?? const {})),
+  );
+
+  final String id;
+  final String scriptId;
+  final String keyword;
+  final String title;
+  final String promise;
+  final int pages;
+  final double? scoreAverage;
+  final GuardResult guard;
+}

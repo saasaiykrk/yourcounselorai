@@ -7,3 +7,5 @@ pydantic>=2.7,<3
 PyJWT[crypto]>=2.8,<3
 psycopg[binary,pool]>=3.2,<4
 cryptography>=42,<47      # AES-GCM sealing of clinicians' own API keys (BYOK)
+reportlab>=4.0,<5         # Growth Studio free-guide PDFs (app/growth/handout_pdf.py)
+pillow>=10,<13            # images in those PDFs (the counsellor's photo)
