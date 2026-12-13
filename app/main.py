@@ -65,6 +65,7 @@ from . import account_page, ai_admin_api, billing_api, booking_api, byok, db, de
 from .ai_settings import AiStore, ModelRouter
 from .consultation import ConsultationEngine, ConsultationError, public_view
 from .growth import api as growth_api
+from .growth.core import GrowthAI
 from .growth.store import DbStore as GrowthDbStore, MemoryStore as GrowthMemoryStore
 from .dev_admin import DevAdminStore, DevConsultationStore, DevHistoryStore
 from .icd import ICD11Client, OfflineICD11
@@ -866,6 +867,17 @@ booking_api.install(app, BOOKING, verified_clinician, BILLING.features)
 # --- Growth Studio (app/growth/; growth-studio-kit/PLAN.md) ------------------
 GROWTH = GrowthMemoryStore() if CFG.dev_mode else GrowthDbStore(db._conn)
 growth_brand_kit_required = growth_api.install(app, GROWTH, verified_clinician, admin, normalize_mobile)
+
+
+def _log_growth_call(entry: dict) -> None:
+    try:
+        GROWTH.log_ai_call(entry)
+    except Exception:      # noqa: BLE001 - a logging failure must not lose the counsellor's draft
+        pass
+
+
+# The AI core every later Growth step uses (scripts, guides, …): the admin's active model.
+GROWTH_AI = GrowthAI(AI_ROUTER, log=_log_growth_call)
 
 
 def _growth_on() -> bool:

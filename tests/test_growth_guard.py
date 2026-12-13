@@ -40,14 +40,29 @@ class CrisisRegisterTests(unittest.TestCase):
         self.assertEqual(crisis.footer(), "Not for emergencies. " + crisis.short_line())
 
     def test_growth_skill_files_carry_no_number_outside_the_register(self):
-        # CLAUDE.md rule 8: crisis numbers come only from crisis-resources.md.
+        # CLAUDE.md rule 8: crisis numbers come only from crisis-resources.md. The rule files that carry crisis text
+        # are checked number by number; the prompts (which hold examples such as "3.4M -> 3400000") on every line
+        # that mentions a helpline, crisis, emergency or a call.
+        crisis_words = re.compile(r"helpline|crisis|emergency|tele-?manas|call|dial|हेल्पलाइन|संकट|कॉल", re.I)
+        strict = {"ethics-guard.md", "guard-lists.json", "platform-rules.md"}
         for path in (ROOT / "app" / "growth" / "rules").rglob("*"):
-            if path.is_file():
-                text = path.read_text(encoding="utf-8")
-                for num in re.findall(r"(?<![\d.\-])\d[\d-]{2,14}\d(?![\d.\-])", text):
+            if not path.is_file():
+                continue
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if path.name not in strict and not crisis_words.search(line):
+                    continue
+                for num in re.findall(r"(?<![\d.\-])\d[\d-]{2,14}\d(?![\d-]|\.\d)", line):
                     digits = num.replace("-", "")
+                    if re.fullmatch(r"\d{1,3}-\d{1,3}", num):       # a range such as 0-100, never a helpline
+                        continue
                     if len(digits) >= 3 and not re.fullmatch(r"(19|20)\d\d|[1-9]\d{0,3}", digits):
                         self.assertIn(num, crisis.all_numbers(), f"{path.name}: {num}")
+
+    def test_the_number_check_still_catches_a_helpline(self):
+        line = "In crisis? Call the helpline 1800-599-0019."
+        found = re.findall(r"(?<![\d.\-])\d[\d-]{2,14}\d(?![\d-]|\.\d)", line)
+        self.assertEqual(found, ["1800-599-0019"])
+        self.assertNotIn(found[0], crisis.all_numbers())
 
 
 class GuardTests(unittest.TestCase):

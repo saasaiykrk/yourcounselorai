@@ -152,7 +152,8 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
 
     @app.get("/v1/admin/growth-settings")
     def growth_settings(a: dict = Depends(admin)):
-        return {"enabled": store.enabled()}
+        from . import core
+        return {"enabled": store.enabled(), "versions": core.versions()}
 
     @app.put("/v1/admin/growth-settings")
     def set_growth_settings(body: SwitchIn, a: dict = Depends(admin)):
