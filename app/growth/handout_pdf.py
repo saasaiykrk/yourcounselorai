@@ -33,6 +33,11 @@ ML = 40                     # side margins (pt)
 CW = PAGE_W - 2 * ML        # content width
 TOP, BOTTOM = PAGE_H - 34, 46
 RATINGS = ("contested", "mixed", "promising", "strong")
+# YourCounselor brand colours only (owner, 13 December 2026), from mobile/lib/core/theme/app_colors.dart; the
+# counsellor's own Brand Kit colours are not used in guides.
+YC = {"deep_purple": "#3F0079", "royal_purple": "#6A11BA", "brand_pink": "#E83C7D", "berry": "#C31B6A",
+      "ink": "#1E1030", "muted": "#5A5068", "line": "#E6DDF0", "lavender": "#F1ECF7", "pink_tint": "#FCE6EF",
+      "pink_on_dark": "#F9C3D8", "bar_off": "#E3DCEC"}
 SECTIONS = ("The science, rated", "Where it shows up", "Spot it in yourself", None, "Keep it handy")
 
 
@@ -118,15 +123,11 @@ def _draw(h, brand, *, photo, language, sensitive, lead_page_url, made_with_yc, 
     from reportlab.platypus import Paragraph
 
     _fonts()
-    ink, muted, line_c = colors.HexColor("#1F2524"), colors.HexColor("#6B7270"), colors.HexColor("#D9DCDA")
-    panel, white = colors.HexColor("#F1F2F0"), colors.white
-
-    def tint(c, f):
-        return colors.Color(c.red + (1 - c.red) * f, c.green + (1 - c.green) * f, c.blue + (1 - c.blue) * f)
-
-    P, A = colors.HexColor(brand["colour_primary"]), colors.HexColor(brand["colour_accent"])
-    AL, A_ON_DARK = tint(A, 0.92), tint(A, 0.35)
-    hex_a = brand["colour_accent"]
+    hx = {k: colors.HexColor(v) for k, v in YC.items()}
+    ink, muted, line_c, panel, white = hx["ink"], hx["muted"], hx["line"], hx["lavender"], colors.white
+    P, A, PINK, ROYAL = hx["deep_purple"], hx["berry"], hx["brand_pink"], hx["royal_purple"]
+    AL, A_ON_DARK = hx["pink_tint"], hx["pink_on_dark"]
+    hex_a, hex_p = YC["berry"], YC["deep_purple"]
     name = brand["display_name"]
     no = f"Nº {number:03d}" if number else ""
     series_no = f"{SERIES} {no}".strip()
@@ -519,7 +520,7 @@ def _draw(h, brand, *, photo, language, sensitive, lead_page_url, made_with_yc, 
                 c.drawString(cx0 + cw2 - lbl_w - 5, y - 2.5, "★")
                 caps("MOST IMPORTANT", cx0 + cw2 - lbl_w + 6, y - 2.5, colour=white, size=5.8, space=1.4)
             c.setFont("Serif-Bold", 28)
-            c.setFillColor(A if star else P)
+            c.setFillColor(PINK if star else P)
             c.drawString(cx0 + 12, y - 36, str(i + 1))
             t, b, th = bodies[j]
             para(t, S(8.6, 11.2), cx0 + 38, y - 12, cw2 - 48)
@@ -531,7 +532,7 @@ def _draw(h, brand, *, photo, language, sensitive, lead_page_url, made_with_yc, 
     need(70)
     y = state["y"]
     c.setFont("Serif-Bold", 46)
-    c.setFillColor(A)
+    c.setFillColor(PINK)
     c.drawString(ML + 6, y - 36, "“")
     th = para(e(h["takeaway"]), S(14, 18, "Serif-Italic", P), ML + 40, y - 4, CW * 0.75)
     caps("The one-line takeaway", ML + 40, y - 14 - th, size=6.2)
@@ -578,7 +579,7 @@ def _draw(h, brand, *, photo, language, sensitive, lead_page_url, made_with_yc, 
         seg = (lw - 9) / 4
         for k, r in enumerate(RATINGS):
             on = r == sel
-            c.setFillColor((A if r == "contested" else P) if on else colors.HexColor("#E3E5E3"))
+            c.setFillColor((A if r == "contested" else ROYAL) if on else hx["bar_off"])
             c.roundRect(ML + k * (seg + 3), y - ch_ - 10, seg, 4.5, 2, stroke=0, fill=1)
             c.setFont("Inter-SemiBold" if on else "Inter", 5.8)
             c.setFillColor(ink if on else muted)
@@ -728,7 +729,7 @@ def _draw(h, brand, *, photo, language, sensitive, lead_page_url, made_with_yc, 
         for k, o in enumerate(others):
             ox = ML + k * (ow + 8)
             body = e(o.get("promise", ""))[:110] + (f" {SERIES} Nº {int(o['number']):03d}." if o.get("number") else "")
-            th = para(f'<font name="Serif-Bold" size="10.5" color="{brand["colour_primary"]}">{e(o["title"])}</font>'
+            th = para(f'<font name="Serif-Bold" size="10.5" color="{hex_p}">{e(o["title"])}</font>'
                       f"<br/>{body}", S(7.2, 9.6, colour=muted), ox + 10, y - 10, ow - 14)
             hts.append(th)
             c.setFillColor(A)
