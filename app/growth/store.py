@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import threading
+from datetime import datetime, timedelta, timezone
 
 IMAGES = ("photo", "logo")
 
@@ -17,6 +18,9 @@ class MemoryStore:
         self._kits: dict[str, dict] = {}
         self.guard_log: list[dict] = []
         self.ai_calls: list[dict] = []
+        self._confirmations: dict[tuple[str, str], int] = {}
+        self._uses: list[dict] = []
+        self._hidden: set[str] = set()
 
     def enabled(self) -> bool:
         return self._enabled
@@ -53,6 +57,40 @@ class MemoryStore:
     def log_ai_call(self, entry: dict) -> None:
         with self._lock:
             self.ai_calls.append(dict(entry))
+
+    # topics (migration 024)
+    def confirmations(self, cid) -> dict[str, int]:
+        with self._lock:
+            return {t: v for (c, t), v in self._confirmations.items() if c == str(cid)}
+
+    def confirm_topic(self, cid, topic_id: str, version: int, sensitive_ack: bool) -> None:
+        with self._lock:
+            self._confirmations[(str(cid), topic_id)] = version
+
+    def uses(self, cid) -> list[dict]:
+        with self._lock:
+            return [dict(u) for u in self._uses if u["clinician_id"] == str(cid)]
+
+    def record_use(self, cid, topic_id: str, hook_family: str | None, city: str | None) -> None:
+        with self._lock:
+            self._uses.append({"clinician_id": str(cid), "topic_id": topic_id, "hook_family": hook_family,
+                               "city": (city or "").lower(), "used_at": datetime.now(timezone.utc)})
+
+    def city_recent(self, city: str | None, cid, days: int = 7) -> set[str]:
+        if not city:
+            return set()
+        since = datetime.now(timezone.utc) - timedelta(days=days)
+        with self._lock:
+            return {u["topic_id"] for u in self._uses if u["city"] == city.lower() and u["clinician_id"] != str(cid)
+                    and u["used_at"] >= since}
+
+    def hidden_topics(self) -> set[str]:
+        with self._lock:
+            return set(self._hidden)
+
+    def set_topic_hidden(self, topic_id: str, hidden: bool, admin_id) -> None:
+        with self._lock:
+            (self._hidden.add if hidden else self._hidden.discard)(topic_id)
 
 
 class DbStore:
@@ -117,6 +155,54 @@ class DbStore:
             c.cursor().executemany(
                 """insert into growth_guard_log (clinician_id, kind, rule, action, rules_version)
                    values (%s,%s,%s,%s,%s)""", [(str(cid), kind, rule, action, rules_version) for rule, action in entries])
+
+    # topics (migration 024)
+    def confirmations(self, cid) -> dict[str, int]:
+        with self._conn() as c:
+            rows = c.execute("select topic_id, topic_version from growth_topic_confirmations where clinician_id=%s",
+                             (str(cid),)).fetchall()
+        return {r["topic_id"]: r["topic_version"] for r in rows}
+
+    def confirm_topic(self, cid, topic_id: str, version: int, sensitive_ack: bool) -> None:
+        with self._conn() as c:
+            c.execute("""insert into growth_topic_confirmations (clinician_id, topic_id, topic_version, sensitive_ack)
+                         values (%s,%s,%s,%s) on conflict (clinician_id, topic_id) do update
+                         set topic_version=excluded.topic_version, sensitive_ack=excluded.sensitive_ack,
+                             confirmed_at=now()""", (str(cid), topic_id, version, sensitive_ack))
+
+    def uses(self, cid) -> list[dict]:
+        with self._conn() as c:
+            return c.execute("""select topic_id, hook_family, used_at from growth_topic_usage where clinician_id=%s
+                                and used_at > now() - interval '120 days' order by used_at""", (str(cid),)).fetchall()
+
+    def record_use(self, cid, topic_id: str, hook_family: str | None, city: str | None) -> None:
+        with self._conn() as c:
+            c.execute("insert into growth_topic_usage (clinician_id, topic_id, hook_family, city) values (%s,%s,%s,%s)",
+                      (str(cid), topic_id, hook_family, (city or "")[:60] or None))
+
+    def city_recent(self, city: str | None, cid, days: int = 7) -> set[str]:
+        if not city:
+            return set()
+        with self._conn() as c:
+            rows = c.execute("""select distinct topic_id from growth_topic_usage
+                                where lower(city)=lower(%s) and clinician_id<>%s
+                                  and used_at > now() - make_interval(days => %s)""", (city, str(cid), days)).fetchall()
+        return {r["topic_id"] for r in rows}
+
+    def hidden_topics(self) -> set[str]:
+        with self._conn() as c:
+            return {r["topic_id"] for r in c.execute("select topic_id from growth_topic_hidden").fetchall()}
+
+    def set_topic_hidden(self, topic_id: str, hidden: bool, admin_id) -> None:
+        with self._conn() as c, c.transaction():
+            if hidden:
+                c.execute("""insert into growth_topic_hidden (topic_id, hidden_by) values (%s,%s)
+                             on conflict (topic_id) do nothing""", (topic_id, str(admin_id)))
+            else:
+                c.execute("delete from growth_topic_hidden where topic_id=%s", (topic_id,))
+            c.execute("""insert into admin_audit (actor_id, action, target_id, detail)
+                         values (%s,'growth_topic_hidden',null,%s)""",
+                      (str(admin_id), json.dumps({"topic_id": topic_id, "hidden": hidden})))
 
     def log_ai_call(self, e: dict) -> None:
         """Prompt, versions, model, tokens and time only (migration 023); never text."""

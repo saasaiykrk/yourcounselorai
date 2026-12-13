@@ -1,0 +1,167 @@
+/// One topic from the Growth Studio topic banks (server: app/growth/topics.py). Its 4 points are what the script
+/// and the free guide are built from; the counsellor confirms them before using the topic (a sensitive topic needs a
+/// second confirmation).
+class GrowthTopic {
+  const GrowthTopic({
+    required this.id,
+    required this.specialtyId,
+    required this.pillar,
+    required this.title,
+    required this.audience,
+    required this.pain,
+    required this.points,
+    required this.toolType,
+    required this.keyword,
+    required this.sensitive,
+    required this.hookFamilies,
+    this.version = 1,
+    this.confirmed = false,
+    this.usedRecently = false,
+    this.why,
+    this.suggestedHook,
+    this.suggestedHookName,
+    this.askPersonalLine = false,
+  });
+
+  factory GrowthTopic.fromJson(Map<String, dynamic> j) => GrowthTopic(
+    id: '${j['id']}',
+    specialtyId: '${j['specialty_id']}',
+    pillar: '${j['pillar']}',
+    title: '${j['title']}',
+    audience: '${j['audience']}',
+    pain: '${j['pain']}',
+    points: [for (final p in j['points'] as List? ?? const []) '$p'],
+    toolType: '${j['tool_type']}',
+    keyword: '${j['keyword_suggestion']}',
+    sensitive: j['sensitive'] == true,
+    hookFamilies: [for (final h in j['hook_families'] as List? ?? const []) '$h'],
+    version: (j['version'] as num?)?.toInt() ?? 1,
+    confirmed: j['confirmed'] == true,
+    usedRecently: j['used_recently'] == true,
+    why: j['why'] as String?,
+    suggestedHook: j['suggested_hook_family'] as String?,
+    suggestedHookName: j['suggested_hook_name'] as String?,
+    askPersonalLine: j['ask_personal_line'] == true,
+  );
+
+  final String id;
+  final String specialtyId;
+  final String pillar;
+  final String title;
+  final String audience;
+  final String pain;
+  final List<String> points;
+  final String toolType;
+  final String keyword;
+  final bool sensitive;
+  final List<String> hookFamilies;
+  final int version;
+  final bool confirmed;
+  final bool usedRecently;
+
+  /// Today's 5 only: evergreen, trending or easy_win; the suggested hook family; and whether another counsellor in
+  /// the same city used it this week (then a personal line is asked for).
+  final String? why;
+  final String? suggestedHook;
+  final String? suggestedHookName;
+  final bool askPersonalLine;
+
+  GrowthTopic confirmedCopy() => GrowthTopic(
+    id: id,
+    specialtyId: specialtyId,
+    pillar: pillar,
+    title: title,
+    audience: audience,
+    pain: pain,
+    points: points,
+    toolType: toolType,
+    keyword: keyword,
+    sensitive: sensitive,
+    hookFamilies: hookFamilies,
+    version: version,
+    confirmed: true,
+    usedRecently: usedRecently,
+    why: why,
+    suggestedHook: suggestedHook,
+    suggestedHookName: suggestedHookName,
+    askPersonalLine: askPersonalLine,
+  );
+}
+
+class TopicPage {
+  const TopicPage({required this.total, required this.topics, this.pillars = const []});
+
+  factory TopicPage.fromJson(Map<String, dynamic> j) => TopicPage(
+    total: (j['total'] as num?)?.toInt() ?? 0,
+    topics: [
+      for (final t in j['topics'] as List? ?? const []) GrowthTopic.fromJson(Map<String, dynamic>.from(t as Map)),
+    ],
+    pillars: [for (final p in j['pillars'] as List? ?? const []) '$p'],
+  );
+
+  final int total;
+  final List<GrowthTopic> topics;
+  final List<String> pillars;
+}
+
+/// Preview mode and tests: a few sample topics in the server's shape.
+const kPreviewTopics = [
+  GrowthTopic(
+    id: 'REL-001',
+    specialtyId: 'relationship',
+    pillar: 'Communication',
+    title: 'Why your partner stops listening mid-fight',
+    audience: 'Couples, partners, singles and families dealing with relationship issues',
+    pain: 'Arguments go in circles and nobody feels heard',
+    points: [
+      'Lower your voice first',
+      'Start with "I feel", not "You always"',
+      'Reflect back before replying',
+      'Use a listening checklist',
+    ],
+    toolType: 'checklist',
+    keyword: 'LISTEN',
+    sensitive: false,
+    hookFamilies: ['storytelling', 'retention', 'hppc'],
+    why: 'easy_win',
+    suggestedHook: 'retention',
+    suggestedHookName: 'Retention',
+  ),
+  GrowthTopic(
+    id: 'REL-002',
+    specialtyId: 'relationship',
+    pillar: 'Communication',
+    title: 'The 3-second pause that saves arguments',
+    audience: 'Couples, partners, singles and families dealing with relationship issues',
+    pain: 'Words said in anger cause lasting damage',
+    points: [
+      'Notice the urge to react',
+      'Breathe before replying',
+      'Ask one clarifying question',
+      'Agree a pause plan',
+    ],
+    toolType: 'template',
+    keyword: 'PAUSE',
+    sensitive: false,
+    hookFamilies: ['storytelling', 'retention', 'hppc'],
+    why: 'evergreen',
+    suggestedHook: 'storytelling',
+    suggestedHookName: 'Storytelling',
+  ),
+  GrowthTopic(
+    id: 'CNS-120',
+    specialtyId: 'counselling',
+    pillar: 'Grief and loss',
+    title: 'Grief has no timetable',
+    audience: 'Adults facing stress, life transitions, self-esteem, grief and everyday emotional struggles',
+    pain: 'People expect them to be "over it" by now',
+    points: ['Grief comes in waves', 'Name what you miss', 'Keep one small routine', 'Use a gentle grief plan'],
+    toolType: 'plan',
+    keyword: 'WAVES',
+    sensitive: true,
+    hookFamilies: ['storytelling', 'retention'],
+    why: 'evergreen',
+    suggestedHook: 'storytelling',
+    suggestedHookName: 'Storytelling',
+  ),
+];

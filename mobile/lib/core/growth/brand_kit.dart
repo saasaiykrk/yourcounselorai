@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../api/api_client.dart';
+import '../api/api_exceptions.dart';
+import 'topics.dart';
 
 /// Growth Studio, step 1: the counsellor's Brand Kit (server: app/growth/). Every later tool (scripts, reels,
 /// guides, lead page) uses it. Everything in it is typed by the counsellor; nothing is filled in by AI.
@@ -174,6 +176,15 @@ abstract interface class GrowthRepository {
   Future<void> setImage(String which, Uint8List? image);
 
   Future<Uint8List?> image(String which);
+
+  /// Search the topic banks; with no [specialty], the counsellor's own specialties.
+  Future<TopicPage> topics({String q = '', String? specialty, bool? sensitive, int limit = 50, int offset = 0});
+
+  /// "Today's 5".
+  Future<List<GrowthTopic>> todaysTopics();
+
+  /// The counsellor confirms the topic's 4 points ([sensitiveAck]: crisis line and safe-messaging rules apply).
+  Future<void> confirmTopic(String id, {bool sensitiveAck = false});
 }
 
 class ApiGrowthRepository implements GrowthRepository {
@@ -194,6 +205,32 @@ class ApiGrowthRepository implements GrowthRepository {
 
   @override
   Future<Uint8List?> image(String which) => _api.growthImage(which);
+
+  @override
+  Future<TopicPage> topics({String q = '', String? specialty, bool? sensitive, int limit = 50, int offset = 0}) async =>
+      TopicPage.fromJson(
+        await _api.growth(
+          'GET',
+          'topics',
+          query: {
+            if (q.trim().isNotEmpty) 'q': q.trim(),
+            'specialty': ?specialty,
+            if (sensitive != null) 'sensitive': '$sensitive',
+            'limit': '$limit',
+            'offset': '$offset',
+          },
+        ),
+      );
+
+  @override
+  Future<List<GrowthTopic>> todaysTopics() async => [
+    for (final t in (await _api.growth('GET', 'topics/today'))['topics'] as List? ?? const [])
+      GrowthTopic.fromJson(Map<String, dynamic>.from(t as Map)),
+  ];
+
+  @override
+  Future<void> confirmTopic(String id, {bool sensitiveAck = false}) =>
+      _api.growth('POST', 'topics/${Uri.encodeComponent(id)}/confirm', body: {'sensitive_ack': sensitiveAck});
 }
 
 /// Preview mode and tests: kept in memory, checked like the server's required list.
@@ -245,6 +282,40 @@ class PreviewGrowthRepository implements GrowthRepository {
 
   @override
   Future<Uint8List?> image(String which) async => _images[which];
+
+  final Set<String> _confirmed = {};
+
+  List<GrowthTopic> _topics() => [for (final t in kPreviewTopics) _confirmed.contains(t.id) ? t.confirmedCopy() : t];
+
+  @override
+  Future<TopicPage> topics({String q = '', String? specialty, bool? sensitive, int limit = 50, int offset = 0}) async {
+    final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    final hits = [
+      for (final t in _topics())
+        if ((specialty == null || t.specialtyId == specialty) &&
+            (sensitive == null || t.sensitive == sensitive) &&
+            words.every((w) => '${t.title} ${t.pain} ${t.points.join(' ')}'.toLowerCase().contains(w)))
+          t,
+    ];
+    return TopicPage(total: hits.length, topics: hits.skip(offset).take(limit).toList());
+  }
+
+  @override
+  Future<List<GrowthTopic>> todaysTopics() async => _topics();
+
+  @override
+  Future<void> confirmTopic(String id, {bool sensitiveAck = false}) async {
+    final t = kPreviewTopics.firstWhere((x) => x.id == id);
+    if (t.sensitive && !sensitiveAck) {
+      throw const BillingRefused(
+        code: 'sensitive_ack_needed',
+        message:
+            'This is a sensitive topic: confirm that '
+            'the crisis line and safe-messaging rules apply.',
+      );
+    }
+    _confirmed.add(id);
+  }
 }
 
 /// One rule the Ethics Guard applied (server: app/growth/guard.py).
