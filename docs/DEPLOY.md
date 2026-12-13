@@ -339,6 +339,14 @@ result). Scripts are written by the admin's active AI model through the AI core.
 switched on, write one real script to check it end to end. With API keys you can also run the 20-sample evaluation:
 `ANTHROPIC_API_KEY=… CLAUDE_MODEL=… python -m evals.growth_scripts` (target: average ≥ 9.0, no failures).
 
+## Growth Studio, step 6 (free guides): run migration 026 first
+Run `db/migrations/026_growth_handouts.sql` before deploying (one free guide per approved script: its content, score
+and guard result). The 3-page "Mind Manual" PDF is drawn on request (`app/growth/handout_pdf.py`) in YourCounselor
+colours with the counsellor's current Brand Kit details (name, qualification, WhatsApp, links) and message, so
+changing the Brand Kit updates every guide. No PDF is stored. The fonts ship in `app/growth/fonts/`; `reportlab` and
+`pillow` are in `requirements.txt`. Hindi-script guides are refused with a message until an HTML renderer exists.
+After deploying, with Growth Studio on, approve one script and make its guide to check it end to end.
+
 ## Web panel for counsellors (https://app.yourcounselor.in/yc-app)
 The same app as on the phone, built for the browser and served by the API at `/yc-app/` (`app/web_panel.py`; the first address, `/web/`, redirects there). Every
 deploy builds it from `mobile/` (deploy workflow, "Build the web panel"), so a merge that changes the app also

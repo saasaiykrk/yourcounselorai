@@ -156,6 +156,9 @@ class GrowthHandout {
     required this.pages,
     this.scoreAverage,
     this.guard = const GuardResult(),
+    this.references = const [],
+    this.message = '',
+    this.messageEdited = false,
   });
 
   factory GrowthHandout.fromJson(Map<String, dynamic> j) => GrowthHandout(
@@ -167,6 +170,12 @@ class GrowthHandout {
     pages: (j['pages'] as num?)?.toInt() ?? 0,
     scoreAverage: ((j['score'] as Map?)?['average'] as num?)?.toDouble(),
     guard: GuardResult.fromJson(Map<String, dynamic>.from(j['guard'] as Map? ?? const {})),
+    message: '${j['message'] ?? ''}',
+    messageEdited: j['message_edited'] == true,
+    references: [
+      for (final s in ((j['handout'] as Map?)?['science'] as List?) ?? const [])
+        if ('${(s as Map)['reference'] ?? ''}'.trim().isNotEmpty) '${s['reference']}'.trim(),
+    ],
   );
 
   final String id;
@@ -177,4 +186,25 @@ class GrowthHandout {
   final int pages;
   final double? scoreAverage;
   final GuardResult guard;
+
+  /// The research references the AI wrote on page 2. The counsellor checks each one before sharing.
+  final List<String> references;
+
+  /// The message in "Your next step": this guide's own ([messageEdited]) or the default.
+  final String message;
+  final bool messageEdited;
+
+  GrowthHandout copyWith({String? message, bool? messageEdited}) => GrowthHandout(
+    id: id,
+    scriptId: scriptId,
+    keyword: keyword,
+    title: title,
+    promise: promise,
+    pages: pages,
+    scoreAverage: scoreAverage,
+    guard: guard,
+    references: references,
+    message: message ?? this.message,
+    messageEdited: messageEdited ?? this.messageEdited,
+  );
 }

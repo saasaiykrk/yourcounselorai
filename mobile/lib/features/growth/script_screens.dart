@@ -10,6 +10,7 @@ import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
+import 'free_guide_card.dart';
 import 'guard_banner.dart';
 
 const hookNames = {
@@ -336,11 +337,15 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
           ),
           const SizedBox(height: 12),
           GuardBanner(result: s.guard, dismissed: _dismissed, onDismiss: (w) => setState(() => _dismissed.add(w.rule))),
-          if (s.approved)
+          if (s.approved) ...[
             const NoticeBanner(
               icon: Icons.check_circle_outline,
               text: 'Approved. Recording with the teleprompter comes in the next update.',
             ),
+            const SizedBox(height: 12),
+            FreeGuideCard(script: s),
+            const SizedBox(height: 12),
+          ],
           const SizedBox(height: 8),
           const Text('Hook (first 2 seconds)', style: AppText.label),
           RadioGroup<int>(

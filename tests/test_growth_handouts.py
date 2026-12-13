@@ -1,5 +1,5 @@
-"""Growth Studio step 6, free guides (app/growth/handouts.py, handout_pdf.py, handouts_api.py): the renderer makes a
-2-3 page PDF fast, with the right QR links, the disclaimer and crisis line from the register (never typed), Hindi
+"""Growth Studio step 6, free guides (app/growth/handouts.py, handout_pdf.py, handouts_api.py): the renderer makes the
+3-page Mind Manual fast, in YourCounselor colours, with the right QR links, the disclaimer and crisis line from the register (never typed), Hindi
 refused for now; the guide continues the approved script (same keyword and points); the endpoints with a fake model;
 and the Postgres store (TEST_DATABASE_URL). growth-studio-kit/phase-1/P1-06 acceptance checks."""
 import base64
@@ -16,7 +16,8 @@ from app.growth import crisis, guard, handouts
 from app.growth.store import MemoryStore
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-EXAMPLE = json.loads((ROOT / "growth-studio-kit/reference/handout-renderer/examples/handout-REL-PAUSE.json").read_text())
+EXAMPLE = json.loads((ROOT / "app/growth/rules/examples/handout-SPOT.json").read_text())
+SCHEMA = json.loads((ROOT / "app/growth/rules/schemas/handout.schema.json").read_text())
 BRAND = {"display_name": "Meera Shah", "qualification": "M.A. Counselling Psychology", "city": "Pune",
          "colour_primary": "#2F5D62", "colour_accent": "#E07A5F", "whatsapp": "+919800000000",
          "booking_url": "https://app.yourcounselor.in/meera-shah", "instagram_handle": "meera.example",
@@ -36,6 +37,18 @@ class HelperTests(unittest.TestCase):
         other = {**s, "keyword": "CALM", "points": list(reversed(s["points"]))}
         problems = handouts.extra_problems(EXAMPLE, other)
         self.assertEqual(len(problems), 2)
+        no_stops = {**s, "points": [{"title": p["title"].rstrip(".")} for p in s["points"]]}
+        self.assertEqual(handouts.extra_problems(EXAMPLE, no_stops), [], "a closing full stop is not a change")
+        short_row = {**EXAMPLE, "tool": {**EXAMPLE["tool"], "example": EXAMPLE["tool"]["example"][:2]}}
+        self.assertIn("tool.example must have one cell", handouts.extra_problems(short_row, s)[0])
+
+    def test_the_example_matches_the_schema(self):
+        from app.growth import core
+        self.assertEqual(core.validate(EXAMPLE, SCHEMA), [])
+        self.assertNotIn("plan7", SCHEMA["properties"], "owner: no 7-day plan; section 06 is Keep it handy")
+        self.assertTrue({"pocket_card", "get_help", "science"} <= set(SCHEMA["required"]))
+        strict = core.api_schema(SCHEMA)
+        self.assertFalse(strict["properties"]["why_now"]["additionalProperties"], "every object closed for the API")
 
     def test_guard_fields_carry_the_exact_disclaimer_and_panel(self):
         f = handouts.guard_fields(EXAMPLE, brand=BRAND, sensitive=True, language="en")
@@ -46,10 +59,8 @@ class HelperTests(unittest.TestCase):
         self.assertNotIn("4.crisis_line", {b.rule for b in r.blocks})
 
     def test_page_fix(self):
-        self.assertIsNone(handouts.page_fix(2))
         self.assertIsNone(handouts.page_fix(3))
         self.assertIn("Shorten", handouts.page_fix(4))
-        self.assertIn("fuller", handouts.page_fix(1))
 
 
 @unittest.skipUnless(HAVE_PDF, "reportlab/pillow not installed")
@@ -58,18 +69,48 @@ class RendererTests(unittest.TestCase):
         from app.growth import handout_pdf
         return handout_pdf.render(EXAMPLE, BRAND, **kw)
 
-    def test_two_to_three_pages_fast(self):
+    def test_three_pages_fast(self):
         started = time.monotonic()
-        pdf, pages = self.render()
+        pdf, pages = self.render(number=4, others=[{"number": 1, "title": "Zeigarnik effect", "promise": "Why."}])
         self.assertLess(time.monotonic() - started, 5)
         self.assertTrue(pdf.startswith(b"%PDF"))
-        self.assertIn(pages, (2, 3))
+        self.assertEqual(pages, 3)
+
+    def test_optional_parts_and_every_icon(self):
+        from app.growth import handout_pdf
+        icons = SCHEMA["properties"]["shows_up"]["items"]["properties"]["icon"]["enum"]
+        for i in range(0, len(icons), 4):
+            h = copy.deepcopy(EXAMPLE)
+            for j, s in enumerate(h["shows_up"]):
+                s["icon"] = icons[(i + j) % len(icons)]
+            h["why_now"] = {"stat": "", "text": ""}
+            h["concept"]["simple_bhasha"] = ""
+            h["science"][0]["reference"] = ""
+            self.assertEqual(handout_pdf.render(h, BRAND)[1], 3)
+
+    def test_too_much_text_flows_onto_a_fourth_page(self):
+        from app.growth import handout_pdf
+        h = copy.deepcopy(EXAMPLE)
+        for s in h["science"]:
+            s["evidence"] = s["evidence"] * 3
+        self.assertGreater(handout_pdf.render(h, BRAND)[1], 3)
+
+    def test_yourcounselor_colours_only(self):
+        from app.growth import handout_pdf
+        dart = (ROOT / "mobile/lib/core/theme/app_colors.dart").read_text()
+        for key, name in (("deep_purple", "deepPurple"), ("royal_purple", "royalPurple"), ("brand_pink", "brandPink"),
+                          ("berry", "berry"), ("ink", "ink"), ("muted", "muted"), ("line", "line"),
+                          ("pink_tint", "pinkTint")):
+            self.assertIn(f"{name} = Color(0xFF{handout_pdf.YC[key][1:]})", dart, key)
+        a = handout_pdf.render(EXAMPLE, BRAND)[0]
+        b = handout_pdf.render(EXAMPLE, {**BRAND, "colour_primary": "#000000", "colour_accent": "#00FF00"})[0]
+        self.assertEqual(len(a), len(b), "the counsellor's own colours are not used")
 
     def test_qr_links_and_their_targets(self):
         from app.growth import handout_pdf
         links = handout_pdf.links(EXAMPLE, BRAND)
         self.assertEqual([label for label, _ in links], ["WhatsApp", "Book a session", "More free guides"])
-        self.assertTrue(links[0][1].startswith("https://wa.me/919800000000?text=Hi%2C%20I%20got%20the%20PAUSE%20guide"))
+        self.assertTrue(links[0][1].startswith("https://wa.me/919800000000?text=Hi%2C%20I%20got%20the%20SPOT%20guide"))
         self.assertEqual(links[1][1], BRAND["booking_url"])
         self.assertEqual(links[2][1], "https://instagram.com/meera.example")
         pdf, _ = self.render()
@@ -130,14 +171,8 @@ def api_score(n=9):
 
 
 def api_handout(h):
-    """The example in the model's strict form (why_now stays an object; all keys present)."""
-    out = copy.deepcopy(h)
-    ct = out["core_tool"]
-    for k, v in (("intro", ""), ("columns", []), ("rows", []), ("widths", []), ("row_space", 8), ("groups", []),
-                 ("items", []), ("text", "")):
-        ct.setdefault(k, v)
-    out.setdefault("why_now", None)
-    return out
+    """The example in the model's strict form (the example already has every key)."""
+    return copy.deepcopy(h)
 
 
 @unittest.skipUnless(HAVE_PDF and all(importlib.util.find_spec(m) for m in ("fastapi", "httpx")), "app deps missing")
@@ -159,7 +194,8 @@ class HandoutApiTests(unittest.TestCase):
         topic = topic_bank.bank()["REL-002"]
         self.script = {"keyword": "PAUSE", "points": [{"title": p, "spoken": p} for p in topic.points],
                        "title": topic.title}
-        self.handout = {**EXAMPLE, "points": [{**p, "title": t} for p, t in zip(EXAMPLE["points"], topic.points)]}
+        self.handout = {**EXAMPLE, "keyword": "PAUSE",
+                        "points": [{**p, "title": t} for p, t in zip(EXAMPLE["points"], topic.points)]}
 
     def add_script(self, status="approved", language="en"):
         row = self.store.create_script("c1", {"topic_id": "REL-002", "topic_version": 1, "hook_family": "retention",
@@ -184,7 +220,7 @@ class HandoutApiTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         body = r.json()
         self.assertEqual((body["keyword"], body["score"]["pass"]), ("PAUSE", True))
-        self.assertIn(body["pages"], (2, 3))
+        self.assertEqual(body["pages"], 3)
         self.assertIn("keyword must be PAUSE", self.model.calls[1]["fix_instructions"][0])
         calls = len(self.model.calls)
         again = self.client.post("/v1/growth/handouts", json={"script_id": sid}).json()
@@ -204,6 +240,67 @@ class HandoutApiTests(unittest.TestCase):
         second = self.client.post("/v1/growth/handouts", json={"script_id": sid, "remake": True}).json()
         self.assertEqual(second["id"], first["id"])
         self.assertEqual(second["title"], "The Pause Plan, version two")
+
+    def test_issue_numbers_and_collect_next(self):
+        from unittest import mock
+
+        from app.growth import handout_pdf
+        seen = []
+        real = handout_pdf.render
+
+        def spy(h, brand, **kw):
+            seen.append((kw["number"], [o["title"] for o in kw["others"]]))
+            return real(h, brand, **kw)
+        first, second = self.add_script(), self.add_script()
+        with mock.patch.object(handout_pdf, "render", spy):
+            self.model.answers = [api_handout({**self.handout, "title": "Guide one"}), api_score(9)]
+            g1 = self.client.post("/v1/growth/handouts", json={"script_id": first}).json()
+            self.model.answers = [api_handout({**self.handout, "title": "Guide two"}), api_score(9)]
+            g2 = self.client.post("/v1/growth/handouts", json={"script_id": second}).json()
+            seen.clear()
+            self.client.get(f"/v1/growth/handouts/{g1['id']}/pdf")
+            self.client.get(f"/v1/growth/handouts/{g2['id']}/pdf")
+        self.assertEqual(seen, [(1, ["Guide two"]), (2, ["Guide one"])])
+
+    def test_the_message_can_be_set_changed_and_reset(self):
+        from app.growth import handout_pdf
+        sid = self.add_script()
+        self.model.answers = [api_handout(self.handout), api_score(9)]
+        g = self.client.post("/v1/growth/handouts", json={"script_id": sid}).json()
+        ai_draft = self.handout["cta_body"]
+        self.assertEqual((g["message"], g["message_edited"]), (ai_draft, False))
+        # the Brand Kit default is used on every guide
+        kit = self.client.put("/v1/growth/brand-kit", json={"guide_message": "Thank you for reading. Say hi on WhatsApp."})
+        self.assertEqual(kit.status_code, 200, kit.text)
+        self.assertEqual(self.client.get(f"/v1/growth/handouts/{g['id']}").json()["message"],
+                         "Thank you for reading. Say hi on WhatsApp.")
+        # this guide's own message wins, and survives "make again"
+        url = f"/v1/growth/handouts/{g['id']}/message"
+        own = self.client.put(url, json={"message": "Comment SPOT again for my next guide."}).json()
+        self.assertEqual((own["message"], own["message_edited"]), ("Comment SPOT again for my next guide.", True))
+        self.model.answers = [api_handout(self.handout), api_score(9)]
+        again = self.client.post("/v1/growth/handouts", json={"script_id": sid, "remake": True}).json()
+        self.assertEqual(again["message"], "Comment SPOT again for my next guide.")
+        row = self.store.get_handout("c1", hid=g["id"])
+        self.assertIn("Comment SPOT again", handout_pdf.panel_body(row["handout"], False, "en", {"guide_message": "x"}))
+        # empty = back to the default
+        back = self.client.put(url, json={"message": ""}).json()
+        self.assertEqual((back["message"], back["message_edited"]), ("Thank you for reading. Say hi on WhatsApp.", False))
+        self.assertEqual(self.store.get_handout("c1", hid=g["id"])["handout"]["cta_body"], ai_draft)
+
+    def test_messages_are_checked_like_all_content(self):
+        sid = self.add_script()
+        self.model.answers = [api_handout(self.handout), api_score(9)]
+        g = self.client.post("/v1/growth/handouts", json={"script_id": sid}).json()
+        url = f"/v1/growth/handouts/{g['id']}/message"
+        r = self.client.put(url, json={"message": "My client Ravi Kumar, 9876543210, got better in 3 sessions."})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (422, "identifiers_detected"))
+        r = self.client.put(url, json={"message": "My therapy is guaranteed to cure your anxiety."})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (422, "guard_blocked"))
+        self.assertEqual(self.client.put(url, json={"message": "x" * 221}).status_code, 422)
+        kit = self.client.put("/v1/growth/brand-kit", json={"guide_message": "Guaranteed cure in 3 sessions."})
+        self.assertEqual(kit.status_code, 422)
+        self.assertEqual(self.client.get(f"/v1/growth/handouts/{g['id']}").json()["message"], self.handout["cta_body"])
 
     def test_hindi_script_gets_a_clear_message(self):
         sid = self.add_script(language="hi")

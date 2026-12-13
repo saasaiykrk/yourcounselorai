@@ -71,9 +71,17 @@ def links(handout: dict, brand: dict, lead_page_url: str | None = None) -> list[
     return out
 
 
-def panel_body(handout: dict, sensitive: bool, language: str) -> str:
-    """cta_body, with the crisis line from the register on a sensitive topic (added if the text lacks it)."""
-    body = handout["cta_body"].strip()
+def message(handout: dict, brand: dict | None = None) -> str:
+    """The counsellor's message in the next-step panel: their own for this guide if they wrote one, else the default
+    from their Brand Kit (Message on my free guides), else the AI's draft."""
+    if handout.get("cta_edited") or not (brand or {}).get("guide_message"):
+        return handout["cta_body"].strip()
+    return brand["guide_message"].strip()
+
+
+def panel_body(handout: dict, sensitive: bool, language: str, brand: dict | None = None) -> str:
+    """The message, with the crisis line from the register on a sensitive topic (added if the text lacks it)."""
+    body = message(handout, brand)
     if sensitive:
         line = crisis.short_line(language)
         if crisis.numbers()["telemanas"][0] not in body:
@@ -407,10 +415,11 @@ def _draw(h, brand, *, photo, language, sensitive, lead_page_url, made_with_yc, 
     c.setFont("Serif-Bold", 14)
     c.setFillColor(P)
     c.drawString(x, y - 11, name)
-    meta = " · ".join(str(v) for v in (brand.get("qualification"), brand.get("registration_no"), brand.get("city")) if v)
+    meta = " · ".join(str(v) for v in (brand.get("qualification"), brand.get("registration_no"), brand.get("city"),
+                                       f"WhatsApp {brand['whatsapp']}" if brand.get("whatsapp") else None) if v)
     c.setFont("Inter", 6.6)
     c.setFillColor(muted)
-    c.drawString(x, y - 22, meta[:90])
+    c.drawString(x, y - 22, meta[:120])
     caps(f"{SERIES}  ·  {no}" if no else SERIES, PAGE_W - ML, y - 8, colour=muted, size=6.4, space=1.8, align="right")
     c.setFont("Inter-SemiBold", 7.2)
     c.setFillColor(A)
@@ -738,7 +747,7 @@ def _draw(h, brand, *, photo, language, sensitive, lead_page_url, made_with_yc, 
 
     # next step panel + disclaimer, kept together
     lk = links(h, brand, lead_page_url)
-    body = e(panel_body(h, sensitive, language))
+    body = e(panel_body(h, sensitive, language, brand))
     qs = 52
     tw = CW - 28 - len(lk) * (qs + 10)
     disc = "<b>Disclaimer:</b> " + e(crisis.disclaimer(name, language))
