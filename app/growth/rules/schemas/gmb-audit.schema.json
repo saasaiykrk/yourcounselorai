@@ -1,0 +1,65 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "GmbAudit",
+ "type": "object",
+ "required": [
+  "run_at",
+  "score",
+  "findings"
+ ],
+ "properties": {
+  "run_at": {
+   "type": "string"
+  },
+  "score": {
+   "type": [
+    "integer",
+    "null"
+   ]
+  },
+  "target_search": {
+   "type": "string"
+  },
+  "findings": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "rule_id",
+     "status",
+     "data_source",
+     "summary"
+    ],
+    "properties": {
+     "rule_id": {
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "pass",
+       "partial",
+       "fail",
+       "not_checked",
+       "not_applicable"
+      ]
+     },
+     "data_source": {
+      "type": "string"
+     },
+     "summary": {
+      "type": "string"
+     },
+     "evidence": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "fix": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}

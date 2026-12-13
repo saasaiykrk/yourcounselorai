@@ -322,6 +322,12 @@ no content). The guard's rules live in `app/growth/rules/` (owner-approved marke
 content; see CLAUDE.md "Growth Studio"), the guard in `app/growth/guard.py` and `app/growth/crisis.py`.
 Crisis numbers come only from `skill/clinical-assist/references/crisis-resources.md`.
 
+## Growth Studio, step 3 (AI core): run migration 023 first
+Run `db/migrations/023_growth_ai_calls.sql` before deploying (one row per Growth Studio model call: prompt, version,
+model, tokens, time; never text). The AI core (`app/growth/core.py`) uses the admin's active model, the prompts and
+schemas in `app/growth/rules/`, the identifier cleaner on counsellor text, the Ethics Guard on every answer, and a
+quality score (≥ 9.0, none below 8, at most 2 retries). Nothing calls it yet; the script and guide steps will.
+
 ## Web panel for counsellors (https://app.yourcounselor.in/yc-app)
 The same app as on the phone, built for the browser and served by the API at `/yc-app/` (`app/web_panel.py`; the first address, `/web/`, redirects there). Every
 deploy builds it from `mobile/` (deploy workflow, "Build the web panel"), so a merge that changes the app also

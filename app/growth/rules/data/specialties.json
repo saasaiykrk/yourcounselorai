@@ -1,0 +1,77 @@
+{
+ "version": "1.0",
+ "specialties": [
+  {
+   "code": "CLN",
+   "id": "clinical",
+   "name": "Clinical psychology",
+   "audience": "Adults and families dealing with anxiety, depression, OCD, trauma and other mental health concerns",
+   "for": "Clinical psychologists (RCI-registered)",
+   "file": "topic-banks/CLN-clinical.csv"
+  },
+  {
+   "code": "CNS",
+   "id": "counselling",
+   "name": "Counselling psychology",
+   "audience": "Adults facing stress, life transitions, self-esteem, grief and everyday emotional struggles",
+   "for": "Counselling psychologists and counsellors",
+   "file": "topic-banks/CNS-counselling.csv"
+  },
+  {
+   "code": "CHD",
+   "id": "child_adolescent",
+   "name": "Child & adolescent",
+   "audience": "Parents of children and teens; teens themselves (13+)",
+   "for": "Child and adolescent psychologists/counsellors",
+   "file": "topic-banks/CHD-child_adolescent.csv"
+  },
+  {
+   "code": "REL",
+   "id": "relationship",
+   "name": "Relationship & couples",
+   "audience": "Couples, partners, singles and families dealing with relationship issues",
+   "for": "Couples/relationship therapists and coaches",
+   "file": "topic-banks/REL-relationship.csv"
+  },
+  {
+   "code": "CAR",
+   "id": "career",
+   "name": "Career counselling",
+   "audience": "Students, parents and early-career professionals making career decisions",
+   "for": "Career counsellors",
+   "file": "topic-banks/CAR-career.csv"
+  },
+  {
+   "code": "SCH",
+   "id": "school",
+   "name": "School counselling",
+   "audience": "Students, parents and teachers in school settings",
+   "for": "School counsellors",
+   "file": "topic-banks/SCH-school.csv"
+  },
+  {
+   "code": "ADD",
+   "id": "addiction",
+   "name": "Addiction & recovery",
+   "audience": "People worried about alcohol, substances, gaming, porn or phone use, and their families",
+   "for": "Addiction counsellors and psychologists",
+   "file": "topic-banks/ADD-addiction.csv"
+  },
+  {
+   "code": "WRK",
+   "id": "workplace",
+   "name": "Workplace & corporate (EAP)",
+   "audience": "Employees, managers and HR dealing with work stress, burnout and workplace wellbeing",
+   "for": "Corporate/EAP counsellors and psychologists",
+   "file": "topic-banks/WRK-workplace.csv"
+  }
+ ],
+ "phase2": [
+  {
+   "code": "PSY",
+   "id": "psychiatry",
+   "name": "Psychiatry",
+   "note": "Needs medication-safe rules; add in Phase 2."
+  }
+ ]
+}

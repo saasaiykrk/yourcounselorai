@@ -16,6 +16,7 @@ class MemoryStore:
         self._enabled = False
         self._kits: dict[str, dict] = {}
         self.guard_log: list[dict] = []
+        self.ai_calls: list[dict] = []
 
     def enabled(self) -> bool:
         return self._enabled
@@ -48,6 +49,10 @@ class MemoryStore:
         with self._lock:
             self.guard_log += [{"clinician_id": str(cid), "kind": kind, "rule": rule, "action": action,
                                 "rules_version": rules_version} for rule, action in entries]
+
+    def log_ai_call(self, entry: dict) -> None:
+        with self._lock:
+            self.ai_calls.append(dict(entry))
 
 
 class DbStore:
@@ -112,6 +117,15 @@ class DbStore:
             c.cursor().executemany(
                 """insert into growth_guard_log (clinician_id, kind, rule, action, rules_version)
                    values (%s,%s,%s,%s,%s)""", [(str(cid), kind, rule, action, rules_version) for rule, action in entries])
+
+    def log_ai_call(self, e: dict) -> None:
+        """Prompt, versions, model, tokens and time only (migration 023); never text."""
+        with self._conn() as c:
+            c.execute("""insert into growth_ai_calls (clinician_id, skill, skill_version, model, ok, input_tokens,
+                           output_tokens, latency_ms) values (%s,%s,%s,%s,%s,%s,%s,%s)""",
+                      (str(e["clinician_id"]) if e.get("clinician_id") else None, e["skill"], e["skill_version"],
+                       str(e.get("model", "unknown"))[:80], bool(e.get("ok")), int(e.get("input_tokens", 0)),
+                       int(e.get("output_tokens", 0)), int(e.get("latency_ms", 0))))
 
 
 def _empty() -> dict:
