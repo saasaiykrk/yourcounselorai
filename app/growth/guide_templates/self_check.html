@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block type %}self_check{% endblock %}
+{% block page1 %}
+<section class="check">
+  {% for grp in g.groups %}
+  <table class="sc">
+    <thead><tr><th class="gname">{{ grp.name }}</th><th>{{ L.rarely }}</th><th>{{ L.sometimes }}</th><th>{{ L.often }}</th></tr></thead>
+    <tbody>{% for it in grp["items"] %}<tr><td>{{ it }}</td><td><i class="o"></i></td><td><i class="o"></i></td><td><i class="o"></i></td></tr>{% endfor %}</tbody>
+  </table>
+  {% endfor %}
+</section>
+{% endblock %}
+{% block page2 %}
+<section class="panel bands">
+  <div class="h2">{{ L.count }}: ______</div>
+  {% for band in g.bands %}
+  <div class="band"><span class="range">{{ ["0–2", "3–6", "7+"][loop.index0] }}</span><p>{{ band }}</p></div>
+  {% endfor %}
+  <p class="note">{{ L.not_diagnosis }}</p>
+</section>
+<section class="pair">
+  <div class="panel">
+    <div class="label">{{ L.drains }}</div>
+    <p class="prompt">{{ g.drains_prompt }}</p>
+    {% for i in range(3) %}<div class="lines"><span class="num">{{ loop.index }}.</span></div>{% endfor %}
+  </div>
+  <div class="panel">
+    <div class="label">{{ L.changes }}</div>
+    <ul class="ticks">{% for c in g.changes %}<li>{{ c }}</li>{% endfor %}</ul>
+    <p class="after-s">{{ g.after_tool }}</p>
+  </div>
+</section>
+{% endblock %}

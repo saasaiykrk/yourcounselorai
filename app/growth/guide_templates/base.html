@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="{{ 'hi' if lang == 'hi' else 'en' }}">
+<head>
+<meta charset="utf-8">
+<title>{{ g.title }}</title>
+<meta name="author" content="{{ b.display_name }}">
+<style>
+{{ font_faces }}
+{% include "guide.css" %}
+</style>
+</head>
+<body class="look-{{ look }} brand-{{ branding }} lang-{{ lang }} type-{% block type %}{% endblock %}">
+<div class="running-footer">{{ b.display_name }}{% if b.instagram_handle %} · instagram.com/{{ b.instagram_handle }}{% endif %} · {{ L.edu }}{% if made_with_yc or branding == 'yc' %} · {{ L.made_with }}{% endif %}</div>
+
+{# ------------------------------------------------ page 1: this is me ------------------------------------------- #}
+<header class="top">
+  <div class="who">
+    {% if photo %}<img class="avatar" src="{{ photo }}" alt="">{% else %}<div class="avatar mono">{{ initials }}</div>{% endif %}
+    <div>
+      <div class="name">{{ b.display_name }}</div>
+      <div class="meta">{{ meta }}{% if b.whatsapp %} · WhatsApp {{ b.whatsapp }}{% endif %}</div>
+    </div>
+  </div>
+  <div class="series">
+    <div class="series-name">{{ series }}</div>
+    {% if branding == 'yc' %}<div class="badge">A YourCounselor series</div>
+    {% elif branding == 'mixed' %}<div class="badge verified"><span class="tick">✓</span> {{ L.verified }}</div>
+    {% else %}<div class="kw">{{ L.free_guide }} · {{ L.you_commented }} “{{ g.keyword }}”</div>{% endif %}
+  </div>
+</header>
+
+<section class="title-block">
+  <div class="hook">{{ g.hook }}</div>
+  <h1>{{ g.title }}</h1>
+  <p class="subtitle">{{ g.subtitle }}</p>
+</section>
+
+<section class="idea">
+  <p>{{ g.idea | md }}</p>
+  <p class="alone">{{ g.not_alone }}</p>
+</section>
+
+<section class="points">
+  <div class="label">{{ L.ideas }}</div>
+  <ol class="points-row">
+    {% for p in g.points %}
+    <li class="{{ 'star' if loop.last }}"><span class="n">{{ loop.index }}</span><b>{{ p.title }}</b><span class="pl">{{ p.line }}</span></li>
+    {% endfor %}
+  </ol>
+</section>
+
+{% block page1 %}{% endblock %}
+
+{# ------------------------------------------- page 2: here's a way, and I'm here ------------------------------- #}
+<div class="page2">
+{% block page2 %}{% endblock %}
+
+<section class="pair help-row">
+  <div class="quick">
+    <div class="label">{{ L.quick_win }}</div>
+    <p>{{ g.quick_win.text }}</p>
+    <div class="when">{{ g.quick_win.when }}</div>
+  </div>
+  <div class="help">
+    <div class="label">{{ L.get_help }}</div>
+    <ul>{% for s in g.get_help.signs %}<li>{{ s }}</li>{% endfor %}</ul>
+    <p class="first"><b>{{ L.first_session }}:</b> {{ g.get_help.first_session }}</p>
+  </div>
+</section>
+
+<section class="take">
+  {% if photo %}<img class="avatar big" src="{{ photo }}" alt="">{% else %}<div class="avatar mono big">{{ initials }}</div>{% endif %}
+  <div>
+    <div class="label">{{ L.my_take }}</div>
+    <p class="take-text">“{{ g.my_take }}”</p>
+    <div class="sign">— {{ b.display_name }}</div>
+  </div>
+</section>
+
+<section class="book">
+  <div class="book-text">
+    <div class="label">{{ L.book }}</div>
+    <div class="book-line">{{ book.line }}</div>
+    <div class="offer"><span class="pill">{{ book.offer }}</span> <span class="mode">{{ book.mode }}</span></div>
+    {% if book.is_booking %}<div class="link">{{ L.book_here }}: <a href="{{ book.url }}">{{ book.url_text }}</a></div>{% endif %}
+    {% if book.whatsapp %}<div class="wa">{{ L.or_whatsapp }} <a href="{{ book.wa_url }}">{{ book.whatsapp }}</a></div>{% endif %}
+  </div>
+  {% if qr %}<a class="qr" href="{{ book.url }}"><img src="{{ qr }}" alt=""><span>{{ L.scan }}</span></a>{% endif %}
+</section>
+
+<section class="safety">
+  <p class="crisis">{{ safe.crisis_line }}</p>
+  <p class="disclaimer"><b>{{ L.disclaimer }}:</b> {{ safe.disclaimer }}</p>
+</section>
+</div>
+
+</body>
+</html>

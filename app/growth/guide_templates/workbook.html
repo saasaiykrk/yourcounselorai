@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "parts.html" import example %}
+{% block type %}workbook{% endblock %}
+{% block page1 %}
+{% set ex = g.exercises[0] %}
+<section class="panel exercise">
+  <div class="label">{{ L.exercise }} 1</div>
+  <div class="h2">{{ ex.title }}</div>
+  <p class="prompt">{{ ex.prompt }}</p>
+  {% for i in range(ex.lines) %}<div class="lines"></div>{% endfor %}
+</section>
+{{ example(g.example, L) }}
+{% endblock %}
+{% block page2 %}
+{% set ex = g.exercises[1] %}
+<section class="panel exercise">
+  <div class="label">{{ L.exercise }} 2</div>
+  <div class="h2">{{ ex.title }}</div>
+  <p class="prompt">{{ ex.prompt }}</p>
+  {% for i in range(ex.lines) %}<div class="lines"></div>{% endfor %}
+</section>
+<section class="pair">
+  <div class="panel">
+    <div class="label">{{ L.plan }}</div>
+    <table class="plan">{% for p in g.plan %}<tr><td class="when">{{ p.when }}</td><td>{{ p.action }}</td><td class="box"><i class="sq"></i></td></tr>{% endfor %}</table>
+  </div>
+  <div class="panel">
+    <div class="label">{{ L.reflect }}</div>
+    {% for q in g.reflect %}<p class="rq"><span class="num">{{ loop.index }}</span> {{ q }}</p>{% endfor %}
+    <p class="after-s">{{ g.after_tool }}</p>
+  </div>
+</section>
+{% endblock %}

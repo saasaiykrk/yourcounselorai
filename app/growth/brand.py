@@ -44,19 +44,29 @@ TEXT_LIMITS = {          # field -> (min, max) characters; min 0 = optional
     "registration_no": (0, 40),
     "city": (2, 60),
     "offer": (3, 120),
-    "guide_message": (0, 220),   # the message on every free guide (step 6); a guide can have its own instead
+    "guide_message": (0, 220),   # the line in the booking box on every free guide; a guide can have its own instead
+    "series_name": (0, 40),      # the name of their guide series, e.g. "Calm Notes by Meera"
 }
+# Free guides v2 (owner, 13 December 2026): how guides are branded and the session offered in the booking box.
+CHOICE_FIELDS = {
+    "pdf_branding": {"own": "My brand (my colours)", "yc": "YourCounselor series", "mixed": "My colours + YourCounselor Verified"},
+    "session_kind": {"free": "Free", "paid": "Paid"},
+    "session_mode": {"online": "Online (video)", "in_person": "In person", "both": "Online or in person"},
+}
+INT_FIELDS = {"session_minutes": (10, 90), "session_price": (0, 100000)}   # minutes; rupees
 URL_FIELDS = ("booking_url", "website_url", "facebook_url", "youtube_url", "google_maps_url")
 LIST_FIELDS = ("must_say", "never_say")
 LIST_MAX_ITEMS, LIST_ITEM_MAX = 10, 60
 REQUIRED = ("display_name", "qualification", "specialties", "languages", "city", "colour_primary",
             "colour_accent", "whatsapp", "offer", "tone")
-FIELDS = (*TEXT_LIMITS, "specialties", "languages", "colour_primary", "colour_accent", "whatsapp", "tone",
+FIELDS = (*TEXT_LIMITS, *CHOICE_FIELDS, *INT_FIELDS, "specialties", "languages", "colour_primary", "colour_accent", "whatsapp", "tone",
           "instagram_handle", *URL_FIELDS, *LIST_FIELDS)
 LABELS = {"display_name": "Display name", "qualification": "Qualification", "specialties": "Specialties",
           "languages": "Languages", "city": "City", "colour_primary": "Brand colour", "colour_accent": "Accent colour",
           "whatsapp": "WhatsApp number", "offer": "Offer",
-          "guide_message": "Message on my free guides", "tone": "Tone", "photo": "Photo"}
+          "guide_message": "Line in the booking box", "series_name": "Guide series name",
+          "pdf_branding": "Guide branding", "session_kind": "Session", "session_minutes": "Session length",
+          "session_price": "Session price", "session_mode": "Where", "tone": "Tone", "photo": "Photo"}
 
 # Offers are a call to action, never a promise about outcomes (rules/ethics-guard.md section 3). The full Ethics
 # Guard (step P1-12) checks generated content; this covers the one line the counsellor writes here.
@@ -118,6 +128,15 @@ def clean(fields: dict, normalize_phone: Callable[[str], str | None]) -> dict:
                 problems.append(f"{LABELS[k]}: no promises about results (such as \"cure\", \"guaranteed\" or \"100%\"). "
                                 "Offer something you do, for example \"Free 15-minute discovery call\".")
                 continue
+            out[k] = v
+        elif k in CHOICE_FIELDS:
+            if v not in CHOICE_FIELDS[k]:
+                problems.append(f"{LABELS[k]}: choose " + ", ".join(CHOICE_FIELDS[k].values())); continue
+            out[k] = v
+        elif k in INT_FIELDS:
+            lo, hi = INT_FIELDS[k]
+            if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+                problems.append(f"{LABELS[k]}: a whole number from {lo} to {hi}"); continue
             out[k] = v
         elif k == "specialties":
             if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
@@ -192,4 +211,5 @@ def options() -> dict:
     return {"specialties": [{"id": k, "name": v} for k, v in SPECIALTIES.items()],
             "languages": [{"id": k, "name": v} for k, v in LANGUAGES.items()],
             "tones": [{"id": k, "name": v} for k, v in TONES.items()],
-            "colour_presets": COLOUR_PRESETS, "required": [*REQUIRED, "photo"], "labels": LABELS}
+            "colour_presets": COLOUR_PRESETS, "required": [*REQUIRED, "photo"], "labels": LABELS,
+            "guide_choices": {k: [{"id": i, "name": n} for i, n in v.items()] for k, v in CHOICE_FIELDS.items()}}

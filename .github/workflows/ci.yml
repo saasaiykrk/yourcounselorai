@@ -61,6 +61,8 @@ jobs:
           assert s.version != "unknown", "skill version missing from SKILL.md"
           print("skill", s.version, "prompt_hash", s.prompt_hash, "cards", len(s.card_index))
           PY
+      - name: Text shaping libraries for the free-guide PDFs (same as the Dockerfile)
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
       - name: API tests (admin panel; needs the app's dependencies)
         run: |
           pip install -r requirements.txt

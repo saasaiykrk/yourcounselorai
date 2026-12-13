@@ -1,6 +1,15 @@
-`DejaVuSans-Bold.ttf`: DejaVu Fonts (free licence, derived from Bitstream Vera; https://dejavu-fonts.github.io/License.html).
-Used by the free-guide PDFs (app/growth/handout_pdf.py) only for the ★, ✗ and ☐ symbols that Helvetica lacks.
+Fonts for the free-guide PDFs (`app/growth/guide_render.py`). All are free to use, embed and redistribute under the
+SIL Open Font License 1.1, downloaded from Google Fonts (the Nunito files are the same ones the app bundles in
+`mobile/assets/fonts`, licence in `mobile/assets/fonts/OFL.txt`).
 
-`Inter-Regular.ttf`, `Inter-SemiBold.ttf`, `Inter-Italic.ttf`: Inter (SIL Open Font License 1.1; https://github.com/rsms/inter).
-`CharisSIL-Bold.ttf`, `CharisSIL-Italic.ttf`: Charis SIL, a Charter design (SIL Open Font License 1.1; https://software.sil.org/charis/).
-Both from Google Fonts. Used by the Mind Manual free-guide PDFs: Inter for text, Charis for headings.
+| Files | Family | Used by |
+|---|---|---|
+| `Inter-*.ttf` | Inter (rsms/inter) | Clean look, body text |
+| `Poppins-*.ttf` | Poppins (Indian Type Foundry; Latin + Devanagari) | Clean and Bold looks |
+| `Kalam-*.ttf` | Kalam (Indian Type Foundry; Latin + Devanagari) | Notebook look, handwritten parts |
+| `Fraunces-Bold.ttf` | Fraunces | Bold look, headings |
+| `Nunito-ExtraBold.ttf`, `NunitoSans-*.ttf` | Nunito, Nunito Sans | Calm look |
+| `NotoSansDevanagari-*.ttf`, `NotoSerifDevanagari-Bold.ttf` | Noto (Google) | Hindi text in every look |
+
+Regional scripts (Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam, Gurmukhi, Odia) need their Noto fonts added
+here when those languages are switched on (see `LANGUAGES` in `app/growth/guide_render.py`).

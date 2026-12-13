@@ -341,11 +341,27 @@ switched on, write one real script to check it end to end. With API keys you can
 
 ## Growth Studio, step 6 (free guides): run migration 026 first
 Run `db/migrations/026_growth_handouts.sql` before deploying (one free guide per approved script: its content, score
-and guard result). The 3-page "Mind Manual" PDF is drawn on request (`app/growth/handout_pdf.py`) in YourCounselor
-colours with the counsellor's current Brand Kit details (name, qualification, WhatsApp, links) and message, so
-changing the Brand Kit updates every guide. No PDF is stored. The fonts ship in `app/growth/fonts/`; `reportlab` and
-`pillow` are in `requirements.txt`. Hindi-script guides are refused with a message until an HTML renderer exists.
-After deploying, with Growth Studio on, approve one script and make its guide to check it end to end.
+and guard result). No PDF is stored: each one is drawn on request.
+
+**Version 2 (2-page guides, no new migration).** Guides come in 5 types (cheat sheet, self-check, workbook,
+what-to-say cards, myth vs fact) and 4 looks, in English, Hinglish or Hindi. They are drawn from HTML templates
+(`app/growth/guide_templates/`) by WeasyPrint (`app/growth/guide_render.py`), which needs the Pango and HarfBuzz
+system libraries: the Dockerfile installs them (`libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0`), and so does
+CI. Fonts ship in `app/growth/fonts/`. The engine reads only those fonts and embedded images, never the network.
+- **Brand Kit** (last page) adds: branding (own colours / YourCounselor series / own colours + Verified badge), guide
+  series name, the line in the booking box, and the session offered (free or paid, minutes, price, online or in
+  person). No migration: these live in the Brand Kit's JSON.
+- **Booking box:** links to the counsellor's YourCounselor booking page (`booking_settings.slug`, when booking is
+  switched on) with `?src=guide-<keyword>`, else their own booking link, else WhatsApp. `PUBLIC_BASE_URL` sets the
+  address (default `https://app.yourcounselor.in`).
+- **My take:** the AI drafts it; the PDF is refused until the counsellor confirms or edits it.
+- **Regional languages** are listed in the app as "coming soon". To switch one on: add its crisis line to
+  `app/growth/rules/ethics-guard.md` section 9 and its Ethics Guard word lists (both reviewed by a native speaker),
+  its Noto font to `app/growth/fonts/`, its labels to `LABELS`, then set `"on": True` in `LANGUAGES`
+  (`app/growth/guide_render.py`).
+- Guides made in the old 3-page format can't be opened; the app asks the counsellor to make them again.
+
+After deploying, with Growth Studio on, approve one script, make its guide, confirm My take and open the PDF.
 
 ## Web panel for counsellors (https://app.yourcounselor.in/yc-app)
 The same app as on the phone, built for the browser and served by the API at `/yc-app/` (`app/web_panel.py`; the first address, `/web/`, redirects there). Every

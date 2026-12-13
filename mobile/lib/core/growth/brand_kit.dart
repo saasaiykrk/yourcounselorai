@@ -211,7 +211,23 @@ abstract interface class GrowthRepository {
 
   /// The free guide for an approved script: the existing one, or a new one (can take a minute); [remake] writes it
   /// again. Throws BillingRefused with the server's message (e.g. Hindi script not yet supported).
-  Future<GrowthHandout> handout(String scriptId, {bool remake = false});
+  Future<GrowthHandout> handout(
+    String scriptId, {
+    bool remake = false,
+    String? type,
+    String? look,
+    String? angle,
+    String? language,
+  });
+
+  /// The guide types, looks, angles and languages on offer.
+  Future<GuideOptions> handoutOptions();
+
+  /// Confirms the counsellor's own "My take" (edited or as drafted). Needed before the PDF.
+  Future<GrowthHandout> setHandoutTake(String id, String text);
+
+  /// Another look for the same guide (no AI call).
+  Future<GrowthHandout> setHandoutLook(String id, String look);
 
   /// My free guides, newest first.
   Future<List<GrowthHandout>> handouts();
@@ -311,8 +327,38 @@ class ApiGrowthRepository implements GrowthRepository {
       GrowthScript.fromJson(await _api.growth('POST', 'scripts/$id/approve'));
 
   @override
-  Future<GrowthHandout> handout(String scriptId, {bool remake = false}) async =>
-      GrowthHandout.fromJson(await _api.growth('POST', 'handouts', body: {'script_id': scriptId, 'remake': remake}));
+  Future<GrowthHandout> handout(
+    String scriptId, {
+    bool remake = false,
+    String? type,
+    String? look,
+    String? angle,
+    String? language,
+  }) async => GrowthHandout.fromJson(
+    await _api.growth(
+      'POST',
+      'handouts',
+      body: {
+        'script_id': scriptId,
+        'remake': remake,
+        'guide_type': ?type,
+        'look': ?look,
+        'angle': ?angle,
+        'language': ?language,
+      },
+    ),
+  );
+
+  @override
+  Future<GuideOptions> handoutOptions() async => GuideOptions.fromJson(await _api.growth('GET', 'handouts/options'));
+
+  @override
+  Future<GrowthHandout> setHandoutTake(String id, String text) async =>
+      GrowthHandout.fromJson(await _api.growth('PUT', 'handouts/$id/take', body: {'text': text}));
+
+  @override
+  Future<GrowthHandout> setHandoutLook(String id, String look) async =>
+      GrowthHandout.fromJson(await _api.growth('PUT', 'handouts/$id/look', body: {'look': look}));
 
   @override
   Future<List<GrowthHandout>> handouts() async => [
@@ -446,36 +492,62 @@ class PreviewGrowthRepository implements GrowthRepository {
       _save(previewScriptJson('preview-${_next++}', _scripts[id]!.topicId));
 
   final Map<String, GrowthHandout> _handouts = {};
-  static const _previewMessage =
-      'If this is something you deal with, a short conversation can help. Message me on WhatsApp.';
 
   @override
-  Future<GrowthHandout> handout(String scriptId, {bool remake = false}) async => _handouts.putIfAbsent(
-    scriptId,
-    () => GrowthHandout(
+  Future<GrowthHandout> handout(
+    String scriptId, {
+    bool remake = false,
+    String? type,
+    String? look,
+    String? angle,
+    String? language,
+  }) async {
+    final old = _handouts[scriptId];
+    if (old != null && !remake) return old;
+    return _handouts[scriptId] = GrowthHandout(
       id: 'guide-$scriptId',
       scriptId: scriptId,
       keyword: _scripts[scriptId]?.keyword ?? 'LISTEN',
-      title: 'Active Listening',
-      promise: 'Why people stop talking to you, and the 3-step check that keeps them talking.',
-      pages: 3,
+      title: 'Burnout or just tired?',
+      promise: 'A 3-minute self-check. Tick honestly; nobody else sees this.',
+      pages: 2,
+      language: language ?? 'en',
+      type: type ?? old?.type ?? 'self_check',
+      look: look ?? old?.look ?? 'clean',
+      angle: angle ?? old?.angle ?? 'howto',
+      myTake:
+          'Most people I meet think burnout means they\'re weak. Usually it means they\'ve been strong for too long.',
       scoreAverage: 9.2,
-      message: '${_fields['guide_message'] ?? _previewMessage}',
-      references: const ['Rogers, C. R. & Farson, R. E. (1957). Active Listening. Industrial Relations Center.'],
-    ),
-  );
+      message: old?.messageEdited == true ? old!.message : '${_fields['guide_message'] ?? ''}',
+      messageEdited: old?.messageEdited ?? false,
+      references: const ['Maslach & Leiter, 2016'],
+    );
+  }
+
+  @override
+  Future<GuideOptions> handoutOptions() async => GuideOptions.fallback;
+
+  GrowthHandout _update(String id, GrowthHandout Function(GrowthHandout) f) {
+    final key = _handouts.keys.firstWhere((k) => _handouts[k]!.id == id);
+    return _handouts[key] = f(_handouts[key]!);
+  }
+
+  @override
+  Future<GrowthHandout> setHandoutTake(String id, String text) async =>
+      _update(id, (h) => h.copyWith(myTake: text.trim(), takeConfirmed: true));
+
+  @override
+  Future<GrowthHandout> setHandoutLook(String id, String look) async => _update(id, (h) => h.copyWith(look: look));
 
   @override
   Future<List<GrowthHandout>> handouts() async => _handouts.values.toList().reversed.toList();
 
   @override
   Future<GrowthHandout> setHandoutMessage(String id, String message) async {
-    final key = _handouts.keys.firstWhere((k) => _handouts[k]!.id == id);
-    final old = _handouts[key]!;
     final own = message.trim().isNotEmpty;
-    return _handouts[key] = old.copyWith(
-      message: own ? message.trim() : '${_fields['guide_message'] ?? _previewMessage}',
-      messageEdited: own,
+    return _update(
+      id,
+      (h) => h.copyWith(message: own ? message.trim() : '${_fields['guide_message'] ?? ''}', messageEdited: own),
     );
   }
 

@@ -1,0 +1,101 @@
+{
+ "keyword": "BURNOUT",
+ "hook": "Tired before Monday even starts?",
+ "idea": "Burnout is what long, unmanaged work stress does to people. Psychologist **Christina Maslach** found three signs that travel together: **exhaustion**, a growing distance from your work, and getting less done. It isn't laziness, and it isn't weakness. It's a load that has been too heavy for too long.",
+ "not_alone": "Most people I meet feel this for months before they ask for help.",
+ "points": [
+  {
+   "title": "Exhaustion, cynicism, low output",
+   "line": "All three together, not tiredness alone."
+  },
+  {
+   "title": "Not just tiredness",
+   "line": "If a weekend off doesn't fix it, take it seriously."
+  },
+  {
+   "title": "Act early",
+   "line": "Small changes work best before it gets heavy."
+  },
+  {
+   "title": "Use a burnout self-check",
+   "line": "See which sign is strongest and start there."
+  }
+ ],
+ "quick_win": {
+  "text": "Write down the one task that drained you most this week. Next to it, write one way to shrink it, share it or drop it.",
+  "when": "Today · 5 minutes"
+ },
+ "get_help": {
+  "signs": [
+   "Rest and holidays don't help at all.",
+   "Sleep, appetite or mood has changed for weeks.",
+   "You feel low, hopeless or numb most days."
+  ],
+  "first_session": "A private conversation, about 50 minutes. You talk, I listen and ask questions, and we decide together what to work on first."
+ },
+ "my_take": "Most people I meet think burnout means they're weak. Usually it means they've been strong for too long without help. One change this week is enough to start.",
+ "after_tool": "If this felt heavy to fill in, we can go through it together.",
+ "title": "What to say when you're burning out",
+ "subtitle": "Six cards with words you can actually use. Keep the one you need today.",
+ "cards": [
+  {
+   "to": "To your manager",
+   "situation": "When the workload is too much",
+   "say": [
+    "I want to do this well. To do that, I need to drop or delay one thing. Which matters most?",
+    "Can we look at my workload together? I'm stretched across too many priorities."
+   ],
+   "avoid": "Saying yes, then working till midnight."
+  },
+  {
+   "to": "To your partner",
+   "situation": "When you have nothing left at home",
+   "say": [
+    "It's not you. Work has drained me and I need 20 quiet minutes, then I'm yours.",
+    "Can we plan one easy evening this week, just us?"
+   ],
+   "avoid": "Going silent and hoping they'll guess."
+  },
+  {
+   "to": "To a colleague",
+   "situation": "When you're asked for 'one quick thing'",
+   "say": [
+    "I can't today, but I can look at it Thursday morning.",
+    "I'm full this week. Have you asked Priya? She knows this well."
+   ],
+   "avoid": "Saying “no problem” when it is a problem."
+  },
+  {
+   "to": "To yourself",
+   "situation": "When the guilt kicks in",
+   "say": [
+    "I'm not lazy. I'm running on empty, and empty needs refilling.",
+    "Doing less this week is how I keep doing good work."
+   ],
+   "avoid": "Comparing your worst day with others' best."
+  },
+  {
+   "to": "To HR or a mentor",
+   "situation": "When it has gone on for weeks",
+   "say": [
+    "I've been struggling with my energy at work for a while. What support is there?",
+    "I'd like to talk about my workload before it affects my health."
+   ],
+   "avoid": "Waiting until you're completely burnt out."
+  },
+  {
+   "to": "Asking for help",
+   "situation": "When you're ready to talk",
+   "say": [
+    "I've been feeling exhausted and distant for weeks. Can we talk?",
+    "I'd like to understand what's going on with me. Where do I start?"
+   ],
+   "avoid": "Thinking you have to fix it alone."
+  }
+ ],
+ "own_words_prompt": "Who do you need to say something to this week? Write your first sentence.",
+ "example": {
+  "who": "Rahul, 29, sales executive",
+  "text": "He kept saying yes to every target. He used the manager card word for word: “To do this well, I need to delay one thing. Which matters most?” His manager moved a deadline. It was the first week in months he left on time twice."
+ }
+}

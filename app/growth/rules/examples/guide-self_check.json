@@ -1,0 +1,81 @@
+{
+ "keyword": "BURNOUT",
+ "hook": "Tired before Monday even starts?",
+ "idea": "Burnout is what long, unmanaged work stress does to people. Psychologist **Christina Maslach** found three signs that travel together: **exhaustion**, a growing distance from your work, and getting less done. It isn't laziness, and it isn't weakness. It's a load that has been too heavy for too long.",
+ "not_alone": "Most people I meet feel this for months before they ask for help.",
+ "points": [
+  {
+   "title": "Exhaustion, cynicism, low output",
+   "line": "All three together, not tiredness alone."
+  },
+  {
+   "title": "Not just tiredness",
+   "line": "If a weekend off doesn't fix it, take it seriously."
+  },
+  {
+   "title": "Act early",
+   "line": "Small changes work best before it gets heavy."
+  },
+  {
+   "title": "Use a burnout self-check",
+   "line": "See which sign is strongest and start there."
+  }
+ ],
+ "quick_win": {
+  "text": "Write down the one task that drained you most this week. Next to it, write one way to shrink it, share it or drop it.",
+  "when": "Today · 5 minutes"
+ },
+ "get_help": {
+  "signs": [
+   "Rest and holidays don't help at all.",
+   "Sleep, appetite or mood has changed for weeks.",
+   "You feel low, hopeless or numb most days."
+  ],
+  "first_session": "A private conversation, about 50 minutes. You talk, I listen and ask questions, and we decide together what to work on first."
+ },
+ "my_take": "Most people I meet think burnout means they're weak. Usually it means they've been strong for too long without help. One change this week is enough to start.",
+ "after_tool": "If this felt heavy to fill in, we can go through it together.",
+ "title": "Burnout or just tired?",
+ "subtitle": "A 3-minute self-check. Tick honestly; nobody else sees this.",
+ "groups": [
+  {
+   "name": "My energy",
+   "items": [
+    "I feel drained before the workday starts.",
+    "A weekend off doesn't leave me rested.",
+    "I'm tired even after a full night's sleep.",
+    "I get ill more often than I used to."
+   ]
+  },
+  {
+   "name": "My distance",
+   "items": [
+    "I've stopped caring about work I used to enjoy.",
+    "I feel cynical about my job or team.",
+    "I avoid calls, messages or colleagues.",
+    "I count the hours till the day ends."
+   ]
+  },
+  {
+   "name": "Getting things done",
+   "items": [
+    "Small tasks take me much longer than before.",
+    "I make more small mistakes.",
+    "I reread things and still can't focus.",
+    "I feel I'm not good at my work any more."
+   ]
+  }
+ ],
+ "bands": [
+  "Probably ordinary tiredness. Rest, sleep and a real day off should help.",
+  "Early warning signs. Try the small changes below for two weeks, then tick again.",
+  "Many signs together. It's worth talking to a counsellor or your doctor soon."
+ ],
+ "drains_prompt": "Be specific: “emails after 9 PM”, not just “work”.",
+ "changes": [
+  "Shrink, share or drop ONE drain from your list.",
+  "Same finish time every day; notifications off after.",
+  "A 10-minute break outside, no phone, every workday.",
+  "Tell one person how work has really been."
+ ]
+}

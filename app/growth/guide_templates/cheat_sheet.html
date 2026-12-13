@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "parts.html" import example %}
+{% block type %}cheat_sheet{% endblock %}
+{% block page1 %}
+<section>
+  <div class="label">{{ L.signs }}</div>
+  <div class="tiles">
+    {% for s in g.signs %}
+    <div class="tile"><span class="tn">{{ loop.index }}</span><b>{{ s.name }}</b><p>{{ s.line }}</p></div>
+    {% endfor %}
+  </div>
+</section>
+<section>
+  <div class="label">{{ L.steps }}</div>
+  <div class="steps">
+    {% for s in g.steps %}
+    <div class="step"><span class="big">0{{ loop.index }}</span><div><b>{{ s.title }}</b><p>{{ s.line }}</p></div></div>
+    {% endfor %}
+  </div>
+</section>
+<section class="dark">
+  <div class="label">{{ L.say_no }}</div>
+  {% for l in g.say_lines %}<p class="say">“{{ l }}”</p>{% endfor %}
+</section>
+{{ example(g.example, L) }}
+{% endblock %}
+{% block page2 %}
+<section>
+  <div class="label">{{ L.shows_up }}</div>
+  <div class="shows">{% for s in g.shows_up %}<div><b>{{ s.where }}</b><p>{{ s.line }}</p></div>{% endfor %}</div>
+</section>
+<section class="pair">
+  <div class="panel">
+    <div class="label">{{ L.tonight }}</div>
+    <ul class="ticks">{% for t in g.tonight %}<li>{{ t }}</li>{% endfor %}</ul>
+  </div>
+  <div class="panel after"><p>{{ g.after_tool }}</p></div>
+</section>
+{% endblock %}

@@ -1,0 +1,99 @@
+{
+ "keyword": "BURNOUT",
+ "hook": "Tired before Monday even starts?",
+ "idea": "Burnout is what long, unmanaged work stress does to people. Psychologist **Christina Maslach** found three signs that travel together: **exhaustion**, a growing distance from your work, and getting less done. It isn't laziness, and it isn't weakness. It's a load that has been too heavy for too long.",
+ "not_alone": "Most people I meet feel this for months before they ask for help.",
+ "points": [
+  {
+   "title": "Exhaustion, cynicism, low output",
+   "line": "All three together, not tiredness alone."
+  },
+  {
+   "title": "Not just tiredness",
+   "line": "If a weekend off doesn't fix it, take it seriously."
+  },
+  {
+   "title": "Act early",
+   "line": "Small changes work best before it gets heavy."
+  },
+  {
+   "title": "Use a burnout self-check",
+   "line": "See which sign is strongest and start there."
+  }
+ ],
+ "quick_win": {
+  "text": "Write down the one task that drained you most this week. Next to it, write one way to shrink it, share it or drop it.",
+  "when": "Today · 5 minutes"
+ },
+ "get_help": {
+  "signs": [
+   "Rest and holidays don't help at all.",
+   "Sleep, appetite or mood has changed for weeks.",
+   "You feel low, hopeless or numb most days."
+  ],
+  "first_session": "A private conversation, about 50 minutes. You talk, I listen and ask questions, and we decide together what to work on first."
+ },
+ "my_take": "Most people I meet think burnout means they're weak. Usually it means they've been strong for too long without help. One change this week is enough to start.",
+ "after_tool": "If this felt heavy to fill in, we can go through it together.",
+ "title": "Burnout reset",
+ "subtitle": "Your 2-page cheat sheet for work that's running you down",
+ "signs": [
+  {
+   "name": "Drained",
+   "line": "Tired before the day even starts."
+  },
+  {
+   "name": "Distant",
+   "line": "You've stopped caring about work you liked."
+  },
+  {
+   "name": "Less done",
+   "line": "Small tasks take much longer than before."
+  }
+ ],
+ "steps": [
+  {
+   "title": "Name the drain",
+   "line": "Write the one task that took the most out of you this week."
+  },
+  {
+   "title": "Shrink, share or drop it",
+   "line": "Pick one: do less of it, ask for help, or stop it."
+  },
+  {
+   "title": "Protect one hour",
+   "line": "Block one hour a day with no email or calls."
+  },
+  {
+   "title": "Switch off on time",
+   "line": "Same finish time every day. Notifications off after it."
+  }
+ ],
+ "say_lines": [
+  "I can do this by Friday, or the other task this week. Which matters more?",
+  "I'm at full capacity right now. Can we look at this next week?"
+ ],
+ "tonight": [
+  "Write tomorrow's top 3, then close the laptop.",
+  "10 minutes outside without your phone.",
+  "Tell one person how work has really been."
+ ],
+ "example": {
+  "who": "Ananya, 31, product manager",
+  "text": "She thought she was just lazy. Sunday dread had started by Saturday afternoon. She named her biggest drain, late-night emails, turned work mail off at 8 PM and moved one weekly meeting. Three weeks later the dread came on one day, not four."
+ },
+ "shows_up": [
+  {
+   "where": "At work",
+   "line": "You reread one email three times and still can't reply."
+  },
+  {
+   "where": "At home",
+   "line": "Nothing left for family; small requests feel huge."
+  },
+  {
+   "where": "In your head",
+   "line": "Sunday-night dread that starts on Saturday."
+  }
+ ]
+}

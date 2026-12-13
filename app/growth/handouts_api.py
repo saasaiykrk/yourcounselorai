@@ -1,27 +1,32 @@
 """
-Growth Studio free-guide endpoints (step 6; growth-studio-kit/phase-1/P1-06). Installed from app/main.py.
+Growth Studio free-guide endpoints (step 6, version 2: 2-page guides). Installed from app/main.py.
 
-  POST /v1/growth/handouts            make (or remake) the free guide for an approved script
-  GET  /v1/growth/handouts            my guides
-  GET  /v1/growth/handouts/{id}       one guide (its content, score, guard, pages)
-  PUT  /v1/growth/handouts/{id}/message   the counsellor's own message for this guide (checked like all content);
-                                          an empty message goes back to the default
-  GET  /v1/growth/handouts/{id}/pdf   the PDF, rendered now with the counsellor's current details
+  GET  /v1/growth/handouts/options      the types, looks, angles and languages the app can offer
+  POST /v1/growth/handouts              make (or remake) the guide for an approved script, in a type, look, angle, language
+  GET  /v1/growth/handouts              my guides
+  GET  /v1/growth/handouts/{id}         one guide
+  PUT  /v1/growth/handouts/{id}/take    the counsellor's own "My take" (required before the PDF; checked like all content)
+  PUT  /v1/growth/handouts/{id}/message this guide's own line in the booking box; an empty message = the default
+  PUT  /v1/growth/handouts/{id}/look    another look for the same content (no AI call)
+  GET  /v1/growth/handouts/{id}/pdf     the PDF, drawn now with the counsellor's current Brand Kit and booking page
 """
+import os
 import uuid
 
-from . import core, guard, handout_pdf, handouts, topics as topic_bank
-
-MESSAGE_MAX = 220             # the next-step message (handout.schema.json cta_body)
+from . import core, guard, guide_render, handouts, topics as topic_bank
 
 
 def view(row: dict, brand: dict | None = None) -> dict:
     score = row.get("score") or {}
     h = row["handout"]
+    fmt = h.get("format") or {}
     return {"id": str(row["id"]), "script_id": str(row["script_id"]), "keyword": row["keyword"],
-            "language": row["language"], "title": h.get("title", ""), "promise": h.get("promise", ""),
+            "language": row["language"], "title": h.get("title", ""), "promise": h.get("subtitle", ""),
             "pages": row.get("pages") or 0, "handout": h,
-            "message": handout_pdf.message(h, brand), "message_edited": bool(h.get("cta_edited")),
+            "format": {"type": fmt.get("type"), "look": fmt.get("look"), "angle": fmt.get("angle")},
+            "my_take": h.get("my_take", ""), "take_confirmed": bool(h.get("take_confirmed")),
+            "message": h.get("cta_body") if h.get("cta_edited") else ((brand or {}).get("guide_message") or ""),
+            "message_edited": bool(h.get("cta_edited")), "references": handouts.sources(h),
             "guard": row.get("guard") or {"block": False, "blocks": [], "warnings": []},
             "score": {"average": core._average(score) if score else None,
                       "pass": core.score_passes(score) if score else False}}
@@ -32,12 +37,24 @@ def install(app, store, ai, brand_kit_required):
     from fastapi.responses import Response
     from pydantic import BaseModel
 
+    base = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/") or "https://app.yourcounselor.in"
+
     class HandoutIn(BaseModel):
         script_id: str
         remake: bool = False
+        guide_type: str | None = None
+        look: str | None = None
+        angle: str | None = None
+        language: str | None = None
+
+    class TextIn(BaseModel):
+        text: str = ""
 
     class MessageIn(BaseModel):
         message: str
+
+    class LookIn(BaseModel):
+        look: str
 
     def parse(i: str) -> str:
         try:
@@ -45,24 +62,43 @@ def install(app, store, ai, brand_kit_required):
         except ValueError:
             raise HTTPException(404, {"error": "not_found", "message": "Not found."})
 
-    def photo_of(c):
+    def mine(c, hid):
+        row = store.get_handout(c["id"], hid=parse(hid))
+        if not row:
+            raise HTTPException(404, {"error": "not_found", "message": "No such guide."})
+        return row
+
+    def topic_of(c, row):
+        script = store.get_script(c["id"], row["script_id"])
+        return topic_bank.bank().get(script["topic_id"]) if script else None
+
+    def keep(row):
+        return {k: row[k] for k in ("script_id", "keyword", "language", "score", "guard", "pages", "skill_version",
+                                    "rules_version")}
+
+    def checked(c, h, language, sensitive, message=None):
+        result = guard.check("handout", handouts.guard_fields(h, brand=c["brand_kit"], sensitive=sensitive,
+                                                              language=language, message=message),
+                             sensitive=sensitive, language=language, brand=c["brand_kit"])
+        store.log_guard(c["id"], "handout", [(f.rule, "blocked") for f in result.blocks] +
+                        [(f.rule, "warned") for f in result.warnings], result.rules_version)
+        return result
+
+    def render(c, h, language, sensitive):
+        fmt = h.get("format") or {}
         img = store.image(c["id"], "photo")
-        return img[0] if img else None
+        kit = c["brand_kit"]
+        slug = store.booking_slug(c["id"])
+        return guide_render.render(
+            h, kit, guide_type=fmt.get("type", "cheat_sheet"), look=fmt.get("look", "clean"),
+            branding=kit.get("pdf_branding") or "own", language=language,
+            booking_url=f"{base}/{slug}" if slug else None, photo=img[0] if img else None,
+            photo_type=img[1] if img else None, sensitive=sensitive,
+            message=h.get("cta_body") if h.get("cta_edited") else None)
 
-    def series(cid, hid=None) -> tuple[int, list[dict]]:
-        """The guide's issue number (Nº, in the order the counsellor made them) and up to 3 of their other guides
-        for "Collect next". hid=None: a new guide."""
-        rows = sorted(store.list_handouts(cid), key=lambda r: r["created_at"])
-        ids = [str(r["id"]) for r in rows]
-        number = ids.index(hid) + 1 if hid in ids else len(rows) + 1
-        others = [{"number": i + 1, "title": r["handout"].get("title", ""), "promise": r["handout"].get("promise", "")}
-                  for i, r in enumerate(rows) if str(r["id"]) != hid]
-        return number, others[::-1][:3]
-
-    def render(c, h, language, sensitive, hid=None):
-        number, others = series(c["id"], hid)
-        return handout_pdf.render(h, c["brand_kit"], photo=photo_of(c), language=language, sensitive=sensitive,
-                                  number=number, others=others)
+    @app.get("/v1/growth/handouts/options")
+    def growth_handout_options(c: dict = Depends(brand_kit_required)):
+        return handouts.options()
 
     @app.post("/v1/growth/handouts")
     def growth_handout_create(body: HandoutIn, c: dict = Depends(brand_kit_required)):
@@ -74,48 +110,62 @@ def install(app, store, ai, brand_kit_required):
         existing = store.get_handout(c["id"], script_id=script["id"])
         if existing and not body.remake:
             return view(existing, c["brand_kit"])
-        language = script["language"]
-        if language not in handout_pdf.LANGUAGES:
-            raise HTTPException(422, {"error": "language_not_supported",
-                                      "message": "Free guides in Hindi script come in a later update. Write the "
-                                                 "script in English or Hinglish to get a guide."})
         topic = topic_bank.bank().get(script["topic_id"])
         if topic is None:
             raise HTTPException(409, {"error": "topic_gone", "message": "That topic is no longer available."})
+        old = ((existing or {}).get("handout") or {}).get("format") or {}
+        gtype = body.guide_type or old.get("type") or handouts.default_type(topic)
+        look = body.look or old.get("look") or "clean"
+        angle = body.angle or old.get("angle") or "howto"
+        language = body.language or script["language"]
+        if gtype not in guide_render.TYPES or look not in guide_render.LOOKS or angle not in handouts.ANGLES:
+            raise HTTPException(422, {"error": "invalid", "message": "Choose a guide type, look and angle from the list."})
+        lang = guide_render.LANGUAGES.get(language)
+        if not lang:
+            raise HTTPException(422, {"error": "invalid", "message": "Choose a language from the list."})
+        if not lang["on"]:
+            raise HTTPException(422, {"error": "language_not_supported",
+                                      "message": guide_render.NOT_YET.format(name=lang["name"])})
+        if language != script["language"] and language not in (c["brand_kit"].get("languages") or []):
+            raise HTTPException(422, {"error": "language_not_in_kit",
+                                      "message": f"Add {lang['name']} to your Brand Kit languages first: you approve "
+                                                 "every guide, so it has to be a language you read."})
         brand = c["brand_kit"]
-        inputs = handouts.generation_inputs(topic, script["script"], language)
+        inputs = handouts.generation_inputs(topic, script["script"], language, gtype, angle)
 
         def make(extra: dict | None = None):
             try:
-                return ai.produce("handout-engine", "handout-grader", {**inputs, **(extra or {})}, "handout",
+                return ai.produce("guide-engine", "guide-grader", {**inputs, **(extra or {})}, f"guide-{gtype}",
                                   kind="handout", brand=brand, sensitive=topic.sensitive, language=language,
                                   cid=c["id"],
-                                  guard_fields=lambda h: handouts.guard_fields(h, brand=brand, sensitive=topic.sensitive,
+                                  guard_fields=lambda g: handouts.guard_fields(g, brand=brand, sensitive=topic.sensitive,
                                                                                language=language),
-                                  extra_check=lambda h: handouts.extra_problems(h, script["script"]))
+                                  extra_check=lambda g: handouts.extra_problems(g, script["script"]))
             except core.GrowthAIError as e:
                 raise HTTPException(502, {"error": "generation_failed", "message": e.message})
 
-        hid = str(existing["id"]) if existing else None
+        def with_format(g):
+            return {**g, "format": {"type": gtype, "look": look, "angle": angle}, "take_confirmed": False}
+
         gen = make()
-        _, pages = render(c, gen.output, language, topic.sensitive, hid)
+        _, pages = render(c, with_format(gen.output), language, topic.sensitive)
         fix = handouts.page_fix(pages)
         if fix:                                   # one shorter retry, then keep the version with fewer pages
             second = make({"previous_output": gen.output, "fix_instructions": [fix]})
-            _, pages2 = render(c, second.output, language, topic.sensitive, hid)
+            _, pages2 = render(c, with_format(second.output), language, topic.sensitive)
             if pages2 <= pages:
                 gen, pages = second, pages2
-        if existing and (existing["handout"] or {}).get("cta_edited"):
-            # a remake keeps the counsellor's own message (it was checked when they saved it)
-            gen.output = {**gen.output, "cta_draft": gen.output["cta_body"], "cta_body": existing["handout"]["cta_body"],
-                          "cta_edited": True}
+        h = with_format(gen.output)
+        old_h = (existing or {}).get("handout") or {}
+        if old_h.get("cta_edited"):               # a remake keeps the counsellor's own booking line
+            h.update(cta_body=old_h["cta_body"], cta_edited=True)
         warnings = (gen.guard or {}).get("warnings") or []
         store.log_guard(c["id"], "handout", [(w["rule"], "warned") for w in warnings], gen.rules_version)
         row = store.save_handout(c["id"], {"script_id": script["id"], "keyword": script["keyword"],
-                                           "language": language, "handout": gen.output, "score": gen.score,
+                                           "language": language, "handout": h, "score": gen.score,
                                            "guard": gen.guard, "pages": pages, "skill_version": gen.skill_version,
                                            "rules_version": gen.rules_version})
-        return view(row, c["brand_kit"])
+        return view(row, brand)
 
     @app.get("/v1/growth/handouts")
     def growth_handouts(c: dict = Depends(brand_kit_required)):
@@ -123,52 +173,69 @@ def install(app, store, ai, brand_kit_required):
 
     @app.get("/v1/growth/handouts/{hid}")
     def growth_handout(hid: str, c: dict = Depends(brand_kit_required)):
-        row = store.get_handout(c["id"], hid=parse(hid))
-        if not row:
-            raise HTTPException(404, {"error": "not_found", "message": "No such guide."})
-        return view(row, c["brand_kit"])
+        return view(mine(c, hid), c["brand_kit"])
+
+    def own_text(text: str, limit: int) -> str:
+        t = " ".join(text.split())
+        if not 3 <= len(t) <= limit:
+            raise HTTPException(422, {"error": "invalid", "message": f"Write 3 to {limit} characters."})
+        try:
+            core.clean_input(t)
+        except core.IdentifiersInInput as e:
+            raise HTTPException(422, {"error": "identifiers_detected", "types": sorted(e.counts)})
+        return t
+
+    @app.put("/v1/growth/handouts/{hid}/take")
+    def growth_handout_take(hid: str, body: TextIn, c: dict = Depends(brand_kit_required)):
+        row = mine(c, hid)
+        t = topic_of(c, row)
+        h = {**row["handout"], "my_take": own_text(body.text, handouts.TAKE_MAX), "take_confirmed": True}
+        result = checked(c, h, row["language"], bool(t and t.sensitive),
+                         h.get("cta_body") if h.get("cta_edited") else None)
+        if result.blocks:
+            raise HTTPException(422, {"error": "guard_blocked", "message": result.blocks[0].message})
+        return view(store.save_handout(c["id"], {**keep(row), "handout": h, "guard": result.to_json()}), c["brand_kit"])
 
     @app.put("/v1/growth/handouts/{hid}/message")
     def growth_handout_message(hid: str, body: MessageIn, c: dict = Depends(brand_kit_required)):
-        row = store.get_handout(c["id"], hid=parse(hid))
-        if not row:
-            raise HTTPException(404, {"error": "not_found", "message": "No such guide."})
-        msg = " ".join(body.message.split())
+        row = mine(c, hid)
         h0 = row["handout"]
-        keep = {k: row[k] for k in ("script_id", "keyword", "language", "score", "guard", "pages", "skill_version",
-                                    "rules_version")}
-        if not msg:                               # back to the default (Brand Kit message, else the AI's draft)
-            h = {k: v for k, v in h0.items() if k not in ("cta_edited", "cta_draft")}
-            h["cta_body"] = h0.get("cta_draft") or h0["cta_body"]
-            return view(store.save_handout(c["id"], {**keep, "handout": h}), c["brand_kit"])
-        if not 3 <= len(msg) <= MESSAGE_MAX:
-            raise HTTPException(422, {"error": "invalid", "message": f"Write 3 to {MESSAGE_MAX} characters."})
-        try:
-            core.clean_input(msg)
-        except core.IdentifiersInInput as e:
-            raise HTTPException(422, {"error": "identifiers_detected", "types": sorted(e.counts)})
-        script = store.get_script(c["id"], row["script_id"])
-        topic = topic_bank.bank().get(script["topic_id"]) if script else None
-        sensitive = bool(topic and topic.sensitive)
-        h = {**h0, "cta_body": msg, "cta_edited": True, "cta_draft": h0.get("cta_draft") or h0["cta_body"]}
-        checked = guard.check("handout", handouts.guard_fields(h, brand=c["brand_kit"], sensitive=sensitive,
-                                                              language=row["language"]),
-                              sensitive=sensitive, language=row["language"], brand=c["brand_kit"])
-        store.log_guard(c["id"], "handout", [(f.rule, "blocked") for f in checked.blocks] +
-                        [(f.rule, "warned") for f in checked.warnings], checked.rules_version)
-        if checked.blocks:
-            raise HTTPException(422, {"error": "guard_blocked", "message": checked.blocks[0].message})
-        saved = store.save_handout(c["id"], {**keep, "handout": h, "guard": checked.to_json()})
-        return view(saved, c["brand_kit"])
+        if not body.message.strip():              # back to the default (the Brand Kit line)
+            h = {k: v for k, v in h0.items() if k not in ("cta_edited", "cta_body")}
+            return view(store.save_handout(c["id"], {**keep(row), "handout": h}), c["brand_kit"])
+        msg = own_text(body.message, handouts.MESSAGE_MAX)
+        t = topic_of(c, row)
+        h = {**h0, "cta_body": msg, "cta_edited": True}
+        result = checked(c, h, row["language"], bool(t and t.sensitive), msg)
+        if result.blocks:
+            raise HTTPException(422, {"error": "guard_blocked", "message": result.blocks[0].message})
+        return view(store.save_handout(c["id"], {**keep(row), "handout": h, "guard": result.to_json()}), c["brand_kit"])
+
+    @app.put("/v1/growth/handouts/{hid}/look")
+    def growth_handout_look(hid: str, body: LookIn, c: dict = Depends(brand_kit_required)):
+        row = mine(c, hid)
+        if body.look not in guide_render.LOOKS:
+            raise HTTPException(422, {"error": "invalid", "message": "Choose a look from the list."})
+        h = {**row["handout"], "format": {**(row["handout"].get("format") or {}), "look": body.look}}
+        return view(store.save_handout(c["id"], {**keep(row), "handout": h}), c["brand_kit"])
 
     @app.get("/v1/growth/handouts/{hid}/pdf")
     def growth_handout_pdf(hid: str, c: dict = Depends(brand_kit_required)):
-        row = store.get_handout(c["id"], hid=parse(hid))
-        if not row:
-            raise HTTPException(404, {"error": "not_found", "message": "No such guide."})
-        script = store.get_script(c["id"], row["script_id"])
-        topic = topic_bank.bank().get(script["topic_id"]) if script else None
-        pdf, _ = render(c, row["handout"], row["language"], bool(topic and topic.sensitive), str(row["id"]))
+        row = mine(c, hid)
+        h = row["handout"]
+        if not h.get("format"):
+            raise HTTPException(409, {"error": "old_format", "message": "This guide was made in the old format. "
+                                                                         "Tap Make again to get the new one."})
+        if not h.get("take_confirmed"):
+            raise HTTPException(409, {"error": "take_not_confirmed",
+                                      "message": "Read and confirm your “My take” first: it's the part in your own words."})
+        if (row.get("guard") or {}).get("block"):
+            raise HTTPException(409, {"error": "guard_blocked", "message": "Fix what the Ethics Guard flagged first."})
+        t = topic_of(c, row)
+        try:
+            pdf, _ = render(c, h, row["language"], bool(t and t.sensitive))
+        except guide_render.LanguageNotAvailable as e:
+            raise HTTPException(422, {"error": "language_not_supported", "message": str(e)})
         return Response(pdf, media_type="application/pdf",
                         headers={"Content-Disposition": f'attachment; filename="{row["keyword"]}-free-guide.pdf"',
                                  "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})

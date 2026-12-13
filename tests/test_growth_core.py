@@ -56,10 +56,11 @@ class Base(unittest.TestCase):
 class FilesTests(unittest.TestCase):
     def test_prompts_schemas_and_data_load_with_versions(self):
         v = core.versions()
-        for name in ("script-engine", "script-grader", "handout-engine", "handout-grader", "gmb-writer"):
+        for name in ("script-engine", "script-grader", "guide-engine", "guide-grader", "gmb-writer"):
             self.assertNotEqual(v["skills"][name], "unknown", name)
         self.assertNotIn("---", core.skill("script-engine").text[:3], "front matter stripped")
-        for name in ("script", "handout", "score", "topic", "brand-kit", "gmb-audit"):
+        for name in ("script", "guide-cheat_sheet", "guide-self_check", "guide-workbook", "guide-say_cards",
+                     "guide-myth_fact", "score", "topic", "brand-kit", "gmb-audit"):
             self.assertEqual(core.schema(name)["type"], "object")
         self.assertIn("families", json.dumps(core.data("hook-families")).lower())
 
@@ -74,7 +75,8 @@ class FilesTests(unittest.TestCase):
                 self.assertNotIn(k, s)
             if s.get("type") == "array":
                 walk(s["items"])
-        for name in ("script", "handout", "score"):
+        for name in ("script", "guide-cheat_sheet", "guide-self_check", "guide-workbook", "guide-say_cards",
+                     "guide-myth_fact", "score"):
             walk(core.api_schema(core.schema(name)))
         back = core.from_api(score(9), core.schema("score"))
         self.assertEqual(back["scores"]["proof"], 9)

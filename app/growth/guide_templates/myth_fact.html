@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "parts.html" import example %}
+{% block type %}myth_fact{% endblock %}
+{% macro myth(m) %}
+<div class="mf">
+  <div class="m"><span class="tag">{{ L.myth }}</span> {{ m.myth }}</div>
+  <div class="f"><span class="tag">{{ L.fact }}</span> {{ m.fact }}{% if m.source %} <span class="src">({{ m.source }})</span>{% endif %}</div>
+</div>
+{% endmacro %}
+{% block page1 %}
+<section class="myths">{% for m in g.myths[:4] %}{{ myth(m) }}{% endfor %}</section>
+{{ example(g.example, L) }}
+{% endblock %}
+{% block page2 %}
+<section class="myths">{% for m in g.myths[4:] %}{{ myth(m) }}{% endfor %}</section>
+<section class="panel">
+  <div class="label">{{ L.helps }}</div>
+  <div class="helps">{% for h in g.helps %}<div><b>{{ h.title }}</b><p>{{ h.line }}</p></div>{% endfor %}</div>
+  <p class="after-s">{{ g.after_tool }}</p>
+</section>
+{% endblock %}

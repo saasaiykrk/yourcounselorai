@@ -1,5 +1,6 @@
-// Growth Studio step 6: the free guide card on an approved script. Make the guide, see the references to check,
-// open the PDF, change this guide's message and go back to the default, and see the server's message (Hindi).
+// Growth Studio step 6, free guides v2: the guide card on an approved script. Choose type, look, angle and language
+// (regional languages show as coming soon); make the guide; the PDF waits for "My take" to be confirmed; change the
+// look and the booking line; see sources to check; the server's message (e.g. a language not yet available).
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -14,34 +15,38 @@ import 'package:your_counselor/features/consult/report_pdf.dart';
 import 'package:your_counselor/features/growth/free_guide_card.dart';
 
 class _Repo extends PreviewGrowthRepository {
-  bool hindi = false;
+  bool refuse = false;
   bool clientDetails = false;
-  int made = 0;
+  final made = <Map<String, Object?>>[];
 
   @override
-  Future<GrowthHandout> handout(String scriptId, {bool remake = false}) async {
-    if (hindi) {
-      throw const BillingRefused(
-        code: 'language_not_supported',
-        message: 'Free guides in Hindi script come in a later update.',
-      );
+  Future<GrowthHandout> handout(
+    String scriptId, {
+    bool remake = false,
+    String? type,
+    String? look,
+    String? angle,
+    String? language,
+  }) async {
+    if (refuse) {
+      throw const BillingRefused(code: 'language_not_supported', message: 'Guides in Tamil come later.');
     }
-    made++;
-    return super.handout(scriptId, remake: remake);
+    made.add({'remake': remake, 'type': type, 'look': look, 'angle': angle, 'language': language});
+    return super.handout(scriptId, remake: remake, type: type, look: look, angle: angle, language: language);
   }
 
   @override
-  Future<GrowthHandout> setHandoutMessage(String id, String message) async {
+  Future<GrowthHandout> setHandoutTake(String id, String text) async {
     if (clientDetails) throw const IdentifiersDetected(['PERSON']);
-    return super.setHandoutMessage(id, message);
+    return super.setHandoutTake(id, text);
   }
 }
 
-Future<(_Repo, List<String>)> _pump(WidgetTester tester, {bool hindi = false}) async {
-  tester.view.physicalSize = const Size(430, 1800) * 3;
+Future<(_Repo, List<String>)> _pump(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(430, 2600) * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  final repo = _Repo()..hindi = hindi;
+  final repo = _Repo();
   final s = await repo.approveScript((await repo.createScript(topicId: kPreviewTopics.first.id, language: 'en')).id);
   final exported = <String>[];
   await tester.pumpWidget(
@@ -61,60 +66,83 @@ Future<(_Repo, List<String>)> _pump(WidgetTester tester, {bool hindi = false}) a
   return (repo, exported);
 }
 
+Future<void> _pick(WidgetTester tester, String key, String item) async {
+  await tester.tap(find.byKey(ValueKey(key)));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(item).last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('make the guide, check references, open the PDF', (tester) async {
+  testWidgets('choose, make, confirm My take, then open the PDF', (tester) async {
     final (repo, exported) = await _pump(tester);
-    expect(find.byKey(const ValueKey('fg-title')), findsNothing);
+    await _pick(tester, 'fg-type', 'What-to-say cards');
+    await _pick(tester, 'fg-look', 'Soft calm');
+    await _pick(tester, 'fg-angle', 'Story first');
+    await _pick(tester, 'fg-language', 'Hinglish');
     await tester.tap(find.byKey(const ValueKey('fg-make')));
     await tester.pumpAndSettle();
-    expect(find.text('Active Listening'), findsOneWidget);
-    expect(find.textContaining('3 pages'), findsOneWidget);
+    expect(repo.made.single, {
+      'remake': false,
+      'type': 'say_cards',
+      'look': 'calm',
+      'angle': 'story',
+      'language': 'hinglish',
+    });
+    expect(find.byKey(const ValueKey('fg-title')), findsOneWidget);
+    expect(find.textContaining('What-to-say cards · Hinglish · 2 pages'), findsOneWidget);
+    expect(find.text('My take: draft, please make it yours'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('fg-open'))).onPressed, isNull, reason: 'take first');
     expect(find.byKey(const ValueKey('fg-references')), findsOneWidget);
-    expect(find.textContaining('Rogers, C. R.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('fg-take-edit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('fg-text-field')), 'I see this every week. Start small.');
+    await tester.tap(find.byKey(const ValueKey('fg-text-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('I see this every week. Start small.'), findsOneWidget);
+    expect(find.text('My take (in your words)'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('fg-open')));
     await tester.pumpAndSettle();
     expect(exported, ['LISTEN-free-guide.pdf']);
-
-    await tester.tap(find.byKey(const ValueKey('fg-remake')));
-    await tester.pumpAndSettle();
-    expect(repo.made, 2);
   });
 
-  testWidgets('change this guide\'s message, then go back to the default', (tester) async {
+  testWidgets('look and booking line change without a new guide; client details refused', (tester) async {
     final (repo, _) = await _pump(tester);
     await tester.tap(find.byKey(const ValueKey('fg-make')));
     await tester.pumpAndSettle();
-    expect(find.text('Your message (your default)'), findsOneWidget);
-    expect(find.byKey(const ValueKey('fg-message-reset')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('fg-look-bold')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(find.byKey(const ValueKey('fg-look-bold'))).selected, isTrue);
+    expect(repo.made, hasLength(1), reason: 'no new guide for a look');
 
     await tester.tap(find.byKey(const ValueKey('fg-message-edit')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('fg-message-field')), 'Comment LISTEN for my next guide.');
-    await tester.tap(find.byKey(const ValueKey('fg-message-save')));
+    await tester.enterText(find.byKey(const ValueKey('fg-text-field')), 'Comment LISTEN for my next guide.');
+    await tester.tap(find.byKey(const ValueKey('fg-text-save')));
     await tester.pumpAndSettle();
     expect(find.text('Comment LISTEN for my next guide.'), findsOneWidget);
-    expect(find.text('Your message on this guide'), findsOneWidget);
-
     await tester.tap(find.byKey(const ValueKey('fg-message-reset')));
     await tester.pumpAndSettle();
-    expect(find.text('Your message (your default)'), findsOneWidget);
-    expect(find.text('Comment LISTEN for my next guide.'), findsNothing);
+    expect(find.text('Booking box line (your default)'), findsOneWidget);
 
     repo.clientDetails = true;
-    await tester.tap(find.byKey(const ValueKey('fg-message-edit')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('fg-message-field')), 'My client Ravi got better.');
-    await tester.tap(find.byKey(const ValueKey('fg-message-save')));
+    await tester.tap(find.byKey(const ValueKey('fg-take-confirm')));
     await tester.pumpAndSettle();
     expect(find.textContaining('client details'), findsOneWidget);
   });
 
-  testWidgets('a Hindi script shows the server\'s message', (tester) async {
-    await _pump(tester, hindi: true);
+  testWidgets('regional languages show as coming soon; the server message is shown', (tester) async {
+    final (repo, _) = await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('fg-language')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tamil (coming soon)'), findsOneWidget);
+    await tester.tap(find.text('English').last);
+    await tester.pumpAndSettle();
+    repo.refuse = true;
     await tester.tap(find.byKey(const ValueKey('fg-make')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('fg-error')), findsOneWidget);
-    expect(find.textContaining('Hindi script'), findsOneWidget);
+    expect(find.text('Guides in Tamil come later.'), findsOneWidget);
   });
 }
