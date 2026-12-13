@@ -13,6 +13,7 @@ YourCounselor ("we", "us") is operated by Fabeminds, 5/12, Vijay Vilas, Anandnag
 - Your own AI provider API key, if you choose to add one: stored encrypted, never shown again.
 - Safety reports you send us about a reply.
 - Growth Studio Brand Kit, only if you use Growth Studio: the display name, qualification, registration number (optional), specialties, languages, city, photo, logo, colours, WhatsApp number, links, offer and tone you enter. They are your own details, used only to put them on the content you create and your public pages, and deleted with your account.
+- Growth Studio content you create (reel scripts, captions and replies), and an optional one-line note about your work that you add to a script. It is written for the public and must not contain client details: the same identifier check as consults refuses it if it does. Kept until you delete it or your account.
 
 **From clients who book an appointment** through a clinician's booking page
 - First name, email address and the appointment time. Nothing else is asked.

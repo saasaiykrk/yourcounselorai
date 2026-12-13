@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import threading
+import uuid
 from datetime import datetime, timedelta, timezone
 
 IMAGES = ("photo", "logo")
@@ -21,6 +22,7 @@ class MemoryStore:
         self._confirmations: dict[tuple[str, str], int] = {}
         self._uses: list[dict] = []
         self._hidden: set[str] = set()
+        self._scripts: dict[str, dict] = {}
 
     def enabled(self) -> bool:
         return self._enabled
@@ -91,6 +93,45 @@ class MemoryStore:
     def set_topic_hidden(self, topic_id: str, hidden: bool, admin_id) -> None:
         with self._lock:
             (self._hidden.add if hidden else self._hidden.discard)(topic_id)
+
+    # scripts (migration 025)
+    def create_script(self, cid, row: dict) -> dict:
+        now = datetime.now(timezone.utc)
+        with self._lock:
+            sid = str(uuid.uuid4())
+            self._scripts[sid] = {**row, "id": sid, "clinician_id": str(cid), "status": "draft", "created_at": now,
+                                  "updated_at": now, "approved_at": None}
+            return dict(self._scripts[sid])
+
+    def get_script(self, cid, sid) -> dict | None:
+        with self._lock:
+            row = self._scripts.get(str(sid))
+            return dict(row) if row and row["clinician_id"] == str(cid) else None
+
+    def list_scripts(self, cid, limit: int = 50) -> list[dict]:
+        with self._lock:
+            rows = [dict(r) for r in self._scripts.values() if r["clinician_id"] == str(cid)]
+        return sorted(rows, key=lambda r: r["created_at"], reverse=True)[:limit]
+
+    def update_script(self, cid, sid, changes: dict) -> dict | None:
+        with self._lock:
+            row = self._scripts.get(str(sid))
+            if not row or row["clinician_id"] != str(cid):
+                return None
+            row.update(changes, updated_at=datetime.now(timezone.utc))
+            if changes.get("status") == "approved":
+                row["approved_at"] = row["updated_at"]
+            return dict(row)
+
+    def taken_keywords(self, cid) -> list[str]:
+        with self._lock:
+            return sorted({r["keyword"] for r in self._scripts.values()
+                           if r["clinician_id"] == str(cid) and r["status"] == "approved"})
+
+    def scripts_today(self, cid) -> int:
+        since = datetime.now(timezone.utc) - timedelta(days=1)
+        with self._lock:
+            return sum(1 for r in self._scripts.values() if r["clinician_id"] == str(cid) and r["created_at"] >= since)
 
 
 class DbStore:
@@ -203,6 +244,49 @@ class DbStore:
             c.execute("""insert into admin_audit (actor_id, action, target_id, detail)
                          values (%s,'growth_topic_hidden',null,%s)""",
                       (str(admin_id), json.dumps({"topic_id": topic_id, "hidden": hidden})))
+
+    # scripts (migration 025)
+    _SCRIPT_COLS = ("topic_id", "topic_version", "hook_family", "language", "keyword", "script", "score", "guard",
+                    "skill_version", "rules_version")
+
+    def create_script(self, cid, row: dict) -> dict:
+        cols = self._SCRIPT_COLS
+        vals = [json.dumps(row[c]) if c in ("script", "score", "guard") else row[c] for c in cols]
+        with self._conn() as c:
+            return c.execute(f"""insert into growth_scripts (clinician_id, {", ".join(cols)})
+                                values (%s, {", ".join(["%s"] * len(cols))}) returning *""",
+                             (str(cid), *vals)).fetchone()
+
+    def get_script(self, cid, sid) -> dict | None:
+        with self._conn() as c:
+            return c.execute("select * from growth_scripts where id=%s and clinician_id=%s",
+                             (str(sid), str(cid))).fetchone()
+
+    def list_scripts(self, cid, limit: int = 50) -> list[dict]:
+        with self._conn() as c:
+            return c.execute("""select * from growth_scripts where clinician_id=%s
+                                order by created_at desc limit %s""", (str(cid), limit)).fetchall()
+
+    def update_script(self, cid, sid, changes: dict) -> dict | None:
+        allowed = {"script", "guard", "status", "keyword"}
+        sets = [f"{k}=%s" for k in changes if k in allowed]
+        vals = [json.dumps(v) if k in ("script", "guard") else v for k, v in changes.items() if k in allowed]
+        if changes.get("status") == "approved":
+            sets.append("approved_at=now()")
+        with self._conn() as c:
+            return c.execute(f"""update growth_scripts set {", ".join(sets)}, updated_at=now()
+                                where id=%s and clinician_id=%s returning *""", (*vals, str(sid), str(cid))).fetchone()
+
+    def taken_keywords(self, cid) -> list[str]:
+        with self._conn() as c:
+            rows = c.execute("""select distinct keyword from growth_scripts where clinician_id=%s
+                                and status='approved' order by keyword""", (str(cid),)).fetchall()
+        return [r["keyword"] for r in rows]
+
+    def scripts_today(self, cid) -> int:
+        with self._conn() as c:
+            return c.execute("""select count(*) n from growth_scripts where clinician_id=%s
+                                and created_at > now() - interval '1 day'""", (str(cid),)).fetchone()["n"]
 
     def log_ai_call(self, e: dict) -> None:
         """Prompt, versions, model, tokens and time only (migration 023); never text."""

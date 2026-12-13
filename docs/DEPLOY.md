@@ -333,6 +333,12 @@ Run `db/migrations/024_growth_topics.sql` before deploying (counsellors' topic c
 5", and topics an admin hid). The 1,200 topics are files in `app/growth/rules/topic-banks/`. Counsellors confirm a
 topic's 4 points before using it; an admin hides a topic with `PUT /v1/admin/growth/topics/{id}/hidden`.
 
+## Growth Studio, step 5 (script engine): run migration 025 first
+Run `db/migrations/025_growth_scripts.sql` before deploying (counsellors' reel scripts with their score and guard
+result). Scripts are written by the admin's active AI model through the AI core. After deploying, with Growth Studio
+switched on, write one real script to check it end to end. With API keys you can also run the 20-sample evaluation:
+`ANTHROPIC_API_KEY=… CLAUDE_MODEL=… python -m evals.growth_scripts` (target: average ≥ 9.0, no failures).
+
 ## Web panel for counsellors (https://app.yourcounselor.in/yc-app)
 The same app as on the phone, built for the browser and served by the API at `/yc-app/` (`app/web_panel.py`; the first address, `/web/`, redirects there). Every
 deploy builds it from `mobile/` (deploy workflow, "Build the web panel"), so a merge that changes the app also

@@ -42,7 +42,7 @@ void main() {
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect((await repo.todaysTopics()).firstWhere((t) => t.id == 'REL-001').confirmed, isTrue);
-    expect(find.text('Confirmed'), findsOneWidget);
+    expect(find.byKey(const ValueKey('topic-write')), findsOneWidget, reason: 'next: write the script');
   });
 
   testWidgets('a sensitive topic needs the second confirmation', (tester) async {

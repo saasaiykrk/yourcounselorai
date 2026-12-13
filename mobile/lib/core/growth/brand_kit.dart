@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../api/api_client.dart';
 import '../api/api_exceptions.dart';
+import 'scripts.dart';
 import 'topics.dart';
 
 /// Growth Studio, step 1: the counsellor's Brand Kit (server: app/growth/). Every later tool (scripts, reels,
@@ -185,6 +186,28 @@ abstract interface class GrowthRepository {
 
   /// The counsellor confirms the topic's 4 points ([sensitiveAck]: crisis line and safe-messaging rules apply).
   Future<void> confirmTopic(String id, {bool sensitiveAck = false});
+
+  /// Writes a reel script for a confirmed topic (can take a minute). Throws IdentifiersDetected when the personal
+  /// line holds client details, BillingRefused with the server's message otherwise.
+  Future<GrowthScript> createScript({
+    required String topicId,
+    required String language,
+    String? hookFamily,
+    String? personalLine,
+    int lengthSeconds = 40,
+  });
+
+  Future<List<GrowthScript>> scripts();
+
+  Future<GrowthScript> script(String id);
+
+  /// Saves the counsellor's edits; the answer carries the Ethics Guard's new result.
+  Future<GrowthScript> editScript(String id, Map<String, dynamic> edits);
+
+  /// part: hooks, caption or all. Returns a new draft.
+  Future<GrowthScript> regenerateScript(String id, String part);
+
+  Future<GrowthScript> approveScript(String id);
 }
 
 class ApiGrowthRepository implements GrowthRepository {
@@ -231,6 +254,48 @@ class ApiGrowthRepository implements GrowthRepository {
   @override
   Future<void> confirmTopic(String id, {bool sensitiveAck = false}) =>
       _api.growth('POST', 'topics/${Uri.encodeComponent(id)}/confirm', body: {'sensitive_ack': sensitiveAck});
+
+  @override
+  Future<GrowthScript> createScript({
+    required String topicId,
+    required String language,
+    String? hookFamily,
+    String? personalLine,
+    int lengthSeconds = 40,
+  }) async => GrowthScript.fromJson(
+    await _api.growth(
+      'POST',
+      'scripts',
+      body: {
+        'topic_id': topicId,
+        'language': language,
+        'hook_family': ?hookFamily,
+        if (personalLine != null && personalLine.trim().isNotEmpty) 'personal_line': personalLine.trim(),
+        'length_seconds': lengthSeconds,
+      },
+    ),
+  );
+
+  @override
+  Future<List<GrowthScript>> scripts() async => [
+    for (final s in (await _api.growth('GET', 'scripts'))['scripts'] as List? ?? const [])
+      GrowthScript.fromJson(Map<String, dynamic>.from(s as Map)),
+  ];
+
+  @override
+  Future<GrowthScript> script(String id) async => GrowthScript.fromJson(await _api.growth('GET', 'scripts/$id'));
+
+  @override
+  Future<GrowthScript> editScript(String id, Map<String, dynamic> edits) async =>
+      GrowthScript.fromJson(await _api.growth('PUT', 'scripts/$id', body: {'script': edits}));
+
+  @override
+  Future<GrowthScript> regenerateScript(String id, String part) async =>
+      GrowthScript.fromJson(await _api.growth('POST', 'scripts/$id/regenerate', body: {'part': part}));
+
+  @override
+  Future<GrowthScript> approveScript(String id) async =>
+      GrowthScript.fromJson(await _api.growth('POST', 'scripts/$id/approve'));
 }
 
 /// Preview mode and tests: kept in memory, checked like the server's required list.
@@ -315,6 +380,45 @@ class PreviewGrowthRepository implements GrowthRepository {
       );
     }
     _confirmed.add(id);
+  }
+
+  final Map<String, GrowthScript> _scripts = {};
+  int _next = 1;
+
+  GrowthScript _save(Map<String, dynamic> json) => _scripts[json['id'] as String] = GrowthScript.fromJson(json);
+
+  @override
+  Future<GrowthScript> createScript({
+    required String topicId,
+    required String language,
+    String? hookFamily,
+    String? personalLine,
+    int lengthSeconds = 40,
+  }) async => _save(previewScriptJson('preview-${_next++}', topicId));
+
+  @override
+  Future<List<GrowthScript>> scripts() async => _scripts.values.toList().reversed.toList();
+
+  @override
+  Future<GrowthScript> script(String id) async => _scripts[id]!;
+
+  @override
+  Future<GrowthScript> editScript(String id, Map<String, dynamic> edits) async {
+    final old = _scripts[id]!;
+    return _save({
+      ...previewScriptJson(id, old.topicId),
+      'script': {...old.script, ...edits},
+    });
+  }
+
+  @override
+  Future<GrowthScript> regenerateScript(String id, String part) async =>
+      _save(previewScriptJson('preview-${_next++}', _scripts[id]!.topicId));
+
+  @override
+  Future<GrowthScript> approveScript(String id) async {
+    final old = _scripts[id]!;
+    return _save({...previewScriptJson(id, old.topicId, status: 'approved'), 'script': old.script});
   }
 }
 
