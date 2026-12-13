@@ -80,6 +80,7 @@ class _WizardState extends ConsumerState<_Wizard> {
     'youtube_url',
     'google_maps_url',
     'offer',
+    'guide_message',
   ];
 
   late final BrandKitOptions _options = widget.kit.options ?? BrandKitOptions.fallback;
@@ -147,7 +148,13 @@ class _WizardState extends ConsumerState<_Wizard> {
       ])
         f: _t(f),
     },
-    _ => {'offer': _t('offer'), 'tone': _tone ?? '', 'must_say': _items(_mustSay), 'never_say': _items(_neverSay)},
+    _ => {
+      'offer': _t('offer'),
+      'guide_message': _t('guide_message'),
+      'tone': _tone ?? '',
+      'must_say': _items(_mustSay),
+      'never_say': _items(_neverSay),
+    },
   };
 
   Future<void> _saveAndGo(int to) async {
@@ -174,6 +181,8 @@ class _WizardState extends ConsumerState<_Wizard> {
         return;
       }
       setState(() => _page = to);
+    } on IdentifiersDetected {
+      if (mounted) setState(() => _error = 'That looks like client details (a name, number or similar).');
     } on BillingRefused catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on ApiException {
@@ -434,6 +443,14 @@ class _WizardState extends ConsumerState<_Wizard> {
       'Your offer',
       hint: 'Free 15-minute discovery call',
       help: 'Something you do for people, never a promise about results ("cure", "guaranteed").',
+    ),
+    _field(
+      'guide_message',
+      'Message on my free guides (optional)',
+      hint: 'Thank you for reading. Message me on WhatsApp if you would like to talk.',
+      maxLines: 3,
+      help:
+          'Printed in "Your next step" on every free guide, up to 220 characters. You can change it on any one guide.',
     ),
     const Text('Tone', style: AppText.label),
     const SizedBox(height: 8),

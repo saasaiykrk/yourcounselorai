@@ -23,6 +23,7 @@ class MemoryStore:
         self._uses: list[dict] = []
         self._hidden: set[str] = set()
         self._scripts: dict[str, dict] = {}
+        self._handouts: dict[str, dict] = {}
 
     def enabled(self) -> bool:
         return self._enabled
@@ -132,6 +133,28 @@ class MemoryStore:
         since = datetime.now(timezone.utc) - timedelta(days=1)
         with self._lock:
             return sum(1 for r in self._scripts.values() if r["clinician_id"] == str(cid) and r["created_at"] >= since)
+
+    # free guides (migration 026)
+    def save_handout(self, cid, row: dict) -> dict:
+        now = datetime.now(timezone.utc)
+        with self._lock:
+            old = next((h for h in self._handouts.values() if h["script_id"] == str(row["script_id"])), None)
+            hid = old["id"] if old else str(uuid.uuid4())
+            self._handouts[hid] = {**(old or {"created_at": now}), **row, "script_id": str(row["script_id"]),
+                                   "id": hid, "clinician_id": str(cid), "updated_at": now}
+            return dict(self._handouts[hid])
+
+    def get_handout(self, cid, hid=None, script_id=None) -> dict | None:
+        with self._lock:
+            for h in self._handouts.values():
+                if h["clinician_id"] == str(cid) and (h["id"] == str(hid) or h["script_id"] == str(script_id)):
+                    return dict(h)
+        return None
+
+    def list_handouts(self, cid, limit: int = 50) -> list[dict]:
+        with self._lock:
+            rows = [dict(h) for h in self._handouts.values() if h["clinician_id"] == str(cid)]
+        return sorted(rows, key=lambda r: r["created_at"], reverse=True)[:limit]
 
 
 class DbStore:
@@ -287,6 +310,35 @@ class DbStore:
         with self._conn() as c:
             return c.execute("""select count(*) n from growth_scripts where clinician_id=%s
                                 and created_at > now() - interval '1 day'""", (str(cid),)).fetchone()["n"]
+
+    # free guides (migration 026)
+    _HANDOUT_COLS = ("script_id", "keyword", "language", "handout", "score", "guard", "pages", "skill_version",
+                     "rules_version")
+
+    def save_handout(self, cid, row: dict) -> dict:
+        cols = self._HANDOUT_COLS
+        vals = [json.dumps(row[c]) if c in ("handout", "score", "guard") else
+                (str(row[c]) if c == "script_id" else row[c]) for c in cols]
+        updates = ", ".join(f"{c}=excluded.{c}" for c in cols if c != "script_id")
+        with self._conn() as c:
+            return c.execute(f"""insert into growth_handouts (clinician_id, {", ".join(cols)})
+                                values (%s, {", ".join(["%s"] * len(cols))})
+                                on conflict (script_id) do update set {updates}, updated_at=now()
+                                where growth_handouts.clinician_id=excluded.clinician_id
+                                returning *""", (str(cid), *vals)).fetchone()
+
+    def get_handout(self, cid, hid=None, script_id=None) -> dict | None:
+        with self._conn() as c:
+            if hid is not None:
+                return c.execute("select * from growth_handouts where id=%s and clinician_id=%s",
+                                 (str(hid), str(cid))).fetchone()
+            return c.execute("select * from growth_handouts where script_id=%s and clinician_id=%s",
+                             (str(script_id), str(cid))).fetchone()
+
+    def list_handouts(self, cid, limit: int = 50) -> list[dict]:
+        with self._conn() as c:
+            return c.execute("""select * from growth_handouts where clinician_id=%s order by created_at desc
+                                limit %s""", (str(cid), limit)).fetchall()
 
     def log_ai_call(self, e: dict) -> None:
         """Prompt, versions, model, tokens and time only (migration 023); never text."""

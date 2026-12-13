@@ -66,6 +66,7 @@ from .ai_settings import AiStore, ModelRouter
 from .consultation import ConsultationEngine, ConsultationError, public_view
 from .growth import api as growth_api
 from .growth import scripts_api as growth_scripts_api
+from .growth import handouts_api as growth_handouts_api
 from .growth.core import GrowthAI
 from .growth.store import DbStore as GrowthDbStore, MemoryStore as GrowthMemoryStore
 from .dev_admin import DevAdminStore, DevConsultationStore, DevHistoryStore
@@ -880,6 +881,7 @@ def _log_growth_call(entry: dict) -> None:
 # The AI core every later Growth step uses (scripts, guides, …): the admin's active model.
 GROWTH_AI = GrowthAI(AI_ROUTER, log=_log_growth_call)
 growth_scripts_api.install(app, GROWTH, GROWTH_AI, growth_brand_kit_required)
+growth_handouts_api.install(app, GROWTH, GROWTH_AI, growth_brand_kit_required)
 
 
 def _growth_on() -> bool:

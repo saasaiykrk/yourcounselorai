@@ -1,18 +1,29 @@
 {
  "$schema": "http://json-schema.org/draft-07/schema#",
- "title": "Handout",
+ "title": "Handout (Mind Manual)",
+ "description": "v2, 13 December 2026: the 3-page Mind Manual format (owner's samples 004 SPOT and 005 TIRED). Section 06 is 'Keep it handy' (pocket card + when to get help), not a 7-day plan (owner, 13 December 2026).",
  "type": "object",
  "required": [
   "keyword",
   "title",
   "promise",
+  "category",
+  "audience",
+  "hero",
+  "concept",
+  "why_now",
   "points",
-  "core_tool",
-  "worked_example",
-  "plan7",
-  "faq",
+  "takeaway",
+  "science",
+  "shows_up",
+  "spot",
+  "tool",
   "quick_win",
-  "mistakes",
+  "worked_example",
+  "pocket_card",
+  "get_help",
+  "myths",
+  "reflect",
   "cta_body"
  ],
  "properties": {
@@ -21,22 +32,157 @@
    "pattern": "^[A-Z]{3,10}$"
   },
   "title": {
-   "type": "string"
+   "type": "string",
+   "maxLength": 40
   },
   "promise": {
-   "type": "string"
+   "type": "string",
+   "maxLength": 130
   },
-  "why_now": {
-   "type": [
-    "object",
-    "null"
+  "category": {
+   "type": "string",
+   "maxLength": 32
+  },
+  "audience": {
+   "type": "string",
+   "maxLength": 48
+  },
+  "hero": {
+   "type": "object",
+   "required": [
+    "left_label",
+    "items",
+    "bridge_title",
+    "bridge_sub",
+    "bridge_icon",
+    "right_label",
+    "right_caption"
+   ],
+   "properties": {
+    "left_label": {
+     "type": "string",
+     "maxLength": 30
+    },
+    "items": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "object",
+      "required": [
+       "icon",
+       "label"
+      ],
+      "properties": {
+       "icon": {
+        "enum": [
+         "eye",
+         "chat",
+         "mail",
+         "people",
+         "cart",
+         "calendar",
+         "clock",
+         "heart",
+         "phone",
+         "home",
+         "briefcase",
+         "book",
+         "moon",
+         "chart",
+         "target",
+         "alert",
+         "brain",
+         "coin",
+         "school",
+         "user",
+         "check",
+         "sun"
+        ]
+       },
+       "label": {
+        "type": "string",
+        "maxLength": 26
+       }
+      }
+     }
+    },
+    "bridge_title": {
+     "type": "string",
+     "maxLength": 30
+    },
+    "bridge_sub": {
+     "type": "string",
+     "maxLength": 40
+    },
+    "bridge_icon": {
+     "enum": [
+      "eye",
+      "chat",
+      "mail",
+      "people",
+      "cart",
+      "calendar",
+      "clock",
+      "heart",
+      "phone",
+      "home",
+      "briefcase",
+      "book",
+      "moon",
+      "chart",
+      "target",
+      "alert",
+      "brain",
+      "coin",
+      "school",
+      "user",
+      "check",
+      "sun"
+     ]
+    },
+    "right_label": {
+     "type": "string",
+     "maxLength": 30
+    },
+    "right_caption": {
+     "type": "string",
+     "maxLength": 36
+    }
+   }
+  },
+  "concept": {
+   "type": "object",
+   "required": [
+    "text",
+    "simple_bhasha"
    ],
    "properties": {
     "text": {
-     "type": "string"
+     "type": "string",
+     "maxLength": 560
     },
-    "source": {
-     "type": "string"
+    "simple_bhasha": {
+     "type": "string",
+     "maxLength": 150
+    }
+   }
+  },
+  "why_now": {
+   "type": "object",
+   "required": [
+    "stat",
+    "text"
+   ],
+   "description": "One real, sourced number. Leave both empty when you are not sure of a source.",
+   "properties": {
+    "stat": {
+     "type": "string",
+     "maxLength": 6
+    },
+    "text": {
+     "type": "string",
+     "maxLength": 240
     }
    }
   },
@@ -49,175 +195,301 @@
     "required": [
      "title",
      "why",
-     "how",
-     "example"
+     "try"
     ],
     "properties": {
      "title": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 46
      },
      "why": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 120
      },
-     "how": {
-      "type": "string"
-     },
-     "example": {
-      "type": "string"
+     "try": {
+      "type": "string",
+      "maxLength": 90
      }
     }
    }
   },
-  "core_tool": {
+  "takeaway": {
+   "type": "string",
+   "maxLength": 110
+  },
+  "science": {
+   "type": "array",
+   "minItems": 3,
+   "maxItems": 4,
+   "items": {
+    "type": "object",
+    "required": [
+     "claim",
+     "rating",
+     "evidence",
+     "reference"
+    ],
+    "properties": {
+     "claim": {
+      "type": "string",
+      "maxLength": 48
+     },
+     "rating": {
+      "enum": [
+       "contested",
+       "mixed",
+       "promising",
+       "strong"
+      ]
+     },
+     "evidence": {
+      "type": "string",
+      "maxLength": 230
+     },
+     "reference": {
+      "type": "string",
+      "maxLength": 170
+     }
+    }
+   }
+  },
+  "shows_up": {
+   "type": "array",
+   "minItems": 4,
+   "maxItems": 4,
+   "items": {
+    "type": "object",
+    "required": [
+     "label",
+     "icon",
+     "text"
+    ],
+    "properties": {
+     "label": {
+      "type": "string",
+      "maxLength": 22
+     },
+     "icon": {
+      "enum": [
+       "eye",
+       "chat",
+       "mail",
+       "people",
+       "cart",
+       "calendar",
+       "clock",
+       "heart",
+       "phone",
+       "home",
+       "briefcase",
+       "book",
+       "moon",
+       "chart",
+       "target",
+       "alert",
+       "brain",
+       "coin",
+       "school",
+       "user",
+       "check",
+       "sun"
+      ]
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 150
+     }
+    }
+   }
+  },
+  "spot": {
    "type": "object",
    "required": [
-    "heading",
-    "kind"
+    "items",
+    "write_in_title",
+    "note"
    ],
    "properties": {
-    "heading": {
-     "type": "string"
+    "items": {
+     "type": "array",
+     "minItems": 5,
+     "maxItems": 5,
+     "items": {
+      "type": "string",
+      "maxLength": 72
+     }
+    },
+    "write_in_title": {
+     "type": "string",
+     "maxLength": 40
+    },
+    "note": {
+     "type": "string",
+     "maxLength": 110
+    }
+   }
+  },
+  "tool": {
+   "type": "object",
+   "required": [
+    "name",
+    "intro",
+    "columns",
+    "example",
+    "footnote"
+   ],
+   "properties": {
+    "name": {
+     "type": "string",
+     "maxLength": 36
     },
     "intro": {
-     "type": "string"
-    },
-    "kind": {
-     "enum": [
-      "table",
-      "checklist",
-      "numbered",
-      "text",
-      "mono"
-     ]
+     "type": "string",
+     "maxLength": 230
     },
     "columns": {
      "type": "array",
+     "minItems": 2,
+     "maxItems": 4,
      "items": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 30
      }
     },
-    "rows": {
+    "example": {
      "type": "array",
+     "minItems": 2,
+     "maxItems": 4,
      "items": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      }
+      "type": "string",
+      "maxLength": 40
      }
     },
-    "widths": {
-     "type": "array",
-     "items": {
-      "type": "number"
-     }
-    },
-    "row_space": {
-     "type": "number"
-    },
-    "groups": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "title": {
-        "type": "string"
-       },
-       "items": {
-        "type": "array",
-        "items": {
-         "type": "string"
-        }
-       }
-      }
-     }
-    },
-    "items": {
-     "type": "array",
-     "items": {
-      "type": "string"
-     }
-    },
+    "footnote": {
+     "type": "string",
+     "maxLength": 200
+    }
+   }
+  },
+  "quick_win": {
+   "type": "object",
+   "required": [
+    "text",
+    "when"
+   ],
+   "properties": {
     "text": {
-     "type": "string"
+     "type": "string",
+     "maxLength": 170
+    },
+    "when": {
+     "type": "string",
+     "maxLength": 30
     }
    }
   },
   "worked_example": {
    "type": "object",
    "required": [
-    "heading",
-    "rows"
+    "who",
+    "text"
    ],
    "properties": {
-    "heading": {
-     "type": "string"
+    "who": {
+     "type": "string",
+     "maxLength": 44
     },
-    "rows": {
+    "text": {
+     "type": "string",
+     "maxLength": 330
+    }
+   }
+  },
+  "pocket_card": {
+   "type": "object",
+   "required": [
+    "title",
+    "steps",
+    "say"
+   ],
+   "description": "A cut-out card: the tool in 3-4 short steps, and one line to say to yourself.",
+   "properties": {
+    "title": {
+     "type": "string",
+     "maxLength": 30
+    },
+    "steps": {
      "type": "array",
+     "minItems": 3,
+     "maxItems": 4,
      "items": {
-      "type": "array",
-      "minItems": 2,
-      "maxItems": 2,
-      "items": {
-       "type": "string"
-      }
+      "type": "string",
+      "maxLength": 60
      }
+    },
+    "say": {
+     "type": "string",
+     "maxLength": 80
     }
    }
   },
-  "plan7": {
-   "type": "array",
-   "minItems": 7,
-   "maxItems": 7,
-   "items": {
-    "type": "object",
-    "required": [
-     "task",
-     "minutes"
-    ],
-    "properties": {
-     "task": {
-      "type": "string"
-     },
-     "minutes": {
-      "type": "integer"
+  "get_help": {
+   "type": "object",
+   "required": [
+    "signs",
+    "first_session"
+   ],
+   "description": "When to talk to a professional: signs about the reader's life (no diagnosis), and what a first session is like.",
+   "properties": {
+    "signs": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 4,
+     "items": {
+      "type": "string",
+      "maxLength": 80
      }
+    },
+    "first_session": {
+     "type": "string",
+     "maxLength": 220
     }
    }
   },
-  "faq": {
-   "type": "array",
-   "minItems": 3,
-   "maxItems": 3,
-   "items": {
-    "type": "object",
-    "required": [
-     "q",
-     "a"
-    ],
-    "properties": {
-     "q": {
-      "type": "string"
-     },
-     "a": {
-      "type": "string"
-     }
-    }
-   }
-  },
-  "quick_win": {
-   "type": "string"
-  },
-  "mistakes": {
+  "myths": {
    "type": "array",
    "minItems": 3,
    "maxItems": 3,
    "items": {
-    "type": "string"
+    "type": "object",
+    "required": [
+     "myth",
+     "fact"
+    ],
+    "properties": {
+     "myth": {
+      "type": "string",
+      "maxLength": 70
+     },
+     "fact": {
+      "type": "string",
+      "maxLength": 120
+     }
+    }
+   }
+  },
+  "reflect": {
+   "type": "array",
+   "minItems": 3,
+   "maxItems": 3,
+   "items": {
+    "type": "string",
+    "maxLength": 90
    }
   },
   "cta_body": {
-   "type": "string"
+   "type": "string",
+   "maxLength": 220
   }
  }
 }

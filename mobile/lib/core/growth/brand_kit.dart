@@ -33,7 +33,7 @@ class BrandKit {
 
   /// display_name, qualification, registration_no, specialties, languages, city, colour_primary, colour_accent,
   /// whatsapp, booking_url, website_url, instagram_handle, facebook_url, youtube_url, google_maps_url, offer,
-  /// tone, must_say, never_say. Absent when empty.
+  /// guide_message, tone, must_say, never_say. Absent when empty.
   final Map<String, dynamic> fields;
   final bool hasPhoto;
   final int? photoVersion;
@@ -208,6 +208,19 @@ abstract interface class GrowthRepository {
   Future<GrowthScript> regenerateScript(String id, String part);
 
   Future<GrowthScript> approveScript(String id);
+
+  /// The free guide for an approved script: the existing one, or a new one (can take a minute); [remake] writes it
+  /// again. Throws BillingRefused with the server's message (e.g. Hindi script not yet supported).
+  Future<GrowthHandout> handout(String scriptId, {bool remake = false});
+
+  /// My free guides, newest first.
+  Future<List<GrowthHandout>> handouts();
+
+  /// This guide's own message in "Your next step"; an empty message goes back to the Brand Kit default.
+  Future<GrowthHandout> setHandoutMessage(String id, String message);
+
+  /// The guide's PDF, rendered now with the current Brand Kit.
+  Future<Uint8List> handoutPdf(String id);
 }
 
 class ApiGrowthRepository implements GrowthRepository {
@@ -296,6 +309,23 @@ class ApiGrowthRepository implements GrowthRepository {
   @override
   Future<GrowthScript> approveScript(String id) async =>
       GrowthScript.fromJson(await _api.growth('POST', 'scripts/$id/approve'));
+
+  @override
+  Future<GrowthHandout> handout(String scriptId, {bool remake = false}) async =>
+      GrowthHandout.fromJson(await _api.growth('POST', 'handouts', body: {'script_id': scriptId, 'remake': remake}));
+
+  @override
+  Future<List<GrowthHandout>> handouts() async => [
+    for (final h in (await _api.growth('GET', 'handouts'))['handouts'] as List? ?? const [])
+      GrowthHandout.fromJson(Map<String, dynamic>.from(h as Map)),
+  ];
+
+  @override
+  Future<Uint8List> handoutPdf(String id) => _api.growthBytes('handouts/$id/pdf');
+
+  @override
+  Future<GrowthHandout> setHandoutMessage(String id, String message) async =>
+      GrowthHandout.fromJson(await _api.growth('PUT', 'handouts/$id/message', body: {'message': message}));
 }
 
 /// Preview mode and tests: kept in memory, checked like the server's required list.
@@ -414,6 +444,43 @@ class PreviewGrowthRepository implements GrowthRepository {
   @override
   Future<GrowthScript> regenerateScript(String id, String part) async =>
       _save(previewScriptJson('preview-${_next++}', _scripts[id]!.topicId));
+
+  final Map<String, GrowthHandout> _handouts = {};
+  static const _previewMessage =
+      'If this is something you deal with, a short conversation can help. Message me on WhatsApp.';
+
+  @override
+  Future<GrowthHandout> handout(String scriptId, {bool remake = false}) async => _handouts.putIfAbsent(
+    scriptId,
+    () => GrowthHandout(
+      id: 'guide-$scriptId',
+      scriptId: scriptId,
+      keyword: _scripts[scriptId]?.keyword ?? 'LISTEN',
+      title: 'Active Listening',
+      promise: 'Why people stop talking to you, and the 3-step check that keeps them talking.',
+      pages: 3,
+      scoreAverage: 9.2,
+      message: '${_fields['guide_message'] ?? _previewMessage}',
+      references: const ['Rogers, C. R. & Farson, R. E. (1957). Active Listening. Industrial Relations Center.'],
+    ),
+  );
+
+  @override
+  Future<List<GrowthHandout>> handouts() async => _handouts.values.toList().reversed.toList();
+
+  @override
+  Future<GrowthHandout> setHandoutMessage(String id, String message) async {
+    final key = _handouts.keys.firstWhere((k) => _handouts[k]!.id == id);
+    final old = _handouts[key]!;
+    final own = message.trim().isNotEmpty;
+    return _handouts[key] = old.copyWith(
+      message: own ? message.trim() : '${_fields['guide_message'] ?? _previewMessage}',
+      messageEdited: own,
+    );
+  }
+
+  @override
+  Future<Uint8List> handoutPdf(String id) async => Uint8List.fromList('%PDF-1.4 preview'.codeUnits);
 
   @override
   Future<GrowthScript> approveScript(String id) async {

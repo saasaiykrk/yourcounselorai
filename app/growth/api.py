@@ -108,6 +108,20 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
             changes = brand.clean(body.model_dump(), normalize_phone)
         except brand.BrandKitError as e:
             raise HTTPException(422, {"error": "invalid", "problems": e.problems, "message": e.problems[0]})
+        if changes.get("guide_message"):          # printed on every guide: checked like the guides themselves
+            from . import core, crisis
+            try:
+                core.clean_input(changes["guide_message"])
+            except core.IdentifiersInInput as e:
+                raise HTTPException(422, {"error": "identifiers_detected", "types": sorted(e.counts)})
+            row = store.get_kit(c["id"])
+            kit = brand.merge(row["kit"], changes)
+            checked = guard.check("handout", {"next_step_panel": changes["guide_message"],
+                                              "disclaimer": crisis.disclaimer(kit.get("display_name") or "", "en")},
+                                  brand=kit)
+            if checked.blocks:
+                raise HTTPException(422, {"error": "invalid", "problems": [checked.blocks[0].message],
+                                          "message": checked.blocks[0].message})
         row = store.get_kit(c["id"])
         store.save_kit(c["id"], brand.merge(row["kit"], changes))
         return kit_view(store.get_kit(c["id"]))

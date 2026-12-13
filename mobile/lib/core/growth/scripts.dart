@@ -144,3 +144,67 @@ Map<String, dynamic> previewScriptJson(String id, String topicId, {String status
     'estimated_seconds': 38,
   },
 };
+
+/// A free guide (server: app/growth/handouts_api.py). The PDF is rendered on request with the current Brand Kit.
+class GrowthHandout {
+  const GrowthHandout({
+    required this.id,
+    required this.scriptId,
+    required this.keyword,
+    required this.title,
+    required this.promise,
+    required this.pages,
+    this.scoreAverage,
+    this.guard = const GuardResult(),
+    this.references = const [],
+    this.message = '',
+    this.messageEdited = false,
+  });
+
+  factory GrowthHandout.fromJson(Map<String, dynamic> j) => GrowthHandout(
+    id: '${j['id']}',
+    scriptId: '${j['script_id']}',
+    keyword: '${j['keyword']}',
+    title: '${j['title'] ?? ''}',
+    promise: '${j['promise'] ?? ''}',
+    pages: (j['pages'] as num?)?.toInt() ?? 0,
+    scoreAverage: ((j['score'] as Map?)?['average'] as num?)?.toDouble(),
+    guard: GuardResult.fromJson(Map<String, dynamic>.from(j['guard'] as Map? ?? const {})),
+    message: '${j['message'] ?? ''}',
+    messageEdited: j['message_edited'] == true,
+    references: [
+      for (final s in ((j['handout'] as Map?)?['science'] as List?) ?? const [])
+        if ('${(s as Map)['reference'] ?? ''}'.trim().isNotEmpty) '${s['reference']}'.trim(),
+    ],
+  );
+
+  final String id;
+  final String scriptId;
+  final String keyword;
+  final String title;
+  final String promise;
+  final int pages;
+  final double? scoreAverage;
+  final GuardResult guard;
+
+  /// The research references the AI wrote on page 2. The counsellor checks each one before sharing.
+  final List<String> references;
+
+  /// The message in "Your next step": this guide's own ([messageEdited]) or the default.
+  final String message;
+  final bool messageEdited;
+
+  GrowthHandout copyWith({String? message, bool? messageEdited}) => GrowthHandout(
+    id: id,
+    scriptId: scriptId,
+    keyword: keyword,
+    title: title,
+    promise: promise,
+    pages: pages,
+    scoreAverage: scoreAverage,
+    guard: guard,
+    references: references,
+    message: message ?? this.message,
+    messageEdited: messageEdited ?? this.messageEdited,
+  );
+}
