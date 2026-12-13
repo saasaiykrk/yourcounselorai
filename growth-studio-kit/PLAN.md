@@ -16,6 +16,10 @@ Each Phase 1 step is one branch and one pull request. Step files keep their acce
 > `clinician-reviewed` label, because each counsellor approves every piece of their own content before export
 > (CLAUDE.md, "Growth Studio"). This replaces rows 2 and 5 below. Rule 8 (crisis numbers from the register), the
 > guard itself and the identifier cleaner still apply. Topic-bank clinical points (row 3) are decided in that step.
+>
+> **Topic banks, 13 December 2026:** the 1,200 topics ship in `app/growth/rules/topic-banks/`; each counsellor
+> confirms a topic's 4 points before using it (a sensitive topic needs a second confirmation), an admin can hide any
+> topic for everyone, and everything made from a topic passes the Ethics Guard. This replaces row 3.
 
 These need the owner's (and for 1–5 the clinician's) agreement before step P1-02 starts.
 

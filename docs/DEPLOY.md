@@ -328,6 +328,11 @@ model, tokens, time; never text). The AI core (`app/growth/core.py`) uses the ad
 schemas in `app/growth/rules/`, the identifier cleaner on counsellor text, the Ethics Guard on every answer, and a
 quality score (≥ 9.0, none below 8, at most 2 retries). Nothing calls it yet; the script and guide steps will.
 
+## Growth Studio, step 4 (topic banks): run migration 024 first
+Run `db/migrations/024_growth_topics.sql` before deploying (counsellors' topic confirmations, topic use for "Today's
+5", and topics an admin hid). The 1,200 topics are files in `app/growth/rules/topic-banks/`. Counsellors confirm a
+topic's 4 points before using it; an admin hides a topic with `PUT /v1/admin/growth/topics/{id}/hidden`.
+
 ## Web panel for counsellors (https://app.yourcounselor.in/yc-app)
 The same app as on the phone, built for the browser and served by the API at `/yc-app/` (`app/web_panel.py`; the first address, `/web/`, redirects there). Every
 deploy builds it from `mobile/` (deploy workflow, "Build the web panel"), so a merge that changes the app also

@@ -340,6 +340,14 @@ class ApiClient {
 
   Future<void> removeGrowthImage(String which) => _send('DELETE', '/v1/growth/brand-kit/$which');
 
+  /// Other Growth Studio endpoints (topics, …): `path` is below /v1/growth/.
+  Future<Map<String, dynamic>> growth(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, dynamic>? query,
+  }) => _send(method, '/v1/growth/$path', body: body, query: query);
+
   Future<Uint8List?> growthImage(String which) async {
     final token = await _token();
     if (token == null) throw const Unauthorized();

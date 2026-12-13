@@ -14,6 +14,7 @@ import 'billing/billing_repository.dart';
 import 'calendar/calendar_repository.dart';
 import 'education/education_repository.dart';
 import 'growth/brand_kit.dart';
+import 'growth/topics.dart';
 import 'billing/payment_gateway.dart';
 import 'api/billing_models.dart';
 import 'api/calendar_models.dart';
@@ -110,6 +111,11 @@ final growthRepositoryProvider = Provider<GrowthRepository>(
 
 /// The counsellor's Brand Kit with the choices to show. Re-read with `ref.invalidate(brandKitProvider)`.
 final brandKitProvider = FutureProvider.autoDispose<BrandKit>((ref) => ref.watch(growthRepositoryProvider).brandKit());
+
+/// "Today's 5" topic suggestions.
+final todaysTopicsProvider = FutureProvider.autoDispose<List<GrowthTopic>>(
+  (ref) => ref.watch(growthRepositoryProvider).todaysTopics(),
+);
 
 // --- calendar and online booking ----------------------------------------------------------------
 

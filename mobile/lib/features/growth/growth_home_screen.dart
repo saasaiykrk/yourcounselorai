@@ -48,10 +48,28 @@ class GrowthHomeScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
+          ListTile(
+            key: const ValueKey('growth-topics'),
+            contentPadding: EdgeInsets.zero,
+            enabled: kit.value?.complete == true,
+            leading: const Icon(Icons.lightbulb_outline, color: AppColors.royalPurple),
+            title: const Text("Today's topics", style: AppText.label),
+            subtitle: Text(
+              kit.value?.complete == true
+                  ? 'Five topics for your specialties every day, and search across 1,200.'
+                  : 'Opens when your Brand Kit is complete.',
+              style: AppText.caption,
+            ),
+            trailing: Icon(
+              kit.value?.complete == true ? Icons.chevron_right_rounded : Icons.lock_outline,
+              color: AppColors.muted,
+            ),
+            onTap: () => context.push('/growth/topics'),
+          ),
+          const SizedBox(height: 8),
           const Text('Coming next', style: AppText.sectionTitle),
           const SizedBox(height: 8),
           for (final (icon, title, text) in const [
-            (Icons.lightbulb_outline, "Today's topics", 'Clinician-reviewed topics for your specialties.'),
             (Icons.description_outlined, 'Reel scripts', 'In your voice, in English, Hindi or Hinglish.'),
             (Icons.videocam_outlined, 'Reel studio', 'Teleprompter, your own voice, captions and video.'),
             (Icons.picture_as_pdf_outlined, 'Free guides', 'A branded PDF for every reel.'),

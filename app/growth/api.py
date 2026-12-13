@@ -8,6 +8,13 @@ Growth Studio endpoints (step P1-01: Brand Kit). Installed from app/main.py.
   GET/PUT /v1/admin/growth-settings           the admin's switch for the whole Growth Studio (off by default)
   POST   /v1/growth/check                     the Ethics Guard on a piece of content (app/growth/guard.py)
   POST   /v1/growth/check/dismiss             the counsellor dismisses warnings (blocks can't be dismissed)
+  GET    /v1/growth/topics                    search the topic banks (default: the counsellor's specialties)
+  GET    /v1/growth/topics/today              "Today's 5" (app/growth/topics.py)
+  GET    /v1/growth/topics/{id}               one topic with its 4 points
+  POST   /v1/growth/topics/{id}/confirm       the counsellor confirms the 4 points (owner's decision; a sensitive
+                                              topic needs sensitive_ack)
+  GET    /v1/admin/growth/topics              counts per specialty and the hidden topics
+  PUT    /v1/admin/growth/topics/{id}/hidden  hide or show a topic for everyone
 
 Every counsellor route needs a verified clinician and the switch on (404 otherwise, so a half-built feature never
 shows). Later steps protect their routes with `brand_kit_required`, which answers 409 BRAND_KIT_INCOMPLETE with the
@@ -21,7 +28,7 @@ import base64
 import binascii
 from collections.abc import Callable
 
-from . import brand, guard
+from . import brand, guard, topics as topic_bank
 
 PHOTO_MAX_BYTES = 400 * 1024
 
@@ -70,6 +77,12 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
     class DismissIn(BaseModel):
         kind: str
         rules: list[str]
+
+    class ConfirmIn(BaseModel):
+        sensitive_ack: bool = False
+
+    class HiddenIn(BaseModel):
+        hidden: bool
 
     def counsellor(c: dict = Depends(verified_clinician)) -> dict:
         if not store.enabled():
@@ -149,6 +162,82 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
             raise HTTPException(422, {"error": "invalid", "message": "Only warnings can be dismissed."})
         store.log_guard(c["id"], body.kind, [(r, "dismissed") for r in body.rules], guard.rules()["version"])
         return {"ok": True}
+
+    # --- topics ---------------------------------------------------------------------------------------------
+    def visible() -> list:
+        hidden = store.hidden_topics()
+        return [t for t in topic_bank.bank().values() if t.id not in hidden]
+
+    def topic_view(t, confirmed: dict, recent: set) -> dict:
+        return {**t.view(), "confirmed": confirmed.get(t.id) == t.version, "used_recently": t.id in recent}
+
+    def recent_ids(cid) -> set:
+        from datetime import datetime, timedelta, timezone
+        since = datetime.now(timezone.utc) - timedelta(days=topic_bank.REUSE_DAYS)
+        return {u["topic_id"] for u in store.uses(cid) if u["used_at"] >= since}
+
+    @app.get("/v1/growth/topics")
+    def growth_topics(q: str = "", specialty: str | None = None, pillar: str | None = None,
+                      tool_type: str | None = None, language: str | None = None, sensitive: bool | None = None,
+                      limit: int = 50, offset: int = 0, c: dict = Depends(brand_kit_required)):
+        kit = c["brand_kit"]
+        pool = [t for t in visible() if t.specialty_id in (kit.get("specialties") or [])] if not specialty \
+            else visible()
+        found = topic_bank.search(pool, q=q[:100], specialty=specialty, pillar=pillar, tool_type=tool_type,
+                                  language=language, sensitive=sensitive)
+        limit, offset = max(1, min(limit, 100)), max(0, offset)
+        confirmed, recent = store.confirmations(c["id"]), recent_ids(c["id"])
+        return {"total": len(found), "topics": [topic_view(t, confirmed, recent) for t in found[offset:offset + limit]],
+                "pillars": sorted({t.pillar for t in pool})}
+
+    @app.get("/v1/growth/topics/today")
+    def growth_topics_today(c: dict = Depends(brand_kit_required)):
+        from .topics import Use
+        kit = c["brand_kit"]
+        uses = [Use(u["topic_id"], u.get("hook_family"), u["used_at"]) for u in store.uses(c["id"])]
+        five = topic_bank.todays_five(visible(), cid=str(c["id"]), specialties=kit.get("specialties") or [],
+                                      languages=kit.get("languages") or ["en"], uses=uses,
+                                      city_recent=store.city_recent(kit.get("city"), c["id"]))
+        confirmed = store.confirmations(c["id"])
+        return {"topics": [{**t, "confirmed": confirmed.get(t["id"]) == t["version"]} for t in five]}
+
+    def find(topic_id: str):
+        t = topic_bank.bank().get(topic_id)
+        if t is None or t.id in store.hidden_topics():
+            raise HTTPException(404, {"error": "not_found", "message": "That topic is not available."})
+        return t
+
+    @app.get("/v1/growth/topics/{topic_id}")
+    def growth_topic(topic_id: str, c: dict = Depends(brand_kit_required)):
+        return topic_view(find(topic_id), store.confirmations(c["id"]), recent_ids(c["id"]))
+
+    @app.post("/v1/growth/topics/{topic_id}/confirm")
+    def growth_topic_confirm(topic_id: str, body: ConfirmIn, c: dict = Depends(brand_kit_required)):
+        t = find(topic_id)
+        if t.sensitive and not body.sensitive_ack:
+            raise HTTPException(422, {"error": "sensitive_ack_needed",
+                                      "message": "This is a sensitive topic: confirm that the crisis line and "
+                                                 "safe-messaging rules apply."})
+        store.confirm_topic(c["id"], t.id, t.version, body.sensitive_ack)
+        return {"confirmed": True, "topic_id": t.id, "version": t.version}
+
+    @app.get("/v1/admin/growth/topics")
+    def admin_growth_topics(a: dict = Depends(admin)):
+        hidden = store.hidden_topics()
+        counts: dict[str, dict] = {}
+        for t in topic_bank.bank().values():
+            row = counts.setdefault(t.specialty_id, {"topics": 0, "sensitive": 0, "hidden": 0})
+            row["topics"] += 1
+            row["sensitive"] += t.sensitive
+            row["hidden"] += t.id in hidden
+        return {"specialties": counts, "hidden": sorted(hidden)}
+
+    @app.put("/v1/admin/growth/topics/{topic_id}/hidden")
+    def admin_growth_topic_hidden(topic_id: str, body: HiddenIn, a: dict = Depends(admin)):
+        if topic_id not in topic_bank.bank():
+            raise HTTPException(404, {"error": "not_found", "message": "No such topic."})
+        store.set_topic_hidden(topic_id, body.hidden, a["id"])
+        return {"topic_id": topic_id, "hidden": body.hidden}
 
     @app.get("/v1/admin/growth-settings")
     def growth_settings(a: dict = Depends(admin)):
