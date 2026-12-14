@@ -243,7 +243,9 @@ def _font_faces() -> str:
              ("Noto Sans Devanagari", "NotoSansDevanagari-SemiBold", 600, "normal"),
              ("Noto Sans Devanagari", "NotoSansDevanagari-Bold", 700, "normal"),
              ("Noto Serif Devanagari", "NotoSerifDevanagari-Bold", 700, "normal")]
-    return "\n".join(f"@font-face {{ font-family: '{fam}'; src: url('{(FONTS / (f + '.ttf')).as_uri()}'); "
+    # Private family names ("YC …"): a system font with the same name can never be used instead of ours,
+    # so guides lay out the same on every machine.
+    return "\n".join(f"@font-face {{ font-family: 'YC {fam}'; src: url('{(FONTS / (f + '.ttf')).as_uri()}'); "
                      f"font-weight: {w}; font-style: {s}; }}" for fam, f, w, s in faces)
 
 
