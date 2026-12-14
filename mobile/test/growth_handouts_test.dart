@@ -91,8 +91,12 @@ void main() {
     });
     expect(find.byKey(const ValueKey('fg-title')), findsOneWidget);
     expect(find.textContaining('What-to-say cards · Hinglish · 2 pages'), findsOneWidget);
-    expect(find.text('My take: draft, please make it yours'), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('fg-open'))).onPressed, isNull, reason: 'take first');
+    expect(find.text('My take (in your words; edit it if you like)'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byKey(const ValueKey('fg-open'))).onPressed,
+      isNotNull,
+      reason: 'no My take step: the PDF is ready at once',
+    );
     expect(find.byKey(const ValueKey('fg-references')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('fg-take-edit')));
@@ -101,7 +105,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('fg-text-save')));
     await tester.pumpAndSettle();
     expect(find.text('I see this every week. Start small.'), findsOneWidget);
-    expect(find.text('My take (in your words)'), findsOneWidget);
 
     // First open: read the note and agree (once per guide); "Not now" opens nothing.
     await tester.tap(find.byKey(const ValueKey('fg-open')));
@@ -143,7 +146,9 @@ void main() {
     expect(find.text('Booking box line (your default)'), findsOneWidget);
 
     repo.clientDetails = true;
-    await tester.tap(find.byKey(const ValueKey('fg-take-confirm')));
+    await tester.tap(find.byKey(const ValueKey('fg-take-edit')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fg-text-save')));
     await tester.pumpAndSettle();
     expect(find.textContaining('client details'), findsOneWidget);
   });

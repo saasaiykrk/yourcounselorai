@@ -225,14 +225,11 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
             AppCard(
               key: const ValueKey('fg-take-card'),
               padding: const EdgeInsets.all(12),
-              borderColor: g.takeConfirmed ? AppColors.line : AppColors.checkBorder,
+              borderColor: AppColors.line,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    g.takeConfirmed ? 'My take (in your words)' : 'My take: draft, please make it yours',
-                    style: AppText.caption,
-                  ),
+                  Text('My take (in your words; edit it if you like)', style: AppText.caption),
                   const SizedBox(height: 4),
                   Text(g.myTake, key: const ValueKey('fg-take'), style: AppText.small),
                   Wrap(
@@ -251,14 +248,6 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
                               ),
                         child: const Text('Edit'),
                       ),
-                      if (!g.takeConfirmed)
-                        TextButton(
-                          key: const ValueKey('fg-take-confirm'),
-                          onPressed: _busy
-                              ? null
-                              : () => _run(() => ref.read(growthRepositoryProvider).setHandoutTake(g.id, g.myTake)),
-                          child: const Text('Use as it is'),
-                        ),
                     ],
                   ),
                 ],
@@ -345,8 +334,8 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
             FilledButton.icon(
               key: const ValueKey('fg-open'),
               icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-              onPressed: _busy || !g.takeConfirmed ? null : _open,
-              label: Text(g.takeConfirmed ? 'Open or share PDF' : 'Confirm My take first'),
+              onPressed: _busy ? null : _open,
+              label: const Text('Open or share PDF'),
             ),
             const SizedBox(height: 8),
             Material(
@@ -354,7 +343,7 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
               child: ExpansionTile(
                 key: const ValueKey('fg-remake-panel'),
                 tilePadding: EdgeInsets.zero,
-                title: const Text('Make it again in another type or language', style: AppText.small),
+                title: const Text('Want a different version? (uses 1 credit)', style: AppText.small),
                 children: [
                   ..._choices(),
                   const SizedBox(height: 10),
@@ -363,7 +352,7 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
                     child: OutlinedButton(
                       key: const ValueKey('fg-remake'),
                       onPressed: _busy ? null : () => _make(remake: true),
-                      child: const Text('Make again'),
+                      child: const Text('Make a new version'),
                     ),
                   ),
                 ],

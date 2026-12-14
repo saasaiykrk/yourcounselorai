@@ -38,7 +38,7 @@ class ReelWorkspaceCard extends ConsumerWidget {
     final guide = ref.watch(scriptGuideProvider(script.id)).value;
     final video = ref.watch(reelVideoProvider(script.id)).value;
     final hasText = teleprompterText(script).trim().isNotEmpty;
-    final pdfReady = guide != null && guide.takeConfirmed;
+    final pdfReady = guide != null;
     final dmReady = script.keyword.isNotEmpty && dmReply(script).isNotEmpty;
     final canRecord = script.approved && store.supported && hasText;
 
@@ -59,16 +59,8 @@ class ReelWorkspaceCard extends ConsumerWidget {
 
     Future<void> openPdf() async {
       final messenger = ScaffoldMessenger.of(context);
-      if (guide == null || !guide.takeConfirmed) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              guide == null
-                  ? 'Make your free guide first (below).'
-                  : 'Confirm “My take” on your free guide first (below).',
-            ),
-          ),
-        );
+      if (guide == null) {
+        messenger.showSnackBar(const SnackBar(content: Text('Make your free guide first (below).')));
         return;
       }
       try {
