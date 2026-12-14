@@ -69,8 +69,8 @@ class AiSettingsTests(unittest.TestCase):
         self.clock = Clock()
         self.built = []
 
-        def factory(provider, key, model):
-            self.built.append((provider, model))
+        def factory(provider, key, model, vertex=None):
+            self.built.append((provider, model) if vertex is None else (provider, model, vertex))
             return FakeClient(provider, key, model)
         self.vault = byok.Vault.from_secrets(base64.b64encode(os.urandom(32)).decode())
         self.router = ModelRouter(self.cfg, AiStore(db._conn), self.vault, factory, ttl=30, clock=self.clock)
@@ -190,6 +190,34 @@ class AiSettingsTests(unittest.TestCase):
         self.router.vault = None
         r = self.client.put("/v1/admin/ai/keys/gemini", json={"api_key": GEMINI_ADMIN})
         self.assertEqual(r.status_code, 503)
+
+    # --- keyless Gemini (Vertex AI as the server's Google identity) ---------------------------------
+    def test_keyless_gemini_needs_no_key_and_refuses_one(self):
+        self.cfg.gemini_vertex = ("yc-ai", "global")
+        self.assertEqual(self.switch("gemini-3.8-flash").status_code, 200, "no key needed to switch")
+        c = self.router.current()
+        self.assertEqual((c.provider, c.model, c.key), ("gemini", "gemini-3.8-flash", None))
+        self.assertEqual(self.built[-1], ("gemini", "gemini-3.8-flash", ("yc-ai", "global")))
+        r = self.client.put("/v1/admin/ai/keys/gemini", json={"api_key": GEMINI_ADMIN})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (409, "keyless"))
+        self.assertEqual(self.checked, [], "the key is not even sent to Google for checking")
+        self.assertEqual(self.rows("select provider from ai_provider_keys"), [])
+        got = self.client.get("/v1/admin/ai").json()
+        self.assertEqual(got["keys"]["gemini"], {"source": "identity", "project": "yc-ai", "location": "global",
+                                                 "stored_key_ignored": False})
+        self.assertTrue(next(m for m in got["models"] if m["id"] == "gemini-3.8-flash")["key_ready"])
+
+    def test_an_old_stored_gemini_key_is_ignored_once_keyless_and_can_be_removed(self):
+        self.client.put("/v1/admin/ai/keys/gemini", json={"api_key": GEMINI_ADMIN})
+        self.switch("gemini-3.8-flash")
+        self.assertEqual(self.router.current().key, GEMINI_ADMIN)
+        self.cfg.gemini_vertex = ("yc-ai", "global")          # the server is redeployed keyless
+        self.router.invalidate()
+        self.assertIsNone(self.router.current().key, "the stored key is no longer used")
+        self.assertTrue(self.client.get("/v1/admin/ai").json()["keys"]["gemini"]["stored_key_ignored"])
+        self.assertEqual(self.client.delete("/v1/admin/ai/keys/gemini").status_code, 200,
+                         "removable even while Gemini is the active model")
+        self.assertEqual(self.router.current().model, "gemini-3.8-flash")
 
     # --- switching ----------------------------------------------------------------------------------
     def test_only_approved_models_with_a_typed_confirmation_and_a_key(self):

@@ -6,6 +6,9 @@ Web admin → AI Model: which approved model writes the replies, and provider AP
   PUT    /v1/admin/ai/keys/{provider}     → add or replace a key (checked with the provider first; audited)
   DELETE /v1/admin/ai/keys/{provider}     → remove an admin key (the server's own key is used again)
 
+With GEMINI_VERTEX_PROJECT set, Gemini is keyless (Vertex AI as the server's Google identity): its status
+reads "identity", adding a Gemini key is refused, and an old stored Gemini key is ignored (it can be removed).
+
 Admins only. A key is never returned, logged or written to the audit log.
 """
 from __future__ import annotations
@@ -44,7 +47,11 @@ def install(app: FastAPI, router: ModelRouter, admin, key_checker=check_key) -> 
         out = {}
         for p in ai_models.PROVIDERS:
             row = rows.get(p)
-            if row and router.admin_key(p, rows):
+            if router.keyless(p):
+                project, location = router.gemini_vertex
+                out[p] = {"source": "identity", "project": project, "location": location,
+                          "stored_key_ignored": bool(row)}
+            elif row and router.admin_key(p, rows):
                 out[p] = {"source": "admin", "last4": row["last4"], "updated_at": _iso(row["updated_at"]),
                           "updated_by": row["updated_by_email"]}
             elif router.server_key(p):
@@ -82,7 +89,7 @@ def install(app: FastAPI, router: ModelRouter, admin, key_checker=check_key) -> 
                                       "message": "Only approved models can be chosen (app/ai_models.py)."})
         if body.confirm.strip() != m["id"]:
             raise HTTPException(422, {"error": "confirm", "message": f"Type {m['id']} to confirm the switch."})
-        if not router.key_for(m["provider"]):
+        if not router.ready(m["provider"]):
             raise HTTPException(409, {"error": "no_key",
                                       "message": f"Add a {m['provider'].capitalize()} API key before switching to {m['label']}."})
         previous = router.active_model_id()
@@ -96,6 +103,9 @@ def install(app: FastAPI, router: ModelRouter, admin, key_checker=check_key) -> 
         need_store()
         if provider not in ai_models.PROVIDERS:
             raise HTTPException(404, "not found")
+        if router.keyless(provider):
+            raise HTTPException(409, {"error": "keyless", "message": "Gemini runs without a key here (Vertex AI, "
+                                      "signed in as the server's Google identity). No key is needed or stored."})
         if router.vault is None:
             raise HTTPException(503, {"error": "not_configured",
                                       "message": "Keys can't be stored until BYOK_ENCRYPTION_KEY is set on the server."})
@@ -117,7 +127,8 @@ def install(app: FastAPI, router: ModelRouter, admin, key_checker=check_key) -> 
         need_store()
         if provider not in ai_models.PROVIDERS:
             raise HTTPException(404, "not found")
-        if router.provider_of(router.active_model_id()) == provider and not router.server_key(provider):
+        if router.provider_of(router.active_model_id()) == provider and not router.server_key(provider) \
+                and not router.keyless(provider):
             raise HTTPException(409, {"error": "in_use", "message": "This key is in use by the active model and the "
                                       "server has no key of its own. Switch to another model first."})
         if not router.store.delete_key(provider, a["id"]):

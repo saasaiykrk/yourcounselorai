@@ -15,7 +15,8 @@ import os
 from dataclasses import dataclass
 
 REQUIRED = ["ANTHROPIC_API_KEY", "CLAUDE_MODEL", "DATABASE_URL", "SUPABASE_JWKS_URL"]
-# With MODEL_PROVIDER=gemini the platform model is Gemini, so these replace ANTHROPIC_API_KEY/CLAUDE_MODEL.
+# With MODEL_PROVIDER=gemini the platform model is Gemini, so these replace ANTHROPIC_API_KEY/CLAUDE_MODEL
+# (only GEMINI_MODEL when GEMINI_VERTEX_PROJECT makes Gemini keyless).
 GEMINI_REQUIRED = ["GEMINI_API_KEY", "GEMINI_MODEL"]
 OPTIONAL = {
     "SKILL_DIR": "skill/clinical-assist",
@@ -50,6 +51,10 @@ OPTIONAL = {
     "MODEL_PROVIDER": "anthropic",
     "GEMINI_API_KEY": "",
     "GEMINI_MODEL": "",
+    # Keyless Gemini (recommended): Vertex AI in this Google Cloud project, called as the Cloud Run service
+    # account. Not a secret (a project id). When set, Gemini never uses an API key.
+    "GEMINI_VERTEX_PROJECT": "",
+    "GEMINI_VERTEX_LOCATION": "global",
 }
 _MASK = 4  # show only the last N chars of any secret when describing config
 
@@ -88,6 +93,13 @@ class Config:
     model_provider: str = "anthropic"
     gemini_api_key: str = ""
     gemini_model: str = ""
+    gemini_vertex_project: str = ""
+    gemini_vertex_location: str = "global"
+
+    @property
+    def gemini_vertex(self) -> tuple[str, str] | None:
+        """(project, location) when Gemini runs keyless on Vertex AI, else None."""
+        return (self.gemini_vertex_project, self.gemini_vertex_location or "global") if self.gemini_vertex_project else None
 
     @property
     def platform_model(self) -> str:
@@ -110,7 +122,8 @@ class Config:
         return {
             "claude_model": self.claude_model,
             "model_provider": self.model_provider,
-            "gemini_configured": bool(self.gemini_api_key and self.gemini_model),
+            "gemini_configured": bool((self.gemini_api_key or self.gemini_vertex_project) and self.gemini_model),
+            "gemini_keyless": bool(self.gemini_vertex_project),
             "skill_dir": self.skill_dir,
             "icd_release": self.icd_release,
             "icd_enabled": self.icd_enabled,
@@ -136,8 +149,9 @@ def load_config() -> Config:
     provider = (os.environ.get("MODEL_PROVIDER") or "anthropic").strip().lower()
     if provider not in ("anthropic", "gemini"):
         raise RuntimeError("MODEL_PROVIDER must be 'anthropic' or 'gemini'.")
+    gemini_needs = ["GEMINI_MODEL"] if os.environ.get("GEMINI_VERTEX_PROJECT") else GEMINI_REQUIRED
     required = REQUIRED if provider == "anthropic" else \
-        [k for k in REQUIRED if k not in ("ANTHROPIC_API_KEY", "CLAUDE_MODEL")] + GEMINI_REQUIRED
+        [k for k in REQUIRED if k not in ("ANTHROPIC_API_KEY", "CLAUDE_MODEL")] + gemini_needs
     missing = [k for k in required if not os.environ.get(k)]
     dev = os.environ.get("DEV_MODE", "0") == "1"
     if missing and not dev:
@@ -180,4 +194,6 @@ def load_config() -> Config:
         model_provider=provider,
         gemini_api_key=g("GEMINI_API_KEY"),
         gemini_model=g("GEMINI_MODEL"),
+        gemini_vertex_project=g("GEMINI_VERTEX_PROJECT").strip(),
+        gemini_vertex_location=(g("GEMINI_VERTEX_LOCATION") or "global").strip(),
     )
