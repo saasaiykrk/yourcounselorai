@@ -8,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
 import '../consult/report_pdf.dart' show reportPdfExporterProvider;
+import 'reels/reel_workspace.dart' show scriptGuideProvider;
 
 /// The free guide for an approved script (2 pages, server: app/growth/handouts_api.py). Choose a type, look, angle
 /// and language; make it; read and confirm "My take" (your own words); change the look or the booking line; open or
@@ -68,7 +69,10 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
     });
     try {
       final g = await f();
-      if (mounted && g != null) setState(() => _guide = g);
+      if (mounted && g != null) {
+        setState(() => _guide = g);
+        ref.invalidate(scriptGuideProvider(widget.script.id)); // the Reel workspace's "PDF ready"
+      }
     } catch (e) {
       if (mounted) setState(() => _error = _message(e));
     } finally {

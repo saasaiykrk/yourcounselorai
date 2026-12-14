@@ -1,0 +1,501 @@
+// Reel recording screens with a fake camera, player, share menu and permissions: the workspace statuses come from
+// saved data; the teleprompter asks for permission just in time (denied, blocked, allowed), refuses an empty script,
+// counts down, records with a timer, speeds up and slows down, and hands the take to review; review saves (after
+// confirming a replace), shares through the share menu (cancelled or failed keeps the video), and confirms before
+// discarding an unsaved take.
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:your_counselor/core/growth/brand_kit.dart';
+import 'package:your_counselor/core/growth/reels.dart';
+import 'package:your_counselor/core/growth/scripts.dart';
+import 'package:your_counselor/core/providers.dart';
+import 'package:your_counselor/features/growth/reels/reel_review_screen.dart';
+import 'package:your_counselor/features/growth/reels/reel_workspace.dart';
+import 'package:your_counselor/features/growth/reels/teleprompter_screen.dart';
+
+class FakeStore implements ReelVideoStore {
+  FakeStore({this.supported = true});
+  @override
+  final bool supported;
+  final videos = <String, ReelVideo>{};
+  final discarded = <String>[];
+  bool failSave = false;
+  PrompterPrefs saved = const PrompterPrefs();
+
+  @override
+  Future<ReelVideo?> video(String scriptId) async => videos[scriptId];
+  @override
+  Future<ReelVideo> save(String scriptId, String recordingPath, {Duration? duration, Size? size}) async {
+    if (failSave) throw const ReelStorageError("Couldn't save the video. Free up some space on your phone.");
+    return videos[scriptId] = ReelVideo(
+      scriptId: scriptId,
+      path: '/private/reels/$scriptId.mp4',
+      createdAt: DateTime(2026, 12, 14, 10, 30),
+      durationMs: duration?.inMilliseconds,
+      bytes: 4 << 20,
+    );
+  }
+
+  @override
+  Future<void> delete(String scriptId) async => videos.remove(scriptId);
+  @override
+  Future<void> discard(String recordingPath) async => discarded.add(recordingPath);
+  @override
+  Future<int?> fileSize(String path) async => 3 << 20;
+  @override
+  Future<PrompterPrefs> prefs() async => saved;
+  @override
+  Future<void> savePrefs(PrompterPrefs prefs) async => saved = prefs;
+}
+
+class FakePermissions implements ReelPermissions {
+  FakePermissions(this.state, {this.answer});
+  MediaPermission state;
+  MediaPermission? answer;
+  int settingsOpened = 0;
+  @override
+  Future<MediaPermission> status() async => state;
+  @override
+  Future<MediaPermission> request() async => state = answer ?? state;
+  @override
+  Future<bool> openSettings() async {
+    settingsOpened++;
+    return true;
+  }
+}
+
+class FakeRecorder implements ReelRecorder {
+  final opened = <String>[];
+  final calls = <String>[];
+  bool _open = false;
+  bool failOpen = false;
+  @override
+  Future<List<ReelCamera>> cameras() async => const [
+    ReelCamera(id: 'back', front: false),
+    ReelCamera(id: 'front', front: true),
+  ];
+  @override
+  Future<void> open(ReelCamera camera) async {
+    if (failOpen) throw const ReelCameraError("The camera couldn't start. Close other camera apps and try again.");
+    opened.add(camera.id);
+    _open = true;
+  }
+
+  @override
+  bool get isOpen => _open;
+  @override
+  Widget preview() => const ColoredBox(key: ValueKey('fake-preview'), color: Colors.blueGrey);
+  @override
+  bool get canPause => true;
+  @override
+  Future<void> start() async => calls.add('start');
+  @override
+  Future<void> pause() async => calls.add('pause');
+  @override
+  Future<void> resume() async => calls.add('resume');
+  @override
+  Future<RecordedTake> stop() async {
+    calls.add('stop');
+    return const RecordedTake(path: '/cache/REC_1.mp4', duration: Duration(seconds: 5));
+  }
+
+  @override
+  Future<void> close() async => _open = false;
+}
+
+class FakePlayer implements ReelPlayer {
+  final _n = ChangeNotifier();
+  bool playing = false;
+  @override
+  Future<void> open(String path) async {}
+  @override
+  Duration get duration => const Duration(seconds: 42);
+  @override
+  Size get size => const Size(1080, 1920);
+  @override
+  bool get isPlaying => playing;
+  @override
+  Listenable get changes => _n;
+  @override
+  Widget view() => const SizedBox(key: ValueKey('fake-video'), width: 90, height: 160);
+  @override
+  Future<void> play() async => playing = true;
+  @override
+  Future<void> pause() async => playing = false;
+  @override
+  Future<void> seekToStart() async {}
+  @override
+  Future<void> close() async {}
+}
+
+class FakeSharer implements ReelSharer {
+  ShareOutcome outcome = ShareOutcome.chosen;
+  bool fail = false;
+  final shared = <(String, String)>[];
+  @override
+  Future<ShareOutcome> shareVideo(String path, {required String text, required String subject}) async {
+    if (fail) throw Exception('boom');
+    shared.add((path, text));
+    return outcome;
+  }
+}
+
+class FakeAwake implements ScreenAwake {
+  final calls = <bool>[];
+  @override
+  Future<void> keep(bool on) async => calls.add(on);
+}
+
+class Fakes {
+  Fakes({MediaPermission permission = MediaPermission.granted, MediaPermission? answer, bool supported = true})
+    : store = FakeStore(supported: supported),
+      permissions = FakePermissions(permission, answer: answer);
+  final FakeStore store;
+  final FakePermissions permissions;
+  final recorder = FakeRecorder();
+  final sharer = FakeSharer();
+  final awake = FakeAwake();
+  final repo = PreviewGrowthRepository();
+
+  List<Override> get overrides => [
+    reelVideoStoreProvider.overrideWithValue(store),
+    reelPermissionsProvider.overrideWithValue(permissions),
+    reelRecorderFactoryProvider.overrideWithValue(() => recorder),
+    reelPlayerFactoryProvider.overrideWithValue(FakePlayer.new),
+    reelSharerProvider.overrideWithValue(sharer),
+    screenAwakeProvider.overrideWithValue(awake),
+    growthRepositoryProvider.overrideWithValue(repo),
+  ];
+}
+
+GrowthScript _script({String status = 'approved', bool noBeats = false}) {
+  final j = previewScriptJson('s1', 'REL-001', status: status);
+  if (noBeats) j['script'] = {...(j['script'] as Map), 'beats': <Object>[]};
+  return GrowthScript.fromJson(j);
+}
+
+Future<void> _pump(WidgetTester tester, Fakes f, Widget home, {Size size = const Size(430, 900)}) async {
+  tester.view.physicalSize = size * 3;
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    ProviderScope(
+      key: UniqueKey(),
+      overrides: f.overrides,
+      child: MaterialApp(home: home),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('Reel workspace', () {
+    testWidgets('statuses come from saved data and actions follow them', (tester) async {
+      final f = Fakes();
+      await _pump(
+        tester,
+        f,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: ReelWorkspaceCard(script: _script(), onEditScript: () {}),
+          ),
+        ),
+      );
+      expect(find.text('Script ready'), findsOneWidget);
+      expect(find.text('PDF not ready'), findsOneWidget);
+      expect(find.text('DM reply ready'), findsOneWidget);
+      expect(find.text('No video yet'), findsOneWidget);
+      expect(tester.widget<OutlinedButton>(find.byKey(const ValueKey('rw-share'))).onPressed, isNull);
+      expect(tester.widget<FilledButton>(find.byKey(const ValueKey('rw-record'))).onPressed, isNotNull);
+
+      await tester.tap(find.byKey(const ValueKey('rw-pdf')));
+      await tester.pump();
+      expect(find.text('Make your free guide first (below).'), findsOneWidget);
+
+      f.store.videos['s1'] = ReelVideo(
+        scriptId: 's1',
+        path: '/private/reels/s1.mp4',
+        createdAt: DateTime(2026, 12, 14),
+        durationMs: 38000,
+        bytes: 5 << 20,
+      );
+      final guide = await f.repo.handout('s1');
+      await f.repo.setHandoutTake(guide.id, 'My own words.');
+      final container = ProviderScope.containerOf(tester.element(find.byType(ReelWorkspaceCard)));
+      container.invalidate(reelVideoProvider('s1'));
+      container.invalidate(scriptGuideProvider('s1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Video recorded'), findsOneWidget);
+      expect(find.text('PDF ready'), findsOneWidget);
+      expect(find.textContaining('0:38 · 5.0 MB'), findsOneWidget);
+      expect(find.text('Record again'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('rw-share')));
+      await tester.pump();
+      expect(f.sharer.shared.single.$1, '/private/reels/s1.mp4');
+      expect(f.sharer.shared.single.$2, _script().captionText);
+    });
+
+    testWidgets('a draft shows a compact workspace; the web panel explains recording is in the app', (tester) async {
+      final f = Fakes(supported: false);
+      var editCalled = false;
+      await _pump(
+        tester,
+        f,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                ReelWorkspaceCard(
+                  script: _script(status: 'draft'),
+                  onEditScript: () => editCalled = true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Script: draft'), findsOneWidget);
+      expect(find.byKey(const ValueKey('rw-record')), findsNothing, reason: 'a draft: compact, record after approval');
+      expect(find.text('Approve the script below to record it with the teleprompter.'), findsOneWidget);
+      expect(editCalled, isFalse);
+
+      final web = Fakes(supported: false);
+      await _pump(
+        tester,
+        web,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: ReelWorkspaceCard(script: _script(), onEditScript: () {}),
+          ),
+        ),
+      );
+      expect(tester.widget<FilledButton>(find.byKey(const ValueKey('rw-record'))).onPressed, isNull);
+      expect(find.text('Recording is in the YourCounselor Android app.'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('rw-edit')));
+      await tester.pumpAndSettle();
+      expect(find.text('This script is approved'), findsOneWidget, reason: 'approved words are locked');
+    });
+  });
+
+  group('Teleprompter', () {
+    testWidgets('asks for camera and microphone just in time, then shows the camera', (tester) async {
+      final f = Fakes(permission: MediaPermission.denied, answer: MediaPermission.granted);
+      await _pump(tester, f, TeleprompterScreen(script: _script()));
+      expect(find.text('Record with teleprompter'), findsOneWidget);
+      expect(find.textContaining('the video stays on your phone'), findsOneWidget);
+      expect(f.recorder.opened, isEmpty, reason: 'no camera before the user agrees');
+      await tester.tap(find.byKey(const ValueKey('tp-action')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fake-preview')), findsOneWidget);
+      expect(f.recorder.opened, ['front'], reason: 'front camera first');
+      expect(f.awake.calls, [true]);
+    });
+
+    testWidgets('denied and permanently denied', (tester) async {
+      final f = Fakes(permission: MediaPermission.denied, answer: MediaPermission.denied);
+      await _pump(tester, f, TeleprompterScreen(script: _script()));
+      await tester.tap(find.byKey(const ValueKey('tp-action')));
+      await tester.pumpAndSettle();
+      expect(find.text('Camera and microphone needed'), findsOneWidget);
+      f.permissions.answer = MediaPermission.permanentlyDenied;
+      await tester.tap(find.byKey(const ValueKey('tp-action')));
+      await tester.pumpAndSettle();
+      expect(find.text('Camera or microphone is blocked'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('tp-action')));
+      expect(f.permissions.settingsOpened, 1);
+      f.permissions.state = MediaPermission.granted;
+      await tester.tap(find.byKey(const ValueKey('tp-recheck')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fake-preview')), findsOneWidget);
+    });
+
+    testWidgets('an empty script and a camera that fails to start', (tester) async {
+      final f = Fakes();
+      await _pump(tester, f, TeleprompterScreen(script: _script(noBeats: true)));
+      expect(find.text('Nothing to read yet'), findsOneWidget);
+      expect(f.recorder.opened, isEmpty);
+
+      final g = Fakes()..recorder.failOpen = true;
+      await _pump(tester, g, TeleprompterScreen(script: _script()));
+      expect(find.text("Camera didn't start"), findsOneWidget);
+      g.recorder.failOpen = false;
+      await tester.tap(find.byKey(const ValueKey('tp-action')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fake-preview')), findsOneWidget);
+    });
+
+    testWidgets('countdown, recording with timer and speed buttons, pause, stop, then save', (tester) async {
+      final f = Fakes();
+      await _pump(tester, f, TeleprompterScreen(script: _script()));
+      expect(find.byKey(const ValueKey('tp-text')), findsOneWidget);
+      expect(find.text('Speed 4'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('tp-faster')));
+      await tester.pump();
+      expect(find.text('Speed 5'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('tp-slower')));
+      await tester.tap(find.byKey(const ValueKey('tp-slower')));
+      await tester.pump();
+      expect(find.text('Speed 3'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('tp-switch')));
+      await tester.pumpAndSettle();
+      expect(f.recorder.opened, ['front', 'back']);
+
+      await tester.tap(find.byKey(const ValueKey('tp-record')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('tp-countdown')), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(f.recorder.calls, isEmpty, reason: 'not recording during the countdown');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(f.recorder.calls, ['start']);
+      expect(find.byKey(const ValueKey('tp-rec')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('REC 0:02'), findsOneWidget);
+      expect(
+        tester.widget<InkWell>(find.byKey(const ValueKey('tp-switch'))).onTap,
+        isNull,
+        reason: "the camera can't be switched while recording",
+      );
+
+      await tester.tap(find.byKey(const ValueKey('tp-pause')));
+      await tester.pump();
+      expect(find.textContaining('Paused'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('tp-pause')));
+      await tester.pump();
+      expect(f.recorder.calls, ['start', 'pause', 'resume']);
+
+      await tester.tap(find.byKey(const ValueKey('tp-stop')));
+      await tester.pumpAndSettle();
+      expect(find.text('Review your take'), findsOneWidget);
+      expect(find.textContaining('0:42 · 1080×1920 · 3.0 MB'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('rv-save')));
+      await tester.pumpAndSettle();
+      expect(f.store.videos['s1'], isNotNull);
+      expect(find.text('Saved on this phone, linked to this Reel.'), findsOneWidget);
+      expect(f.store.saved.speed, 30, reason: 'speed remembered');
+    });
+
+    testWidgets('the countdown can be cancelled and practice scrolls without recording', (tester) async {
+      final f = Fakes();
+      await _pump(tester, f, TeleprompterScreen(script: _script()));
+      await tester.tap(find.byKey(const ValueKey('tp-practice')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(f.recorder.calls, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('tp-practice')));
+      await tester.tap(find.byKey(const ValueKey('tp-record')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('tp-cancel')));
+      await tester.pump(const Duration(seconds: 4));
+      expect(f.recorder.calls, isEmpty);
+      expect(find.byKey(const ValueKey('tp-record')), findsOneWidget);
+    });
+
+    testWidgets('settings: text size, darkness, position and mirror; landscape fits', (tester) async {
+      final f = Fakes();
+      await _pump(tester, f, TeleprompterScreen(script: _script()), size: const Size(900, 430));
+      expect(find.byKey(const ValueKey('tp-record')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('tp-settings')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bottom'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('tp-mirror')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('tp-mirror')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('tp-mirror'))).value, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Review', () {
+    Future<Fakes> openTake(WidgetTester tester) async {
+      final f = Fakes();
+      await _pump(
+        tester,
+        f,
+        Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () async {
+                  final r = await Navigator.of(context).push<ReviewResult>(
+                    MaterialPageRoute(
+                      builder: (_) => ReelReviewScreen(
+                        script: _script(),
+                        take: const RecordedTake(path: '/cache/R.mp4'),
+                      ),
+                    ),
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('result: ${r?.name}')));
+                  }
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      return f;
+    }
+
+    testWidgets('discarding an unsaved take asks first', (tester) async {
+      final f = await openTake(tester);
+      await tester.tap(find.byKey(const ValueKey('rv-retake')));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard this take?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(f.store.discarded, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('rv-back')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rv-confirm')));
+      await tester.pumpAndSettle();
+      expect(f.store.discarded, ['/cache/R.mp4']);
+      expect(find.text('result: backToReel'), findsOneWidget);
+    });
+
+    testWidgets('share saves first; cancelled or failed sharing keeps the video', (tester) async {
+      final f = await openTake(tester);
+      f.sharer.outcome = ShareOutcome.dismissed;
+      await tester.tap(find.byKey(const ValueKey('rv-share')));
+      await tester.pumpAndSettle();
+      expect(f.store.videos['s1'], isNotNull, reason: 'saved before sharing');
+      expect(f.sharer.shared.single.$1, '/private/reels/s1.mp4');
+      expect(find.text('Share cancelled. Your video stays saved here.'), findsOneWidget);
+      f.sharer.fail = true;
+      await tester.tap(find.byKey(const ValueKey('rv-share')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining("Couldn't share the video"), findsOneWidget);
+      expect(f.store.videos['s1'], isNotNull);
+    });
+
+    testWidgets('a storage failure keeps the take, and replacing a saved video asks first', (tester) async {
+      final f = await openTake(tester);
+      f.store.failSave = true;
+      await tester.tap(find.byKey(const ValueKey('rv-save')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Free up some space'), findsOneWidget);
+      expect(f.store.discarded, isEmpty);
+      f.store.failSave = false;
+      f.store.videos['s1'] = ReelVideo(
+        scriptId: 's1',
+        path: '/private/reels/old.mp4',
+        createdAt: DateTime(2026, 12, 1),
+      );
+      await tester.tap(find.byKey(const ValueKey('rv-save')));
+      await tester.pumpAndSettle();
+      expect(find.text('Replace your saved video?'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('rv-confirm')));
+      await tester.pumpAndSettle();
+      expect(f.store.videos['s1']!.path, '/private/reels/s1.mp4');
+    });
+  });
+}

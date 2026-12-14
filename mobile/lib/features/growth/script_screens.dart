@@ -12,6 +12,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
 import 'free_guide_card.dart';
 import 'guard_banner.dart';
+import 'reels/reel_workspace.dart';
 
 const hookNames = {
   'trending_news': 'Trending news',
@@ -183,6 +184,7 @@ class ScriptScreen extends ConsumerStatefulWidget {
 }
 
 class _ScriptScreenState extends ConsumerState<ScriptScreen> {
+  final _sayKey = GlobalKey();
   GrowthScript? _s;
   Object? _loadError;
   bool _busy = false;
@@ -336,6 +338,14 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
             ],
           ),
           const SizedBox(height: 12),
+          ReelWorkspaceCard(
+            script: s,
+            onEditScript: () {
+              final c = _sayKey.currentContext;
+              if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 300));
+            },
+          ),
+          const SizedBox(height: 12),
           GuardBanner(result: s.guard, dismissed: _dismissed, onDismiss: (w) => setState(() => _dismissed.add(w.rule))),
           if (s.approved) ...[
             const NoticeBanner(
@@ -370,7 +380,7 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text('What you say', style: AppText.label),
+          Text('What you say', key: _sayKey, style: AppText.label),
           const SizedBox(height: 8),
           for (final (i, b) in s.beats.indexed) ...[
             Text(
