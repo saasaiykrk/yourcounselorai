@@ -24,7 +24,8 @@ def wants_html(accept: str, fmt: str | None) -> bool:
 
 def checks(info: dict, database: bool | None) -> list[tuple[str, str, str]]:
     """(name, state, detail); state is ok · warn · bad · off."""
-    provider = "Google Gemini" if info.get("model_provider") == "gemini" else "Anthropic Claude"
+    # The model in use (the admin may have switched it), not the server's default provider.
+    provider = "Google Gemini" if str(info.get("model") or "").startswith("gemini") else "Anthropic Claude"
     rows = [
         ("Server", "ok", "Running"),
         ("Database", "off" if database is None else "ok" if database else "bad",

@@ -35,7 +35,7 @@ class FakeModel:
         self.answers, self.calls = list(answers), []
 
     def run_structured(self, system, user, schema, max_tokens=2000):
-        self.calls.append({"system": system, "user": json.loads(user), "schema": schema})
+        self.calls.append({"system": system, "user": json.loads(user), "schema": schema, "max_tokens": max_tokens})
         return self.answers.pop(0), {"input_tokens": 100, "output_tokens": 50}
 
 
@@ -140,6 +140,27 @@ class ProduceTests(Base):
         self.assertEqual((g.output, g.attempts), (GOOD, 1))
         self.assertTrue(core.score_passes(g.score))
         self.assertEqual(len(self.model.calls), 2)
+
+    def test_the_grader_has_room_for_a_thinking_model(self):
+        # Gemini 3.x counts its thinking in the output limit: at 1,500 the grader's answer was cut off live.
+        self.produce(self.ai(GOOD, score(9)))
+        self.assertGreaterEqual(self.model.calls[1]["max_tokens"], core.GRADER_MAX_TOKENS)
+        self.assertGreaterEqual(core.GRADER_MAX_TOKENS, 4000)
+        self.assertGreaterEqual(self.model.calls[0]["max_tokens"], 8000, "a 2-page guide plus thinking fits")
+
+    def test_a_provider_error_is_logged_with_its_reason_but_no_content(self):
+        class Refusing(FakeModel):
+            def run_structured(self, system, user, schema, max_tokens=2000):
+                raise RuntimeError("Gemini 400: Request contains an invalid argument.")
+        ai = core.GrowthAI(Refusing(), log=self.log.append)
+        with self.assertLogs("app.growth.core", level="WARNING") as cm:
+            with self.assertRaises(core.GrowthAIError):
+                ai.generate("script-engine", {"topic": "worry"}, "test", brand=BRAND)
+        line = " ".join(cm.output)
+        self.assertIn("Gemini 400: Request contains an invalid argument.", line)
+        self.assertIn("script-engine", line)
+        self.assertNotIn("worry", line, "never the inputs")
+        self.assertEqual(self.log[-1]["error"], "RuntimeError")
 
     def test_stops_after_two_retries_and_keeps_the_best(self):
         a, b, c = ({**GOOD, "spoken": f"Version {n}."} for n in "abc")

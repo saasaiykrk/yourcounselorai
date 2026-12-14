@@ -18,6 +18,7 @@ Rules that hold here:
 from __future__ import annotations
 
 import json
+import logging
 import pathlib
 import re
 import time
@@ -27,6 +28,12 @@ from functools import lru_cache
 
 from .. import deid
 from . import crisis, guard
+
+LOG = logging.getLogger(__name__)
+# Room for the grader's answer. Thinking models (Gemini 3.x) count their thinking in the same limit: at 1,500 the
+# answer was cut off live (15 Dec 2026). A limit is a ceiling, not a charge.
+GRADER_MAX_TOKENS = 6000
+GENERATE_MAX_TOKENS = 8000      # scripts and 2-page guides, with the same room for thinking
 
 RULES = pathlib.Path(__file__).resolve().parent / "rules"
 MAX_RETRIES = 2                       # after the first generation (kit P1-02)
@@ -231,10 +238,13 @@ class GrowthAI:
         try:
             raw, usage = self.model.run_structured(sys_arg, json.dumps(user, ensure_ascii=False), api,
                                                    max_tokens=max_tokens)
-        except Exception:  # noqa: BLE001 - provider errors become one clear message
+        except Exception as e:  # noqa: BLE001 - provider errors become one clear message
             raw, usage = None, {}
+            # The provider's own error (status and reason), for the server log only: never the inputs or output.
+            LOG.warning("growth AI call failed: skill=%s model=%s %s: %s", sk.name, model_id, type(e).__name__,
+                        str(e)[:300])
             self.log({"clinician_id": cid, "skill": sk.name, "skill_version": sk.version, "model": model_id,
-                      "ok": False, "input_tokens": 0, "output_tokens": 0,
+                      "ok": False, "input_tokens": 0, "output_tokens": 0, "error": type(e).__name__,
                       "latency_ms": int((self.clock() - started) * 1000)})
             raise GrowthAIError("The writing service didn't answer. Please try again in a minute.")
         self.log({"clinician_id": cid, "skill": sk.name, "skill_version": sk.version, "model": model_id,
@@ -244,7 +254,7 @@ class GrowthAI:
         return raw
 
     def generate(self, skill_name: str, inputs: dict, schema_name: str, *, brand: dict, cid=None,
-                 max_tokens: int = 4000) -> dict:
+                 max_tokens: int = GENERATE_MAX_TOKENS) -> dict:
         """One answer matching the kit schema. An unusable answer (no JSON, or the schema's rules broken) is
         repaired once with the problems listed; then GrowthAIError."""
         sk, s = skill(skill_name), schema(schema_name)
@@ -282,7 +292,7 @@ class GrowthAI:
                 fix = ([f"{f.message} {f.fix}" for f in checked.blocks] + extra)[:5]
                 continue
             score = self.generate(grader_name, {"output": out, "inputs": inputs}, "score", brand=brand, cid=cid,
-                                  max_tokens=1500)
+                                  max_tokens=GRADER_MAX_TOKENS)
             gen = Generation(out, score, checked.to_json(), attempt + 1, sk.version, guard.rules()["version"])
             if best is None or _average(score) > _average(best.score):
                 best = gen
