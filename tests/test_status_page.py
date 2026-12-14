@@ -36,6 +36,13 @@ class PageTests(unittest.TestCase):
         self.assertNotIn("db.example", page, "no hosts on the page")
         self.assertNotIn("abc", page, "no prompt hash on the page")
 
+    def test_the_provider_follows_the_model_in_use_not_the_server_default(self):
+        # The admin switched to Gemini while the server's own default stays Anthropic.
+        page = status_page.render({**LIVE, "model_provider": "anthropic"}, True)
+        self.assertIn("gemini-3.8-flash (Google Gemini)", page)
+        page = status_page.render({**LIVE, "model": "claude-opus-5-5", "model_provider": "gemini"}, True)
+        self.assertIn("claude-opus-5-5 (Anthropic Claude)", page)
+
     def test_problems_and_warnings_say_so(self):
         self.assertIn("Something is not working", status_page.render(LIVE, False))
         self.assertIn("Not answering", status_page.render(LIVE, False))
