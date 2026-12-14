@@ -160,7 +160,8 @@ ThemeData buildAppTheme() {
       height: 68,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
-          fontSize: 12,
+          fontSize: 10.5, // six tabs: "Knowledge" stays on one line on small phones
+          letterSpacing: 0,
           fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
           color: states.contains(WidgetState.selected) ? AppColors.royalPurple : AppColors.muted,
         ),

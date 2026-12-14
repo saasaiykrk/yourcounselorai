@@ -129,6 +129,20 @@ def from_api(value, s: dict):
 _TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
 
 
+def fit_lengths(value, s: dict):
+    """A copy of `value` with every string longer than its schema's maxLength shortened at a word boundary."""
+    if isinstance(value, str) and "maxLength" in s and len(value) > s["maxLength"]:
+        cut = value[: s["maxLength"]].rstrip()
+        head = cut.rsplit(" ", 1)[0] if " " in cut else cut
+        return head.rstrip(" ,;:-–—")
+    if isinstance(value, list) and isinstance(s.get("items"), dict):
+        return [fit_lengths(v, s["items"]) for v in value]
+    if isinstance(value, dict):
+        props = s.get("properties") or {}
+        return {k: fit_lengths(v, props[k]) if k in props else v for k, v in value.items()}
+    return value
+
+
 def validate(value, s: dict, path: str = "$") -> list[str]:
     """The kit schema's rules this file relies on (draft-07 subset): type, required, properties,
     additionalProperties, items, enum, min/maxItems, min/maxLength, pattern, minimum/maximum. Returns problems."""
@@ -274,6 +288,10 @@ class GrowthAI:
                 ". Where a text is too long, rewrite it shorter than the limit; don't cut words off."]}
         LOG.warning("growth AI answer unusable: skill=%s schema=%s problems=%s", skill_name, schema_name,
                     "; ".join(problems[:8])[:600])
+        if out is not None and all(" longer than " in p for p in problems):
+            fitted = fit_lengths(out, s)            # only too long: shorten at a word boundary rather than fail
+            if not validate(fitted, s):
+                return fitted
         raise GrowthAIError("The draft couldn't be prepared this time. Please try again.")
 
     def produce(self, skill_name: str, grader_name: str, inputs: dict, schema_name: str, *, kind: str,

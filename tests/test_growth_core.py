@@ -115,6 +115,12 @@ class GenerateTests(Base):
                                      "latency_ms": self.log[0]["latency_ms"]}])
         self.assertNotIn("worry", json.dumps(self.log), "never the text")
 
+    def test_text_still_too_long_after_the_repairs_is_shortened_not_lost(self):
+        s = {"type": "object", "properties": {"a": {"type": "string", "maxLength": 12},
+                                              "b": {"type": "array", "items": {"type": "string", "maxLength": 5}}}}
+        self.assertEqual(core.fit_lengths({"a": "one two three four", "b": ["abc", "abcdef ghi"]}, s),
+                         {"a": "one two", "b": ["abc", "abcde"]})
+
     def test_unusable_answer_is_repaired_twice(self):
         # Live, Gemini overshot the guide's length limits twice in a row: a second repair round, then a clear error.
         out = self.ai(None, {**GOOD, "keyword": "calm"}, {**GOOD, "keyword": "calm"}, GOOD)
