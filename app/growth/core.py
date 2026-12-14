@@ -291,8 +291,16 @@ class GrowthAI:
             if checked.block or extra:
                 fix = ([f"{f.message} {f.fix}" for f in checked.blocks] + extra)[:5]
                 continue
-            score = self.generate(grader_name, {"output": out, "inputs": inputs}, "score", brand=brand, cid=cid,
-                                  max_tokens=GRADER_MAX_TOKENS)
+            try:
+                score = self.generate(grader_name, {"output": out, "inputs": inputs}, "score", brand=brand, cid=cid,
+                                      max_tokens=GRADER_MAX_TOKENS)
+            except GrowthAIError:
+                # The quality check couldn't run (provider refused or failed). The draft already passed the Ethics
+                # Guard and the counsellor reviews it before approving: keep the best graded version so far, or this
+                # one without a score, rather than lose a finished draft.
+                if best is None:
+                    best = Generation(out, None, checked.to_json(), attempt + 1, sk.version, guard.rules()["version"])
+                break
             gen = Generation(out, score, checked.to_json(), attempt + 1, sk.version, guard.rules()["version"])
             if best is None or _average(score) > _average(best.score):
                 best = gen

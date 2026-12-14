@@ -162,6 +162,16 @@ class ProduceTests(Base):
         self.assertNotIn("worry", line, "never the inputs")
         self.assertEqual(self.log[-1]["error"], "RuntimeError")
 
+    def test_a_failed_quality_check_keeps_the_finished_draft(self):
+        # Live, Google refused the grader's call while the script itself was written: the draft is kept.
+        g = self.produce(self.ai(GOOD, None, None))
+        self.assertEqual((g.output, g.score), (GOOD, None), "kept without a score")
+        later = {**GOOD, "spoken": "Version b."}
+        g = self.produce(self.ai(GOOD, score(5), later, None, None))
+        self.assertEqual(g.output, GOOD, "the graded draft from the first round, not the ungraded second one")
+        self.assertIsNotNone(g.score)
+        self.assertLess(core._average(g.score), core.PASS_AVERAGE)
+
     def test_stops_after_two_retries_and_keeps_the_best(self):
         a, b, c = ({**GOOD, "spoken": f"Version {n}."} for n in "abc")
         g = self.produce(self.ai(a, score(8, 6), b, score(9, 7), c, score(8, 5)))
