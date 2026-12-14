@@ -53,7 +53,7 @@ class BillingDbTests(unittest.TestCase):
         e1 = billing_db.fulfil(o["id"], p, self.cfg)
         e2 = billing_db.fulfil(o["id"], p, self.cfg)                # webhook after the checkout callback
         self.assertEqual(e1["id"], e2["id"])
-        self.assertEqual(billing_db.balance(self.cid), {"any": 0, "guided": 10, "direct": 0},
+        self.assertEqual(billing_db.balance(self.cid), {"any": 0, "guided": 10, "direct": 0, "growth": 0},
                          "Scale's reports are AI-Guided only")
         grants = [r for r in billing_db.ledger(self.cid) if r["kind"] == "grant"]
         self.assertEqual(len(grants), 1)
@@ -182,7 +182,7 @@ class BillingDbTests(unittest.TestCase):
         billing_db.plan_features(self.cid, self.cfg)                  # the free months start
         billing_db.fulfil(self.order("practice")["id"], pay(), self.cfg)
         self.assertEqual(billing_db.plan_features(self.cid, self.cfg)["features"],
-                         {"library", "pdf", "booking", "appointments"})
+                         {"library", "pdf", "booking", "appointments", "growth_packs"})
         o = self.order("scale")
         billing_db.fulfil(o["id"], pay(), self.cfg)
         self.assertTrue(billing_db.scale_active(self.cid))
@@ -258,7 +258,7 @@ class BillingDbTests(unittest.TestCase):
         failed = self.order("byok_scale")
         billing_db.mark_order(failed["id"], "failed", pay(), "card declined")
         self.order("per_report", "guided")                           # left pending
-        rev = {r["plan"]: r for r in billing_db.revenue()["by_plan"]}
+        rev = {r["plan"]: r for r in billing_db.revenue()["by_plan"] if r["currency"] == "INR"}
         self.assertGreaterEqual(rev["practice"]["collected"], 599900)
         self.assertEqual(rev["byok_scale"]["collected"] if "byok_scale" in rev else 0,
                          sum(r["amount"] for r in billing_db.admin_orders("paid", "byok_scale", None)) or 0)

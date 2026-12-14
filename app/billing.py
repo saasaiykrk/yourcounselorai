@@ -17,6 +17,10 @@ Pricing plans and report entitlements: the rules, with no web or database code.
   * Outside India: a clinician whose registered mobile number is not +91 pays in US dollars, every price
     converted from ₹ at the admin's rate (usd_rate, ₹ per $1) and rounded up to the next $x.99. A rate of 0
     (the default) keeps everyone on ₹.
+  * Growth Studio ("growth"): Scale and BYOK Scale get one free script a day (India time; no carry-over).
+    More, on Practice, BYOK Scale or Scale, come from a Growth pack ("growth_pack": 50 credits for ₹1,000,
+    valid 365 days by default). One credit = one new script with its free guide, or one AI remake. Learn has
+    no Growth Studio.
   * A single print ("print") unlocks Print / Save as PDF for one education page for a few hours
     (24 by default). It is bought from that page, not from the plans list, and gives no credits.
 """
@@ -26,13 +30,14 @@ import copy
 import math
 from dataclasses import dataclass
 
-PLANS = ("per_report", "learn", "practice", "byok_scale", "scale", "print")
+PLANS = ("per_report", "learn", "practice", "byok_scale", "scale", "print", "growth_pack")
 TIERS = ("learn", "practice", "byok_scale", "scale")          # bought by the month or the year
 LISTED_PLANS = ("per_report",) + TIERS                         # on the app's plans screen
 RETIRED_PLANS = ("sub_30", "sub_50", "byok")                   # kept in old orders; never sold again
 PERIODS = ("month", "year")
 MAX_PRINT_HOURS = 24 * 7
 REPORT_TYPES = ("guided", "direct")
+CREDIT_TYPES = REPORT_TYPES + ("growth",)   # what a credit can pay for
 CURRENCIES = ("INR",)
 MAX_PRICE = 10_000_000        # ₹1,00,000 in paise: a typo guard, not a business limit
 MAX_REPORTS = 10_000
@@ -43,14 +48,14 @@ TEXT_LIMITS = {"name": 60, "description": 400, "feature": 120, "instructions": 1
 # What each plan unlocks. Fixed in code (the admin edits names, prices and periods, not what a plan is).
 FEATURES = {
     "learn": ("library",),
-    "practice": ("library", "pdf", "booking", "appointments"),
-    "byok_scale": ("library", "pdf", "booking", "appointments", "guided_own_key"),
-    "scale": ("library", "pdf", "booking", "appointments", "guided_included"),
+    "practice": ("library", "pdf", "booking", "appointments", "growth_packs"),
+    "byok_scale": ("library", "pdf", "booking", "appointments", "guided_own_key", "growth_packs", "growth_daily"),
+    "scale": ("library", "pdf", "booking", "appointments", "guided_included", "growth_packs", "growth_daily"),
 }
 ALL_FEATURES = frozenset(f for fs in FEATURES.values() for f in fs)
 FEATURE_ROWS = (("library", "Full practice library"), ("pdf", "PDF downloads with your name"),
                 ("booking", "Your booking page with your name and number"), ("appointments", "Appointments in the app"),
-                ("guided", "AI-Guided Case Taking"))
+                ("guided", "AI-Guided Case Taking"), ("growth", "Growth Studio (reel scripts and free guides)"))
 
 
 def _tier(order: int, name: str, price_month: int, price_year: int, was_year: int = 0, **extra) -> dict:
@@ -84,6 +89,11 @@ DEFAULT_CONFIG: dict = {
                   "description": "Print or save this page as a PDF as often as you need for 24 hours.",
                   "features": ["One page", "Print and save as PDF", "24 hours"],
                   "price": 4900, "hours": 24},
+        "growth_pack": {"enabled": True, "visible": True, "order": 7,
+                        "name": "Growth Studio credits",
+                        "description": "Each credit writes one reel script with its free guide, or one AI remake.",
+                        "features": ["Valid for 12 months"],
+                        "price": 100000, "credits": 50, "days": 365},
     },
 }
 
@@ -191,6 +201,10 @@ def validate(cfg: dict) -> dict:
         elif name == "print":
             _money(problems, "print.price", merged["price"])
             _positive(problems, "print.hours", merged["hours"], MAX_PRINT_HOURS)
+        elif name == "growth_pack":
+            _money(problems, "growth_pack.price", merged["price"])
+            _positive(problems, "growth_pack.credits", merged["credits"], MAX_REPORTS)
+            _positive(problems, "growth_pack.days", merged["days"], MAX_DAYS)
         else:
             _text(problems, f"{name}.badge", merged["badge"], TEXT_LIMITS["badge"], required=False)
             for k in ("price_month", "price_year", "was_month", "was_year"):
@@ -289,7 +303,7 @@ def in_currency(cfg: dict, currency: str) -> dict:
     for name, p in out["plans"].items():
         if name == "per_report":
             p["prices"] = {t: usd_price(v, rate) for t, v in p["prices"].items()}
-        elif name == "print":
+        elif name in ("print", "growth_pack"):
             p["price"] = usd_price(p["price"], rate)
         elif name in TIERS:
             for per in PERIODS:
@@ -304,6 +318,12 @@ def in_currency(cfg: dict, currency: str) -> dict:
 def feature_text(cfg: dict, plan: str, key: str) -> str | None:
     """One cell of the plans table: what this plan gives for this row, or None for "Not included"."""
     have = FEATURES[plan]
+    if key == "growth":
+        g = cfg["plans"]["growth_pack"]
+        pack = f"{g['credits']} for {money(g['price'], cfg['currency'])}" if g["enabled"] else None
+        if "growth_daily" in have:
+            return "1 free script a day" + (f" · {pack}" if pack else "")
+        return f"Buy {pack}" if pack and "growth_packs" in have else None
     if key != "guided":
         return "Included" if key in have else None
     if "guided_own_key" in have:
@@ -392,6 +412,10 @@ def price_for(cfg: dict, plan: str, report_type: str | None, item: str | None = 
         if report_type is not None or not item:
             raise NotPurchasable("choose the page to print")
         return Price(plan, None, p["price"], cfg["currency"], 0, None, item)
+    if plan == "growth_pack":
+        if report_type not in (None, "growth") or item is not None:
+            raise NotPurchasable("a Growth pack is Growth Studio credits")
+        return Price(plan, "growth", p["price"], cfg["currency"], p["credits"], p["days"])
     if item is not None:
         raise NotPurchasable("a page is only for a single print")
     if report_type not in REPORT_TYPES:

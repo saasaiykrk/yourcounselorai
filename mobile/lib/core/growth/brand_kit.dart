@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../api/api_client.dart';
 import '../api/api_exceptions.dart';
+import 'credits.dart';
 import 'scripts.dart';
 import 'topics.dart';
 
@@ -169,6 +170,9 @@ double contrastWithWhite(String hex) {
 abstract interface class GrowthRepository {
   Future<BrandKit> brandKit();
 
+  /// Today's free script (Scale), Growth credits left and the pack on sale (GET /v1/growth/credits).
+  Future<GrowthCredits> credits();
+
   /// Saves any of the fields (empty values clear them). Throws BillingRefused with the server's message when a
   /// field is refused.
   Future<BrandKit> saveBrandKit(Map<String, dynamic> changes);
@@ -246,6 +250,9 @@ class ApiGrowthRepository implements GrowthRepository {
 
   @override
   Future<BrandKit> brandKit() async => BrandKit.fromJson(await _api.growthBrandKit());
+
+  @override
+  Future<GrowthCredits> credits() async => GrowthCredits.fromJson(await _api.growth('GET', 'credits'));
 
   @override
   Future<BrandKit> saveBrandKit(Map<String, dynamic> changes) async =>
@@ -378,6 +385,10 @@ class ApiGrowthRepository implements GrowthRepository {
 class PreviewGrowthRepository implements GrowthRepository {
   final Map<String, dynamic> _fields = {};
   final Map<String, Uint8List> _images = {};
+
+  /// Plans off in the preview: Growth Studio is free.
+  @override
+  Future<GrowthCredits> credits() async => const GrowthCredits();
 
   static const _required = [
     'display_name',

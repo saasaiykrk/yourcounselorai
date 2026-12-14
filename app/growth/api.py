@@ -52,8 +52,9 @@ def kit_view(row: dict) -> dict:
             "warnings": brand.warnings(kit)}
 
 
-def install(app, store, verified_clinician, admin, normalize_phone: Callable[[str], "str | None"]):
-    """Adds the routes. Returns `brand_kit_required`, the dependency later Growth Studio routes use."""
+def install(app, store, verified_clinician, admin, normalize_phone: Callable[[str], "str | None"], credits=None):
+    """Adds the routes. Returns `brand_kit_required`, the dependency later Growth Studio routes use. `credits`
+    (app/growth/credits.py) answers GET /v1/growth/credits."""
     from fastapi import Depends, HTTPException
     from fastapi.responses import Response
     from pydantic import BaseModel, ConfigDict
@@ -97,6 +98,12 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
                                       "message": "Finish your Brand Kit first: " +
                                                  ", ".join(brand.LABELS.get(g, g) for g in gaps) + "."})
         return {**c, "brand_kit": row["kit"]}
+
+    @app.get("/v1/growth/credits")
+    def growth_credits(c: dict = Depends(counsellor)):
+        """Today's free script (Scale, BYOK Scale), Growth credits left and the pack on sale. Learn: locked."""
+        from .credits import Free
+        return (credits or Free()).status(c)
 
     @app.get("/v1/growth/brand-kit")
     def brand_kit(c: dict = Depends(counsellor)):

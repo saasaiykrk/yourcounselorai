@@ -504,6 +504,101 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual(r.status_code, 402, "Scale's reports are AI-Guided only")
         self.assertEqual((r.json()["detail"]["plan"], r.json()["detail"]["price"]), ("per_report", 9900))
 
+    # --- Growth Studio credits (P1-14) --------------------------------------------------------------
+    def grow(self):
+        """One Growth generation through the billing service: the Funding, or the HTTPException it raised."""
+        c = {**db.get_clinician(self.cid), "id": self.cid}
+        try:
+            return main.BILLING.growth_authorize(c, "growth-" + uuid.uuid4().hex)
+        except main.HTTPException as e:
+            return e
+
+    def growth_status(self):
+        main.GROWTH.set_enabled(True, self.admin_id)
+        self.addCleanup(main.GROWTH.set_enabled, False, self.admin_id)
+        r = self.client.get("/v1/growth/credits")
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def settle(self, f, ok):
+        main.BILLING.growth_settle({"id": self.cid}, f, ok)
+
+    def test_growth_is_free_while_pricing_is_off(self):
+        self.assertEqual(self.grow().kind, "free")
+        self.assertFalse(main.BILLING.growth_status({"id": self.cid})["pricing"])
+
+    def test_learn_has_no_growth_studio_and_cannot_buy_packs(self):
+        self.configure({"enabled": True})                      # Learn's free months start on the first check
+        e = self.grow()
+        self.assertEqual((e.status_code, e.detail["error"], e.detail["feature"]), (402, "plan_required", "growth"))
+        self.assertIn("Scale", e.detail["message"])
+        self.assertTrue(main.BILLING.growth_status({"id": self.cid})["locked"])
+        r = self.client.post("/v1/billing/orders", json={"plan": "growth_pack"})
+        self.assertEqual(r.status_code, 402, "Learn can't buy Growth credits")
+
+    def test_practice_buys_a_pack_of_fifty_for_a_year_and_spends_one_per_script(self):
+        self.configure({"enabled": True})
+        self.paid(self.buy("practice"))
+        e = self.grow()
+        self.assertEqual((e.status_code, e.detail["error"], e.detail["plan"], e.detail["price"], e.detail["credits"]),
+                         (402, "payment_required", "growth_pack", 100000, 50), "no free script on Practice")
+        o = self.buy("growth_pack")
+        self.assertEqual(o["order"]["amount"], 100000)
+        self.assertIn("50 credits", o["checkout"]["description"])
+        self.paid(o)
+        self.assertEqual(self.balance()["growth"], 50)
+        self.assertEqual((self.balance()["guided"], self.balance()["any"]), (0, 0), "Growth credits are only for Growth")
+        ent = next(e for e in billing_db.entitlements(self.cid) if e["plan"] == "growth_pack")
+        self.assertEqual((ent["expires_at"] - ent["starts_at"]).days, 365)
+        f = self.grow()
+        self.assertEqual((f.kind, f.reserved), ("credit", True))
+        self.settle(f, True)
+        f = self.grow()
+        self.settle(f, False)                                 # the AI failed: given back
+        self.assertEqual(self.balance()["growth"], 49)
+        st = self.growth_status()
+        self.assertEqual((st["daily"], st["credits"], st["locked"]), (False, 49, False))
+
+    def test_scale_gets_one_free_script_a_day_that_does_not_carry_over(self):
+        self.configure({"enabled": True})
+        self.paid(self.buy("scale"))
+        self.assertEqual(self.growth_status()["message"], "Today's free script is ready to use.")
+        f = self.grow()
+        self.assertEqual(f.kind, "daily")
+        self.settle(f, True)
+        self.assertTrue(self.growth_status()["daily_used"])
+        e = self.grow()
+        self.assertEqual((e.status_code, e.detail["plan"]), (402, "growth_pack"))
+        self.assertIn("used today's free script", e.detail["message"])
+        billing_db.admin_grant(self.cid, "growth_pack", self.admin_id, "test", main.BILLING.config()[1], 2, None)
+        self.assertEqual(self.grow().kind, "credit", "after the free one, pack credits")
+        # Tomorrow (India time) there is a new free script; yesterday's unused one is gone, not added.
+        _sql_exec("update growth_daily_use set day = day - 1 where clinician_id=%s", self.cid)
+        self.assertFalse(self.growth_status()["daily_used"])
+        self.assertEqual(self.grow().kind, "daily")
+        self.assertEqual(self.grow().kind, "credit")
+
+    def test_a_failed_free_script_can_be_used_again_the_same_day(self):
+        self.configure({"enabled": True})
+        billing_db.admin_grant(self.cid, "byok_scale", self.admin_id, "test", main.BILLING.config()[1], None, 30)
+        f = self.grow()
+        self.assertEqual(f.kind, "daily", "BYOK Scale gets the free script a day too")
+        self.settle(f, False)
+        self.assertFalse(self.growth_status()["daily_used"])
+        self.assertEqual(self.grow().kind, "daily")
+
+    def test_an_admin_gives_growth_credits(self):
+        self.configure({"enabled": True})
+        self.who = self.admin_id
+        r = self.client.post(f"/v1/admin/billing/users/{self.cid}/grant", json={"plan": "growth_pack", "reason": "beta"})
+        self.assertEqual(r.status_code, 422, "how many credits")
+        r = self.client.post(f"/v1/admin/billing/users/{self.cid}/grant",
+                             json={"plan": "growth_pack", "credits": 5, "days": 30, "reason": "beta tester"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.balance()["growth"], 5)
+        self.who = self.cid
+        self.assertEqual(self.grow().kind, "credit", "credits work whatever the plan, even on Learn")
+
     # --- own Anthropic key (BYOK Scale) ------------------------------------------------------------
     def byok_on(self, plan=True):
         self.configure({"enabled": True})

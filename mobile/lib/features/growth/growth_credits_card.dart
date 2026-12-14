@@ -1,0 +1,188 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/api/api_exceptions.dart';
+import '../../core/api/billing_models.dart';
+import '../../core/billing/purchase.dart';
+import '../../core/growth/credits.dart';
+import '../../core/providers.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/surfaces.dart';
+
+/// Growth Studio's credits on its home screen: today's free script (Scale, BYOK Scale), credits left, the pack
+/// to buy; on Learn, what Growth Studio needs. Hidden while plans are off (everything is free then).
+class GrowthCreditsCard extends ConsumerWidget {
+  const GrowthCreditsCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final credits = ref.watch(growthCreditsProvider).value;
+    if (credits == null || !credits.pricing) return const SizedBox.shrink();
+    final offer = credits.offer;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: AppCard(
+        key: const ValueKey('growth-credits'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  credits.locked ? Icons.lock_outline : Icons.auto_awesome,
+                  color: credits.locked ? AppColors.muted : AppColors.royalPurple,
+                ),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('Your scripts', style: AppText.label)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (credits.daily)
+              _Line(
+                key: const ValueKey('growth-daily'),
+                done: credits.dailyUsed,
+                text: credits.dailyUsed ? "Today's free script: used" : "Today's free script: ready",
+              ),
+            if (!credits.locked)
+              _Line(
+                key: const ValueKey('growth-left'),
+                done: credits.credits == 0,
+                text: 'Growth credits: ${credits.credits} left',
+              ),
+            if (credits.locked) Text(credits.message ?? '', style: AppText.caption),
+            const SizedBox(height: 12),
+            if (credits.locked)
+              OutlinedButton(
+                key: const ValueKey('growth-see-plans'),
+                onPressed: () => context.push('/pricing'),
+                child: const Text('See plans'),
+              )
+            else if (offer != null)
+              OutlinedButton(
+                key: const ValueKey('growth-buy'),
+                onPressed: () => buyGrowthCredits(context, ref),
+                child: Text('Buy ${offer.credits} credits · ${formatMoney(offer.price, offer.currency)}'),
+              ),
+            if (!credits.locked && offer != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                'One credit = one new script with its free guide, or one AI remake. Valid ${offer.validity}.',
+                style: AppText.caption,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Line extends StatelessWidget {
+  const _Line({super.key, required this.done, required this.text});
+
+  final bool done;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Row(
+      children: [
+        Icon(
+          done ? Icons.radio_button_unchecked : Icons.check_circle_rounded,
+          size: 18,
+          color: done ? AppColors.muted : AppColors.checkInk,
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text, style: AppText.body)),
+      ],
+    ),
+  );
+}
+
+/// Buys a Growth pack (Razorpay). True once the SERVER has confirmed the payment.
+Future<bool> buyGrowthCredits(BuildContext context, WidgetRef ref) async {
+  final flow = PurchaseFlow(ref.read(billingRepositoryProvider), ref.read(paymentGatewayProvider));
+  final outcome = await flow.buy(plan: 'growth_pack');
+  ref.invalidate(growthCreditsProvider);
+  ref.invalidate(billingStatusProvider);
+  if (!context.mounted) return outcome is PurchaseDone;
+  final messenger = ScaffoldMessenger.of(context);
+  switch (outcome) {
+    case PurchaseDone():
+      messenger.showSnackBar(const SnackBar(content: Text('Payment received. Your Growth credits are ready.')));
+    case PurchaseCancelled():
+      messenger.showSnackBar(const SnackBar(content: Text('Payment cancelled. Nothing was charged.')));
+    case PurchasePending():
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Your payment is still being confirmed. You won't be charged twice.")),
+      );
+    case PurchaseFailed(:final message):
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+  return outcome is PurchaseDone;
+}
+
+/// True when [e] is Growth Studio saying "nothing to pay with" (402): no free script left and no credits, or Learn.
+bool isGrowthPayment(Object e) =>
+    (e is PaymentRequired && e.plan == 'growth_pack') || (e is PlanRequired && e.feature == 'growth');
+
+/// After a 402 from a Growth action: explains and offers the pack (or the plans, on Learn). True if bought.
+Future<bool> askForGrowthCredits(BuildContext context, WidgetRef ref, Object e) async {
+  final locked = e is PlanRequired;
+  final message = switch (e) {
+    PaymentRequired(:final message) => message,
+    PlanRequired(:final message) => message,
+    _ => '',
+  };
+  final offer = locked
+      ? null
+      : (await ref.read(growthRepositoryProvider).credits().catchError((_) => const GrowthCredits())).offer;
+  if (!context.mounted) return false;
+  final buy = await showModalBottomSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheet) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(locked ? 'Growth Studio is part of Scale' : 'Get more scripts', style: AppText.sectionTitle),
+            const SizedBox(height: 8),
+            Text(message, style: AppText.body),
+            if (offer != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                '${offer.credits} credits for ${formatMoney(offer.price, offer.currency)}, valid ${offer.validity}. '
+                'One credit = one new script with its free guide, or one AI remake. A failed one is given back.',
+                style: AppText.caption,
+              ),
+            ],
+            const SizedBox(height: 16),
+            if (offer != null)
+              FilledButton(
+                key: const ValueKey('growth-sheet-buy'),
+                onPressed: () => Navigator.pop(sheet, true),
+                child: Text('Buy ${offer.credits} credits · ${formatMoney(offer.price, offer.currency)}'),
+              ),
+            if (offer != null) const SizedBox(height: 8),
+            OutlinedButton(
+              key: const ValueKey('growth-sheet-plans'),
+              onPressed: () {
+                Navigator.pop(sheet, false);
+                context.push('/pricing');
+              },
+              child: const Text('See plans'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (buy != true || !context.mounted) return false;
+  return buyGrowthCredits(context, ref);
+}

@@ -58,7 +58,7 @@ class AccountScreen extends ConsumerWidget {
               if (me.value != null && !me.value!.needsProfile) ('Edit profile', () => context.push('/account/profile')),
               if (me.value?.pricing == true) ('Plans & credits', () => context.push('/pricing')),
               if (me.value?.growth == true && me.value?.verificationStatus == 'verified')
-                ('Growth Studio', () => context.push('/growth')),
+                ('Growth Studio', () => context.go('/growth')),
               if (me.value?.isAdmin == true) ('Admin: registrations and reports', () => context.push('/admin')),
               ('How we protect client data', () => context.push('/privacy')),
               ('Crisis numbers', () => context.push('/safety')),

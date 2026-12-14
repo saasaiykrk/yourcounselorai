@@ -8,9 +8,11 @@ import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
+import 'growth_credits_card.dart';
 
-/// Growth Studio's home (Account → Growth Studio). Step 1 is the Brand Kit; the other tools follow
-/// (growth-studio-kit/02-BUILD-ORDER.md) and stay locked until the kit is complete.
+/// Growth Studio's home (the Growth tab). Step 1 is the Brand Kit; the other tools follow
+/// (growth-studio-kit/02-BUILD-ORDER.md) and stay locked until the kit is complete. With plans on, the credits
+/// card shows today's free script (Scale) and Growth credits.
 class GrowthHomeScreen extends ConsumerWidget {
   const GrowthHomeScreen({super.key});
 
@@ -28,6 +30,7 @@ class GrowthHomeScreen extends ConsumerWidget {
             style: AppText.bodyMuted,
           ),
           const SizedBox(height: 16),
+          const GrowthCreditsCard(),
           kit.when(
             data: (k) => _BrandKitCard(kit: k),
             loading: () => const AppCard(
@@ -80,8 +83,6 @@ class GrowthHomeScreen extends ConsumerWidget {
           const Text('Coming next', style: AppText.sectionTitle),
           const SizedBox(height: 8),
           for (final (icon, title, text) in const [
-            (Icons.videocam_outlined, 'Reel studio', 'Teleprompter, your own voice, captions and video.'),
-            (Icons.picture_as_pdf_outlined, 'Free guides', 'A branded PDF for every reel.'),
             (Icons.link_rounded, 'Lead page', 'Your bio link that turns viewers into enquiries.'),
           ])
             ListTile(

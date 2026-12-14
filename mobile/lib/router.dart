@@ -58,6 +58,9 @@ GoRouter buildRouter({String initialLocation = '/'}) {
             routes: [GoRoute(path: '/education', builder: (_, _) => const EducationScreen())],
           ),
           StatefulShellBranch(
+            routes: [GoRoute(path: '/growth', builder: (_, _) => const GrowthHomeScreen())],
+          ),
+          StatefulShellBranch(
             routes: [GoRoute(path: '/account', builder: (_, _) => const AccountScreen())],
           ),
         ],
@@ -65,7 +68,6 @@ GoRouter buildRouter({String initialLocation = '/'}) {
       GoRoute(path: '/account/profile', builder: (_, _) => const EditProfileScreen()),
       GoRoute(path: '/account/delete', builder: (_, _) => const DeleteAccountScreen()),
       GoRoute(path: '/calendar/settings', builder: (_, _) => const CalendarSettingsScreen()),
-      GoRoute(path: '/growth', builder: (_, _) => const GrowthHomeScreen()),
       GoRoute(path: '/growth/brand-kit', builder: (_, _) => const BrandKitScreen()),
       GoRoute(path: '/growth/topics', builder: (_, _) => const TopicsScreen()),
       GoRoute(path: '/growth/scripts', builder: (_, _) => const ScriptsListScreen()),

@@ -66,6 +66,7 @@ from .ai_settings import AiStore, ModelRouter
 from .consultation import ConsultationEngine, ConsultationError, public_view
 from .growth import api as growth_api
 from .growth import scripts_api as growth_scripts_api
+from .growth import credits as growth_credits
 from .growth import handouts_api as growth_handouts_api
 from .growth.core import GrowthAI
 from .growth.store import DbStore as GrowthDbStore, MemoryStore as GrowthMemoryStore
@@ -868,7 +869,9 @@ booking_api.install(app, BOOKING, verified_clinician, BILLING.features)
 
 # --- Growth Studio (app/growth/; growth-studio-kit/PLAN.md) ------------------
 GROWTH = GrowthMemoryStore() if CFG.dev_mode else GrowthDbStore(db._conn)
-growth_brand_kit_required = growth_api.install(app, GROWTH, verified_clinician, admin, normalize_mobile)
+GROWTH_CREDITS = growth_credits.Billed(BILLING)      # free script a day on Scale, Growth packs (app/billing.py)
+growth_brand_kit_required = growth_api.install(app, GROWTH, verified_clinician, admin, normalize_mobile,
+                                               credits=GROWTH_CREDITS)
 
 
 def _log_growth_call(entry: dict) -> None:
@@ -880,8 +883,8 @@ def _log_growth_call(entry: dict) -> None:
 
 # The AI core every later Growth step uses (scripts, guides, …): the admin's active model.
 GROWTH_AI = GrowthAI(AI_ROUTER, log=_log_growth_call)
-growth_scripts_api.install(app, GROWTH, GROWTH_AI, growth_brand_kit_required)
-growth_handouts_api.install(app, GROWTH, GROWTH_AI, growth_brand_kit_required)
+growth_scripts_api.install(app, GROWTH, GROWTH_AI, growth_brand_kit_required, credits=GROWTH_CREDITS)
+growth_handouts_api.install(app, GROWTH, GROWTH_AI, growth_brand_kit_required, credits=GROWTH_CREDITS)
 
 
 def _growth_on() -> bool:
