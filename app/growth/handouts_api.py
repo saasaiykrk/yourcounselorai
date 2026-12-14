@@ -140,7 +140,8 @@ def install(app, store, ai, brand_kit_required):
                                   cid=c["id"],
                                   guard_fields=lambda g: handouts.guard_fields(g, brand=brand, sensitive=topic.sensitive,
                                                                                language=language),
-                                  extra_check=lambda g: handouts.extra_problems(g, script["script"]))
+                                  extra_check=lambda g: handouts.extra_problems(
+                                      g, script["script"], same_language=language == script["language"]))
             except core.GrowthAIError as e:
                 raise HTTPException(502, {"error": "generation_failed", "message": e.message})
 

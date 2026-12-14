@@ -57,12 +57,16 @@ def _norm(title) -> str:
     return str(title or "").strip().rstrip(".").strip().lower()
 
 
-def extra_problems(g: dict, script: dict) -> list[str]:
-    """The guide continues the reel: the same keyword and the same 4 point titles, in order (P1-06)."""
+def extra_problems(g: dict, script: dict, same_language: bool = True) -> list[str]:
+    """The guide continues the reel: the same keyword and the same 4 point titles, in order (P1-06). A guide in
+    another language than its script carries the same 4 points translated, so only their number is checked."""
     out = []
-    if [_norm(p.get("title")) for p in g.get("points") or []] != [_norm(p.get("title")) for p in script.get("points") or []]:
-        out.append("points[].title must be exactly the script's 4 point titles, in order: " +
-                   " | ".join(p.get("title", "") for p in script.get("points") or []))
+    titles = " | ".join(p.get("title", "") for p in script.get("points") or [])
+    if not same_language:
+        if len(g.get("points") or []) != len(script.get("points") or []):
+            out.append(f"points must be the script's 4 points, in order, in the guide's language: {titles}")
+    elif [_norm(p.get("title")) for p in g.get("points") or []] != [_norm(p.get("title")) for p in script.get("points") or []]:
+        out.append(f"points[].title must be exactly the script's 4 point titles, in order: {titles}")
     if g.get("keyword") != script.get("keyword"):
         out.append(f"keyword must be {script.get('keyword')}.")
     return out
