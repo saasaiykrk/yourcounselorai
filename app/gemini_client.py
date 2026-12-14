@@ -150,9 +150,19 @@ def _content(m: dict) -> dict:
 
 
 def _schema(s):
-    """JSON Schema → the subset Gemini takes (drops keywords it rejects, recursively)."""
+    """JSON Schema → the subset Gemini takes (drops keywords it rejects, recursively). Gemini's responseSchema
+    takes a single type (["string", "null"] becomes "string" + nullable) and enums only on strings."""
     if isinstance(s, dict):
-        return {k: _schema(v) for k, v in s.items() if k not in _UNSUPPORTED}
+        out = {k: _schema(v) for k, v in s.items() if k not in _UNSUPPORTED}
+        t = out.get("type")
+        if isinstance(t, list):
+            rest = [x for x in t if x != "null"]
+            out["type"] = rest[0] if len(rest) == 1 else "string"
+            if "null" in t:
+                out["nullable"] = True
+        if "enum" in out and "type" not in out and all(isinstance(x, str) for x in out["enum"]):
+            out = {"type": "string", **out}
+        return out
     if isinstance(s, list):
         return [_schema(x) for x in s]
     return s

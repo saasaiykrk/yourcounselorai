@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import unittest
+from pathlib import Path
 from unittest import mock
 
 HAVE = importlib.util.find_spec("httpx") is not None
@@ -156,6 +157,31 @@ class GeminiClientTests(unittest.TestCase):
         self.assertEqual(_schema({"type": "object", "additionalProperties": False, "$schema": "x",
                                   "properties": {"a": {"type": "string", "default": "z"}}}),
                          {"type": "object", "properties": {"a": {"type": "string"}}})
+
+    def test_schema_uses_gemini_forms_for_null_and_choices(self):
+        # Gemini's responseSchema takes one type (null → "nullable") and enums only on strings; the Growth
+        # Studio script schema has both, and Google refused every script request with a 400.
+        self.assertEqual(_schema({"type": ["string", "null"]}), {"type": "string", "nullable": True})
+        self.assertEqual(_schema({"enum": ["en", "hi"]}), {"type": "string", "enum": ["en", "hi"]})
+        self.assertEqual(_schema({"type": "string", "enum": ["a"]}), {"type": "string", "enum": ["a"]})
+
+    def test_every_growth_schema_is_in_gemini_form(self):
+        from app.growth import core
+
+        def walk(s):
+            if isinstance(s, dict):
+                self.assertNotIsInstance(s.get("type"), list)
+                if "enum" in s:
+                    self.assertEqual(s.get("type"), "string")
+                for v in s.values():
+                    walk(v)
+            elif isinstance(s, list):
+                for x in s:
+                    walk(x)
+
+        for f in sorted(Path("app/growth/rules/schemas").glob("*.schema.json")):
+            with self.subTest(schema=f.name):
+                walk(_schema(core.api_schema(core.schema(f.name.removesuffix(".schema.json")))))
 
 
 class ProviderConfigTests(unittest.TestCase):
