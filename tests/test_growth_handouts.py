@@ -325,8 +325,6 @@ class HandoutApiTests(unittest.TestCase):
         again = self.client.post("/v1/growth/handouts", json={"script_id": sid}).json()
         self.assertEqual((again["id"], len(self.model.calls)), (g["id"], calls), "the existing guide, no model call")
         pdf_url = f"/v1/growth/handouts/{g['id']}/pdf"
-        r = self.client.get(pdf_url)
-        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (409, "take_not_confirmed"))
         take = f"/v1/growth/handouts/{g['id']}/take"
         r = self.client.put(take, json={"text": "My client Ravi Kumar, 9876543210, felt this too."})
         self.assertEqual((r.status_code, r.json()["detail"]["error"]), (422, "identifiers_detected"))

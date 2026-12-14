@@ -248,9 +248,6 @@ def install(app, store, ai, brand_kit_required, credits=None):
         if not h.get("format"):
             raise HTTPException(409, {"error": "old_format", "message": "This guide was made in the old format. "
                                                                          "Tap Make again to get the new one."})
-        if not h.get("take_confirmed"):
-            raise HTTPException(409, {"error": "take_not_confirmed",
-                                      "message": "Read and confirm your “My take” first: it's the part in your own words."})
         if (row.get("guard") or {}).get("block"):
             raise HTTPException(409, {"error": "guard_blocked", "message": "Fix the flagged part first."})
         if not h.get("responsibility_agreed"):
