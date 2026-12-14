@@ -2,6 +2,7 @@
 -- * "growth_pack": a pack of Growth credits bought with Razorpay (default 50 for ₹1,000, valid 365 days), or granted
 --   by an admin. One credit = one new script (its free guide included) or one AI remake. Its entitlement and
 --   ledger rows carry report_type 'growth'.
+-- * growth_topic_confirmations.points: a counsellor's own wording of a topic's 4 points (end of this file).
 -- * growth_daily_use: Scale and BYOK Scale get one free script a day (India time). A row says that day's free
 --   script is taken; a failed generation deletes it again. Deleted with the account.
 -- Safe to run again.
@@ -32,3 +33,9 @@ create table if not exists growth_daily_use (
   primary key (clinician_id, day)
 );
 alter table growth_daily_use enable row level security;
+
+-- A counsellor may reword a topic's 4 points before using it (they are responsible for their wording); null = the
+-- topic bank's points. Kept with the confirmation, deleted with the account.
+alter table growth_topic_confirmations add column if not exists points jsonb
+  check (points is null or (jsonb_typeof(points) = 'array' and jsonb_array_length(points) = 4
+                            and octet_length(points::text) <= 1200));

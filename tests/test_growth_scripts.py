@@ -218,6 +218,18 @@ class ScriptApiTests(unittest.TestCase):
         self.assertEqual(len(self.credits.held), 2, "the edit cost nothing; the remake one")
         self.assertEqual(self.client.get("/v1/growth/credits").json(), {"pricing": True, "credits": 7})
 
+    def test_the_script_is_built_on_the_counsellors_own_points(self):
+        mine = ["Say what you heard", "Ask before you fix", "Lower your voice", "Agree a pause word"]
+        r = self.client.post("/v1/growth/topics/REL-001/confirm", json={"points": mine})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.answers(make_script(), make_script(points=mine), api_score(9))
+        r = self.create()
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.model.calls[0]["topic"]["points"], mine, "the AI is given their points")
+        self.assertIn("exactly the topic's 4 points", self.model.calls[1]["fix_instructions"][0],
+                      "a script on the bank's points is sent back")
+        self.assertEqual([p["title"] for p in r.json()["script"]["points"]], mine)
+
     def test_a_failed_script_gives_its_credit_back(self):
         self.confirm()
         self.answers(None, None)

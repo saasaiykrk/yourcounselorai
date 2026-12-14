@@ -10,6 +10,7 @@ Growth Studio script endpoints (step 5; growth-studio-kit/phase-1/P1-04). Instal
 
 Every route needs a complete Brand Kit (brand_kit_required) and Growth Studio switched on.
 """
+import dataclasses
 import uuid
 
 from . import core, guard, scripts, topics as topic_bank
@@ -62,7 +63,8 @@ def install(app, store, ai, brand_kit_required, credits=None):
         if store.confirmations(c["id"]).get(t.id) != t.version:
             raise HTTPException(409, {"error": "topic_not_confirmed",
                                       "message": "Confirm the topic's 4 points first."})
-        return t
+        own = store.my_points(c["id"]).get(t.id)
+        return dataclasses.replace(t, points=tuple(own)) if own else t      # the counsellor's own wording
 
     def mine(c: dict, sid: str) -> dict:
         try:

@@ -10,6 +10,10 @@ from . import crisis, guide_render
 ANGLES = {"howto": "Straight how-to", "story": "Story first", "science": "Science first", "myth": "Myth-busting",
           "someone_you_care": "For someone you care about"}
 TAKE_MAX = 260
+# What the counsellor agrees to before the PDF opens (once per guide; a remake asks again).
+RESPONSIBILITY = ("Please read this guide before you share it. It was written with AI. You share it from your own "
+                  "account, so you are responsible for every word in it, and you can change anything you want "
+                  "before sharing.")
 MESSAGE_MAX = 220
 
 

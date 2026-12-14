@@ -11,6 +11,7 @@ Growth Studio free-guide endpoints (step 6, version 2: 2-page guides). Installed
   GET  /v1/growth/handouts/{id}/pdf     the PDF, drawn now with the counsellor's current Brand Kit and booking page
 """
 import contextlib
+import dataclasses
 import os
 import uuid
 
@@ -26,6 +27,7 @@ def view(row: dict, brand: dict | None = None) -> dict:
             "pages": row.get("pages") or 0, "handout": h,
             "format": {"type": fmt.get("type"), "look": fmt.get("look"), "angle": fmt.get("angle")},
             "my_take": h.get("my_take", ""), "take_confirmed": bool(h.get("take_confirmed")),
+            "responsibility_agreed": bool(h.get("responsibility_agreed")), "responsibility": handouts.RESPONSIBILITY,
             "message": h.get("cta_body") if h.get("cta_edited") else ((brand or {}).get("guide_message") or ""),
             "message_edited": bool(h.get("cta_edited")), "references": handouts.sources(h),
             "guard": row.get("guard") or {"block": False, "blocks": [], "warnings": []},
@@ -117,6 +119,10 @@ def install(app, store, ai, brand_kit_required, credits=None):
         topic = topic_bank.bank().get(script["topic_id"])
         if topic is None:
             raise HTTPException(409, {"error": "topic_gone", "message": "That topic is no longer available."})
+        # The guide is built on the script's 4 points (the counsellor's own wording when they edited them).
+        titles = tuple(str(p.get("title", "")) for p in script["script"].get("points") or [])
+        if len(titles) == 4 and all(titles):
+            topic = dataclasses.replace(topic, points=titles)
         old = ((existing or {}).get("handout") or {}).get("format") or {}
         gtype = body.guide_type or old.get("type") or handouts.default_type(topic)
         look = body.look or old.get("look") or "clean"
@@ -203,6 +209,15 @@ def install(app, store, ai, brand_kit_required, credits=None):
             raise HTTPException(422, {"error": "guard_blocked", "message": result.blocks[0].message})
         return view(store.save_handout(c["id"], {**keep(row), "handout": h, "guard": result.to_json()}), c["brand_kit"])
 
+    @app.put("/v1/growth/handouts/{hid}/agree")
+    def growth_handout_agree(hid: str, c: dict = Depends(brand_kit_required)):
+        """The counsellor read the guide and takes responsibility for sharing it (handouts.RESPONSIBILITY)."""
+        from datetime import datetime, timezone
+        row = mine(c, hid)
+        h = {**row["handout"], "responsibility_agreed": True,
+             "responsibility_agreed_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        return view(store.save_handout(c["id"], {**keep(row), "handout": h}), c["brand_kit"])
+
     @app.put("/v1/growth/handouts/{hid}/message")
     def growth_handout_message(hid: str, body: MessageIn, c: dict = Depends(brand_kit_required)):
         row = mine(c, hid)
@@ -237,7 +252,9 @@ def install(app, store, ai, brand_kit_required, credits=None):
             raise HTTPException(409, {"error": "take_not_confirmed",
                                       "message": "Read and confirm your “My take” first: it's the part in your own words."})
         if (row.get("guard") or {}).get("block"):
-            raise HTTPException(409, {"error": "guard_blocked", "message": "Fix what the Ethics Guard flagged first."})
+            raise HTTPException(409, {"error": "guard_blocked", "message": "Fix the flagged part first."})
+        if not h.get("responsibility_agreed"):
+            raise HTTPException(409, {"error": "agree_first", "message": handouts.RESPONSIBILITY})
         t = topic_of(c, row)
         try:
             pdf, _ = render(c, h, row["language"], bool(t and t.sensitive))

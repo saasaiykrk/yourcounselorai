@@ -81,6 +81,7 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
 
     class ConfirmIn(BaseModel):
         sensitive_ack: bool = False
+        points: list[str] | None = None      # the counsellor's own wording of the 4 points (null = the bank's)
 
     class HiddenIn(BaseModel):
         hidden: bool
@@ -189,8 +190,11 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
         hidden = store.hidden_topics()
         return [t for t in topic_bank.bank().values() if t.id not in hidden]
 
-    def topic_view(t, confirmed: dict, recent: set) -> dict:
-        return {**t.view(), "confirmed": confirmed.get(t.id) == t.version, "used_recently": t.id in recent}
+    def topic_view(t, confirmed: dict, recent: set, mine: dict | None = None) -> dict:
+        own = (mine or {}).get(t.id)
+        return {**t.view(), "points": own or list(t.points), "original_points": list(t.points),
+                "points_edited": bool(own), "confirmed": confirmed.get(t.id) == t.version,
+                "used_recently": t.id in recent}
 
     def recent_ids(cid) -> set:
         from datetime import datetime, timedelta, timezone
@@ -207,8 +211,9 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
         found = topic_bank.search(pool, q=q[:100], specialty=specialty, pillar=pillar, tool_type=tool_type,
                                   language=language, sensitive=sensitive)
         limit, offset = max(1, min(limit, 100)), max(0, offset)
-        confirmed, recent = store.confirmations(c["id"]), recent_ids(c["id"])
-        return {"total": len(found), "topics": [topic_view(t, confirmed, recent) for t in found[offset:offset + limit]],
+        confirmed, recent, mine = store.confirmations(c["id"]), recent_ids(c["id"]), store.my_points(c["id"])
+        return {"total": len(found),
+                "topics": [topic_view(t, confirmed, recent, mine) for t in found[offset:offset + limit]],
                 "pillars": sorted({t.pillar for t in pool})}
 
     @app.get("/v1/growth/topics/today")
@@ -219,8 +224,10 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
         five = topic_bank.todays_five(visible(), cid=str(c["id"]), specialties=kit.get("specialties") or [],
                                       languages=kit.get("languages") or ["en"], uses=uses,
                                       city_recent=store.city_recent(kit.get("city"), c["id"]))
-        confirmed = store.confirmations(c["id"])
-        return {"topics": [{**t, "confirmed": confirmed.get(t["id"]) == t["version"]} for t in five]}
+        confirmed, mine = store.confirmations(c["id"]), store.my_points(c["id"])
+        return {"topics": [{**t, "points": mine.get(t["id"]) or t["points"], "original_points": t["points"],
+                            "points_edited": t["id"] in mine, "confirmed": confirmed.get(t["id"]) == t["version"]}
+                           for t in five]}
 
     def find(topic_id: str):
         t = topic_bank.bank().get(topic_id)
@@ -230,7 +237,7 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
 
     @app.get("/v1/growth/topics/{topic_id}")
     def growth_topic(topic_id: str, c: dict = Depends(brand_kit_required)):
-        return topic_view(find(topic_id), store.confirmations(c["id"]), recent_ids(c["id"]))
+        return topic_view(find(topic_id), store.confirmations(c["id"]), recent_ids(c["id"]), store.my_points(c["id"]))
 
     @app.post("/v1/growth/topics/{topic_id}/confirm")
     def growth_topic_confirm(topic_id: str, body: ConfirmIn, c: dict = Depends(brand_kit_required)):
@@ -239,8 +246,33 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
             raise HTTPException(422, {"error": "sensitive_ack_needed",
                                       "message": "This is a sensitive topic: confirm that the crisis line and "
                                                  "safe-messaging rules apply."})
-        store.confirm_topic(c["id"], t.id, t.version, body.sensitive_ack)
-        return {"confirmed": True, "topic_id": t.id, "version": t.version}
+        points = own_points(t, body.points, c["brand_kit"])
+        store.confirm_topic(c["id"], t.id, t.version, body.sensitive_ack, points)
+        return {"confirmed": True, "topic_id": t.id, "version": t.version, "points": points or list(t.points),
+                "points_edited": bool(points)}
+
+    def own_points(t, given: list[str] | None, kit: dict) -> list[str] | None:
+        """The counsellor's wording of the 4 points, or None for the bank's. They are responsible for it; it is
+        still refused with client details or a claim the content rules don't allow (CLAUDE.md, Growth Studio)."""
+        if given is None:
+            return None
+        pts = [" ".join(str(p).split()) for p in given]
+        if len(pts) != 4 or any(not 3 <= len(p) <= topic_bank.POINT_MAX for p in pts):
+            raise HTTPException(422, {"error": "invalid", "message": f"Write 4 points, each up to "
+                                                                    f"{topic_bank.POINT_MAX} characters."})
+        if [p.lower() for p in pts] == [p.lower() for p in t.points]:
+            return None
+        from . import core
+        try:
+            core.clean_input(" | ".join(pts))
+        except core.IdentifiersInInput as e:
+            raise HTTPException(422, {"error": "identifiers_detected", "types": sorted(e.counts),
+                                      "message": "Remove client details (names, numbers and similar) from the points."})
+        checked = guard.check("script", {"text": " | ".join(pts)}, sensitive=t.sensitive, brand=kit)
+        if checked.block:
+            f = checked.blocks[0]
+            raise HTTPException(422, {"error": "points_refused", "message": f"{f.message} {f.fix}".strip()})
+        return pts
 
     @app.get("/v1/admin/growth/topics")
     def admin_growth_topics(a: dict = Depends(admin)):

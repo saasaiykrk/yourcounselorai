@@ -223,7 +223,13 @@ class GrowthHandout {
     this.references = const [],
     this.message = '',
     this.messageEdited = false,
+    this.responsibilityAgreed = false,
+    this.responsibility = defaultResponsibility,
   });
+
+  static const defaultResponsibility =
+      'Please read this guide before you share it. It was written with AI. You share it from your own account, so '
+      'you are responsible for every word in it, and you can change anything you want before sharing.';
 
   factory GrowthHandout.fromJson(Map<String, dynamic> j) {
     final f = j['format'] as Map? ?? const {};
@@ -245,6 +251,8 @@ class GrowthHandout {
       message: '${j['message'] ?? ''}',
       messageEdited: j['message_edited'] == true,
       references: [for (final r in j['references'] as List? ?? const []) '$r'],
+      responsibilityAgreed: j['responsibility_agreed'] == true,
+      responsibility: '${j['responsibility'] ?? defaultResponsibility}',
     );
   }
 
@@ -272,26 +280,38 @@ class GrowthHandout {
   final String message;
   final bool messageEdited;
 
-  GrowthHandout copyWith({String? message, bool? messageEdited, String? myTake, bool? takeConfirmed, String? look}) =>
-      GrowthHandout(
-        id: id,
-        scriptId: scriptId,
-        keyword: keyword,
-        title: title,
-        promise: promise,
-        pages: pages,
-        language: language,
-        type: type,
-        look: look ?? this.look,
-        angle: angle,
-        myTake: myTake ?? this.myTake,
-        takeConfirmed: takeConfirmed ?? this.takeConfirmed,
-        scoreAverage: scoreAverage,
-        guard: guard,
-        references: references,
-        message: message ?? this.message,
-        messageEdited: messageEdited ?? this.messageEdited,
-      );
+  /// The counsellor read the guide and agreed they are responsible for sharing it ([responsibility]); the PDF waits.
+  final bool responsibilityAgreed;
+  final String responsibility;
+
+  GrowthHandout copyWith({
+    String? message,
+    bool? messageEdited,
+    String? myTake,
+    bool? takeConfirmed,
+    String? look,
+    bool? responsibilityAgreed,
+  }) => GrowthHandout(
+    id: id,
+    scriptId: scriptId,
+    keyword: keyword,
+    title: title,
+    promise: promise,
+    pages: pages,
+    language: language,
+    type: type,
+    look: look ?? this.look,
+    angle: angle,
+    myTake: myTake ?? this.myTake,
+    takeConfirmed: takeConfirmed ?? this.takeConfirmed,
+    scoreAverage: scoreAverage,
+    guard: guard,
+    references: references,
+    message: message ?? this.message,
+    messageEdited: messageEdited ?? this.messageEdited,
+    responsibilityAgreed: responsibilityAgreed ?? this.responsibilityAgreed,
+    responsibility: responsibility,
+  );
 }
 
 final _pointStart = RegExp(r'[ \t]+(?=(?:(?:point|step)\s+[1-9१-९]\b)|(?:[1-9१-९][.)]\s))', caseSensitive: false);

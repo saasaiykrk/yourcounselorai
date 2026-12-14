@@ -8,7 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
 import 'growth_credits_card.dart';
-import '../consult/report_pdf.dart' show reportPdfExporterProvider;
+import 'guide_pdf.dart';
 import 'reels/reel_workspace.dart' show scriptGuideProvider;
 
 /// The free guide for an approved script (2 pages, server: app/growth/handouts_api.py). Choose a type, look, angle
@@ -95,12 +95,13 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
         .handout(widget.script.id, remake: remake, type: _type, look: _look, angle: _angle, language: _language),
   );
 
-  Future<void> _open() => _run(() async {
+  Future<void> _open() async {
     final g = _guide!;
-    final bytes = await ref.read(growthRepositoryProvider).handoutPdf(g.id);
-    await ref.read(reportPdfExporterProvider)(bytes, '${g.keyword}-free-guide.pdf');
-    return null;
-  });
+    // Asked before the busy spinner starts, so nothing spins behind the note.
+    if (!g.responsibilityAgreed && !await confirmResponsibility(context, g)) return;
+    if (!mounted) return;
+    await _run(() => openGuidePdf(context, ref, g, agreed: true));
+  }
 
   Future<void> _edit({
     required String title,

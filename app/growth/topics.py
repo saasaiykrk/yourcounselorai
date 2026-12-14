@@ -35,6 +35,9 @@ class TopicBankError(ValueError):
         self.problems = problems
 
 
+POINT_MAX = 48                  # a point's length: it must fit the reel, the teleprompter and the free guide
+
+
 @dataclass(frozen=True)
 class Topic:
     id: str

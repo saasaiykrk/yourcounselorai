@@ -335,6 +335,12 @@ class HandoutApiTests(unittest.TestCase):
         ok = self.client.put(take, json={"text": "I see this every week. Start with one small change."}).json()
         self.assertEqual((ok["take_confirmed"], ok["my_take"]),
                          (True, "I see this every week. Start with one small change."))
+        r = self.client.get(pdf_url)
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (409, "agree_first"),
+                         "the counsellor reads it and takes responsibility before the PDF opens")
+        self.assertIn("responsible", r.json()["detail"]["message"])
+        agreed = self.client.put(f"/v1/growth/handouts/{g['id']}/agree").json()
+        self.assertTrue(agreed["responsibility_agreed"])
         self.store.set_booking_slug("c1", "meera-shah")
         from unittest import mock
         seen, real = [], guide_render.render
@@ -348,6 +354,8 @@ class HandoutApiTests(unittest.TestCase):
         self.assertIn("BURNOUT-free-guide.pdf", pdf.headers["content-disposition"])
         self.assertTrue(pdf.content.startswith(b"%PDF"))
         self.assertEqual(seen[0]["booking_url"], "https://app.yourcounselor.in/meera-shah")
+        again = self.make(g["script_id"], remake=True)
+        self.assertFalse(again["responsibility_agreed"], "a remade guide is read and agreed again")
         self.assertEqual((seen[0]["guide_type"], seen[0]["branding"]), ("self_check", "own"))
         self.assertEqual(seen[0]["photo_type"], "image/png")
 
