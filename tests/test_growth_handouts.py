@@ -144,6 +144,21 @@ class RendererTests(unittest.TestCase):
                 self.assertEqual(pages, 2, f"{t} / {look}")
         self.assertLess((time.monotonic() - started) / 20, 6, "a second or two each")
 
+    def test_every_layout_keeps_room_to_spare(self):
+        """Text measures slightly differently between machines (Pango versions), so the examples must still fit on
+        2 pages with 12 mm less room at the bottom of every page."""
+        from weasyprint import HTML
+        for t, g in [*((t, EXAMPLES[t]) for t in TYPES), ("cheat_sheet", HINDI)]:
+            for look in guide_render.LOOKS:
+                lang = "hi" if g is HINDI else "en"
+                page = guide_render.html(g, BRAND, guide_type=t, look=look, branding="own", language=lang,
+                                         booking_url="https://app.yourcounselor.in/meera-shah")
+                self.assertIn("margin: 13mm 14mm 15mm 14mm", page)
+                page = page.replace("margin: 13mm 14mm 15mm 14mm", "margin: 13mm 14mm 27mm 14mm")
+                doc = HTML(string=page, base_url=str(guide_render.TEMPLATES),
+                           url_fetcher=guide_render._local_only).render()
+                self.assertEqual(len(doc.pages), 2, f"{t} / {look} / {lang} is too tight")
+
     def test_branding_modes(self):
         for b in guide_render.BRANDING:
             self.assertEqual(self.render("self_check", branding=b)[1], 2)

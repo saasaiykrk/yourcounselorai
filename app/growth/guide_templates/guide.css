@@ -113,14 +113,15 @@ ul.ticks li::before { content: ""; position: absolute; left: 0; top: 0.6mm; widt
 @page { background: {{ '#FBF7EE' if look == 'notebook' else (pal.a_soft if look == 'calm' else '#FFFFFF') }}; }
 .look-notebook h1, .look-notebook .name, .look-notebook .book-line, .look-notebook .hook, .look-notebook .h2 {
   font-family: 'Kalam', 'Noto Sans Devanagari'; font-weight: 700; }
-.look-notebook h1 { font-size: 30pt; }
+.look-notebook h1 { font-size: 27pt; }
+.look-notebook { font-size: 8.9pt; }
 .look-notebook body, .look-notebook { font-family: 'Nunito Sans', 'Noto Sans Devanagari'; }
-.look-notebook .label { font-family: 'Kalam', 'Noto Sans Devanagari'; font-size: 11pt; letter-spacing: 0; text-transform: none;
+.look-notebook .label { font-family: 'Kalam', 'Noto Sans Devanagari'; font-size: 10pt; letter-spacing: 0; text-transform: none;
   display: inline-block; background: {{ pal.a_soft }}; color: {{ pal.p }}; padding: 0 2.5mm; font-weight: 700; }
 .look-notebook .dark .label, .look-notebook .quick .label, .look-notebook .book .label { background: transparent; color: {{ pal.a_on_p }}; }
 .look-notebook .points-row li, .look-notebook .panel, .look-notebook .help { background: #FFFFFF; border: 0.6pt solid #E8E0CF; }
 .look-notebook .take { background: #FFF6C9; }
-.look-notebook .take-text { font-family: 'Kalam', 'Noto Sans Devanagari'; font-style: normal; font-size: 12pt; line-height: 1.35; }
+.look-notebook .take-text { font-family: 'Kalam', 'Noto Sans Devanagari'; font-style: normal; font-size: 11pt; line-height: 1.3; }
 
 /* Soft calm: pastel page, rounded white cards, Nunito */
 .look-calm, .look-calm body { font-family: 'Nunito Sans', 'Noto Sans Devanagari'; }
@@ -132,9 +133,9 @@ ul.ticks li::before { content: ""; position: absolute; left: 0; top: 0.6mm; widt
 .look-calm .label { font-family: 'Nunito Sans'; font-weight: 700; }
 
 /* Bold magazine: Fraunces headings, big type, strong blocks */
-.look-bold h1 { font-family: 'Fraunces', 'Noto Serif Devanagari'; font-weight: 700; font-size: 34pt; line-height: 1.02; }
+.look-bold h1 { font-family: 'Fraunces', 'Noto Serif Devanagari'; font-weight: 700; font-size: 29pt; line-height: 1.02; }
 .look-bold .name, .look-bold .book-line, .look-bold .h2 { font-family: 'Fraunces', 'Noto Serif Devanagari'; font-weight: 700; }
-.look-bold .title-block { background: {{ pal.p }}; color: {{ pal.on_p }}; margin: 0 0 5mm; padding: 6mm 6mm 5mm;
+.look-bold .title-block { background: {{ pal.p }}; color: {{ pal.on_p }}; margin: 0 0 4mm; padding: 5mm 6mm 4mm;
   border-radius: 1mm; }
 .look-bold .title-block h1, .look-bold .title-block .subtitle { color: {{ pal.on_p }}; }
 .look-bold .title-block .hook { color: {{ pal.a }}; }
@@ -142,7 +143,7 @@ ul.ticks li::before { content: ""; position: absolute; left: 0; top: 0.6mm; widt
 .look-bold .points-row li.star { border-top-color: {{ pal.a }}; outline: none; background: transparent; }
 .look-bold .points-row li .n { font-family: 'Fraunces'; font-size: 20pt; }
 .look-bold .take, .look-bold .quick, .look-bold .book, .look-bold .dark, .look-bold .panel, .look-bold .help { border-radius: 1mm; }
-.look-bold .take-text { font-family: 'Fraunces', 'Noto Serif Devanagari'; font-style: normal; font-size: 12pt; }
+.look-bold .take-text { font-family: 'Fraunces', 'Noto Serif Devanagari'; font-style: normal; font-size: 11pt; }
 
 .h2 { font-weight: 700; font-size: 14pt; color: {{ pal.p }}; margin: 0 0 2mm; line-height: 1.2; }
 .look-clean .h2 { font-family: 'Poppins', 'Noto Sans Devanagari'; font-weight: 600; }
@@ -166,7 +167,7 @@ ul.ticks li::before { content: ""; position: absolute; left: 0; top: 0.6mm; widt
 table.sc { width: 100%; border-collapse: collapse; margin-bottom: 2.5mm; }
 table.sc th { font-size: 7pt; font-weight: 600; color: {{ pal.muted }}; width: 15mm; text-align: center; padding: 1mm 0; }
 table.sc th.gname { width: auto; text-align: left; font-size: 11pt; color: {{ pal.p }}; font-weight: 700; }
-table.sc td { border-bottom: 0.5pt solid {{ pal.p_line }}; padding: 1.5mm 0; font-size: 9pt; }
+table.sc td { border-bottom: 0.5pt solid {{ pal.p_line }}; padding: 1.2mm 0; font-size: 9pt; }
 table.sc td:not(:first-child) { text-align: center; }
 i.o { display: inline-block; width: 3.6mm; height: 3.6mm; border: 0.9pt solid {{ pal.p }}; border-radius: 50%; }
 .look-notebook table.sc th.gname, .look-notebook .h2 { font-family: 'Kalam', 'Noto Sans Devanagari'; }
@@ -175,7 +176,7 @@ i.o { display: inline-block; width: 3.6mm; height: 3.6mm; border: 0.9pt solid {{
                 border-radius: 3mm; font-weight: 700; padding: 0.6mm 0; }
 .bands .note { font-size: 7.4pt; color: {{ pal.muted }}; font-style: italic; margin-top: 1mm; }
 .prompt { color: {{ pal.muted }}; font-size: 8.6pt; margin-bottom: 1mm; }
-.exercise .lines { height: 7mm; }
+.exercise .lines { height: 6.5mm; }
 table.plan { width: 100%; border-collapse: collapse; }
 table.plan td { border-bottom: 0.5pt solid {{ pal.p_line }}; padding: 1.4mm 1mm; font-size: 8.6pt; vertical-align: top; }
 table.plan td.when { font-weight: 700; color: {{ pal.p }}; width: 18mm; }
@@ -183,12 +184,12 @@ table.plan td.box { width: 5mm; }
 i.sq { display: inline-block; width: 3.2mm; height: 3.2mm; border: 0.8pt solid {{ pal.p }}; border-radius: 0.8mm; }
 .rq { margin-bottom: 1.6mm; }
 .cards { display: flex; flex-wrap: wrap; gap: 4mm; }
-.card { width: 48.5%; background: #FFFFFF; border: 0.8pt dashed {{ pal.p_line }}; border-radius: 4mm; padding: 3.5mm 4mm; }
+.card { width: 48.5%; background: #FFFFFF; border: 0.8pt dashed {{ pal.p_line }}; border-radius: 4mm; padding: 3mm 4mm; }
 .card .to { display: inline-block; background: {{ pal.p_soft }}; color: {{ pal.p }}; border-radius: 3mm; padding: 0.4mm 2.5mm;
             font-size: 6.8pt; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
-.card .sit { font-weight: 700; font-size: 11pt; color: {{ pal.p }}; margin: 1.5mm 0 1mm; line-height: 1.2; }
+.card .sit { font-weight: 700; font-size: 10.4pt; color: {{ pal.p }}; margin: 1.2mm 0 0.8mm; line-height: 1.2; }
 .card .ts { font-size: 6.5pt; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: {{ pal.a_text }}; }
-.card .line { font-size: 9pt; margin: 0.8mm 0; }
+.card .line { font-size: 8.7pt; margin: 0.6mm 0; }
 .card .avoid { font-size: 8pt; color: {{ pal.muted }}; margin-top: 1.5mm; }
 .card .avoid b { color: {{ pal.crisis }}; }
 .card.own { width: 100%; }
