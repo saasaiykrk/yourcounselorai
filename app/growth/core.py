@@ -33,6 +33,7 @@ LOG = logging.getLogger(__name__)
 # Room for the grader's answer. Thinking models (Gemini 3.x) count their thinking in the same limit: at 1,500 the
 # answer was cut off live (15 Dec 2026). A limit is a ceiling, not a charge.
 GRADER_MAX_TOKENS = 6000
+REPAIRS = 2                     # repair rounds after an answer that breaks the schema
 GENERATE_MAX_TOKENS = 8000      # scripts and 2-page guides, with the same room for thinking
 
 RULES = pathlib.Path(__file__).resolve().parent / "rules"
@@ -256,18 +257,23 @@ class GrowthAI:
     def generate(self, skill_name: str, inputs: dict, schema_name: str, *, brand: dict, cid=None,
                  max_tokens: int = GENERATE_MAX_TOKENS) -> dict:
         """One answer matching the kit schema. An unusable answer (no JSON, or the schema's rules broken) is
-        repaired once with the problems listed; then GrowthAIError."""
+        repaired up to twice with the problems listed (models overshoot tight length limits); then GrowthAIError.
+        The rules broken go to the server log: field paths and limits only, never content."""
         sk, s = skill(skill_name), schema(schema_name)
         api, system = api_schema(s), self._system(sk, brand)
         payload = dict(inputs)
-        for attempt in range(2):
+        problems: list[str] = []
+        for attempt in range(1 + REPAIRS):
             raw = self._call(sk, system, payload, api, cid, max_tokens)
             out = from_api(raw, s) if raw is not None else None
             problems = ["the answer was empty or not valid JSON"] if out is None else validate(out, s)
             if not problems:
                 return out
             payload = {**inputs, "previous_output": out, "fix_instructions": [
-                "Return JSON that matches the schema exactly. Fix: " + "; ".join(problems[:8])]}
+                "Return JSON that matches the schema exactly. Fix: " + "; ".join(problems[:8]) +
+                ". Where a text is too long, rewrite it shorter than the limit; don't cut words off."]}
+        LOG.warning("growth AI answer unusable: skill=%s schema=%s problems=%s", skill_name, schema_name,
+                    "; ".join(problems[:8])[:600])
         raise GrowthAIError("The draft couldn't be prepared this time. Please try again.")
 
     def produce(self, skill_name: str, grader_name: str, inputs: dict, schema_name: str, *, kind: str,

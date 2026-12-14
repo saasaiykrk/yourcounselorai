@@ -233,7 +233,8 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
     _c
       ..clear()
       ..addAll({
-        for (final (i, b) in s.beats.indexed) 'beat$i': TextEditingController(text: '${b['spoken'] ?? ''}'),
+        for (final (i, b) in s.beats.indexed)
+          'beat$i': TextEditingController(text: pointsOnNewLines('${b['spoken'] ?? ''}')),
         'first_line': TextEditingController(text: '${s.caption['first_line'] ?? ''}'),
         'body': TextEditingController(text: '${s.caption['body'] ?? ''}'),
         'pinned_comment': TextEditingController(text: '${s.script['pinned_comment'] ?? ''}'),

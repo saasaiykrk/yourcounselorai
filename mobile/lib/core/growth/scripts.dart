@@ -293,3 +293,9 @@ class GrowthHandout {
         messageEdited: messageEdited ?? this.messageEdited,
       );
 }
+
+final _pointStart = RegExp(r'[ \t]+(?=(?:(?:point|step)\s+[1-9१-९]\b)|(?:[1-9१-९][.)]\s))', caseSensitive: false);
+
+/// Starts each numbered point ("2.", "3)", "Point 4") on its own line, so it reads clearly on the teleprompter and
+/// in the script. Numbers like "2.5 hours" or "4 things" are left alone.
+String pointsOnNewLines(String text) => text.replaceAll(_pointStart, '\n');
