@@ -135,6 +135,13 @@ class MemoryStore:
             return sum(1 for r in self._scripts.values() if r["clinician_id"] == str(cid) and r["created_at"] >= since)
 
     # free guides (migration 026)
+    def booking_slug(self, cid) -> str | None:
+        """The counsellor's YourCounselor booking page name, when booking is switched on (tests set it)."""
+        return getattr(self, "_slugs", {}).get(str(cid))
+
+    def set_booking_slug(self, cid, slug: str | None) -> None:
+        self._slugs = {**getattr(self, "_slugs", {}), str(cid): slug}
+
     def save_handout(self, cid, row: dict) -> dict:
         now = datetime.now(timezone.utc)
         with self._lock:
@@ -312,6 +319,13 @@ class DbStore:
                                 and created_at > now() - interval '1 day'""", (str(cid),)).fetchone()["n"]
 
     # free guides (migration 026)
+    def booking_slug(self, cid) -> str | None:
+        """The counsellor's YourCounselor booking page name (booking_settings, migration 007), when switched on."""
+        with self._conn() as c:
+            row = c.execute("select slug from booking_settings where clinician_id=%s and enabled",
+                            (str(cid),)).fetchone()
+        return row["slug"] if row else None
+
     _HANDOUT_COLS = ("script_id", "keyword", "language", "handout", "score", "guard", "pages", "skill_version",
                      "rules_version")
 

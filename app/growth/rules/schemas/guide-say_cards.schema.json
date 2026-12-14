@@ -1,0 +1,175 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "Free guide: say_cards",
+ "description": "Free guides v2 (owner, 13 December 2026): a 2-page guide built around the topic and the Reel's 4 points; page 2 ends with My take and the booking box. Every maxLength is the layout.",
+ "type": "object",
+ "required": [
+  "keyword",
+  "hook",
+  "title",
+  "subtitle",
+  "idea",
+  "not_alone",
+  "points",
+  "quick_win",
+  "get_help",
+  "my_take",
+  "after_tool",
+  "cards",
+  "own_words_prompt",
+  "example"
+ ],
+ "properties": {
+  "keyword": {
+   "type": "string",
+   "pattern": "^[A-Z]{3,10}$"
+  },
+  "hook": {
+   "type": "string",
+   "maxLength": 70
+  },
+  "title": {
+   "type": "string",
+   "maxLength": 48
+  },
+  "subtitle": {
+   "type": "string",
+   "maxLength": 110
+  },
+  "idea": {
+   "type": "string",
+   "maxLength": 480
+  },
+  "not_alone": {
+   "type": "string",
+   "maxLength": 120
+  },
+  "points": {
+   "type": "array",
+   "minItems": 4,
+   "maxItems": 4,
+   "items": {
+    "type": "object",
+    "required": [
+     "title",
+     "line"
+    ],
+    "properties": {
+     "title": {
+      "type": "string",
+      "maxLength": 48
+     },
+     "line": {
+      "type": "string",
+      "maxLength": 80
+     }
+    }
+   }
+  },
+  "quick_win": {
+   "type": "object",
+   "required": [
+    "text",
+    "when"
+   ],
+   "properties": {
+    "text": {
+     "type": "string",
+     "maxLength": 170
+    },
+    "when": {
+     "type": "string",
+     "maxLength": 30
+    }
+   }
+  },
+  "get_help": {
+   "type": "object",
+   "required": [
+    "signs",
+    "first_session"
+   ],
+   "properties": {
+    "signs": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "string",
+      "maxLength": 80
+     }
+    },
+    "first_session": {
+     "type": "string",
+     "maxLength": 210
+    }
+   }
+  },
+  "my_take": {
+   "type": "string",
+   "maxLength": 260
+  },
+  "after_tool": {
+   "type": "string",
+   "maxLength": 110
+  },
+  "cards": {
+   "type": "array",
+   "minItems": 6,
+   "maxItems": 6,
+   "items": {
+    "type": "object",
+    "required": [
+     "to",
+     "situation",
+     "say",
+     "avoid"
+    ],
+    "properties": {
+     "to": {
+      "type": "string",
+      "maxLength": 24
+     },
+     "situation": {
+      "type": "string",
+      "maxLength": 42
+     },
+     "say": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "string",
+       "maxLength": 110
+      }
+     },
+     "avoid": {
+      "type": "string",
+      "maxLength": 60
+     }
+    }
+   }
+  },
+  "own_words_prompt": {
+   "type": "string",
+   "maxLength": 100
+  },
+  "example": {
+   "type": "object",
+   "required": [
+    "who",
+    "text"
+   ],
+   "properties": {
+    "who": {
+     "type": "string",
+     "maxLength": 44
+    },
+    "text": {
+     "type": "string",
+     "maxLength": 320
+    }
+   }
+  }
+ }
+}

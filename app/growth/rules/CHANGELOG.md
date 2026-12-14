@@ -1,5 +1,24 @@
 # growth-studio — change log
 
+## guide-engine 3.0, guide-grader 3.0 — 13 December 2026
+**Approved by:** the owner (Fabeminds): "ignore the current format", give variation options, 2-page rich content
+woven around the topic with the outcome that the reader connects with the psychologist, the counsellor's own
+branding and colours, a customisable booking box, and Hinglish, Hindi and regional languages.
+
+**Changed**
+- Replaces `handout-engine`/`handout-grader` 2.0 (the 3-page Mind Manual). Free guides are now 2 pages in 5 types
+  (`schemas/guide-<type>.schema.json`: cheat_sheet, self_check, workbook, say_cards, myth_fact), told in one of 5
+  angles (how-to, story, science, myth-busting, for someone you care about).
+- Every guide: page 1 "this is me" (hook, the idea, not-alone line, the Reel's 4 points, the type's main part);
+  page 2 "here's a way, and I'm here" (the tool, after-tool invitation, quick win, when to talk to a professional,
+  what a first session is like, My take, booking box). No hard sell, fear or urgency (grader: `connection`).
+- **My take** is drafted by the AI and must be confirmed or edited by the counsellor before the PDF.
+- Sources: never invented; empty when unsure; the counsellor checks each one.
+- Languages: English, Hinglish (Roman script) and Hindi (Devanagari), written natively. Regional languages wait for a
+  reviewed crisis line and word lists. The crisis line and disclaimer still come only from the register.
+- Examples: `examples/guide-<type>.json` and `examples/guide-cheat_sheet.hi.json` (Hindi: please have a native
+  speaker check it and the Hindi/Hinglish labels in `guide_render.LABELS`). Ethics Guard lists unchanged.
+
 ## handout-engine 2.0, handout-grader 2.0 — 13 December 2026
 **Approved by:** the owner (Fabeminds), from the owner's sample guides (Mind Manual 004 SPOT, 005 TIRED).
 

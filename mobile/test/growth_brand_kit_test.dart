@@ -125,8 +125,55 @@ void main() {
     expect(find.text('Brand Kit · Voice'), findsOneWidget, reason: 'stays on the page');
     await _type(tester, 'offer', 'Free 15-minute discovery call');
     await tester.enterText(find.byKey(const ValueKey('bk-never-say')), 'cure, crazy');
+    // Free guides: branding, series name, the booking line and a paid session.
+    Future<void> tapKey(String key) async {
+      await tester.scrollUntilVisible(find.byKey(ValueKey(key)), 200, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+
+    await tapKey('bk-branding-mixed');
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('bk-series_name')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await _type(tester, 'series_name', 'Calm Notes by Meera');
+    await _type(tester, 'guide_message', "Feeling burnt out? Let's talk it through.");
+    await tapKey('bk-session-paid');
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('bk-session-price')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(find.byKey(const ValueKey('bk-session-price')), '₹500');
+    await tester.enterText(find.byKey(const ValueKey('bk-session-minutes')), '20');
+    await tapKey('bk-mode-both');
     await _next(tester);
     expect(repo.saves.last['never_say'], ['cure', 'crazy']);
+    expect(
+      {
+        for (final k in [
+          'pdf_branding',
+          'series_name',
+          'guide_message',
+          'session_kind',
+          'session_minutes',
+          'session_price',
+          'session_mode',
+        ])
+          k: repo.saves.last[k],
+      },
+      {
+        'pdf_branding': 'mixed',
+        'series_name': 'Calm Notes by Meera',
+        'guide_message': "Feeling burnt out? Let's talk it through.",
+        'session_kind': 'paid',
+        'session_minutes': 20,
+        'session_price': 500,
+        'session_mode': 'both',
+      },
+    );
     expect(find.text('open'), findsOneWidget, reason: 'back where it was opened');
     expect(find.text('Brand Kit saved. Everything you make will use it.'), findsOneWidget);
     expect((await repo.brandKit()).complete, isTrue);

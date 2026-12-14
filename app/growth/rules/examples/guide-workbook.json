@@ -1,0 +1,83 @@
+{
+ "keyword": "BURNOUT",
+ "hook": "Tired before Monday even starts?",
+ "idea": "Burnout is what long, unmanaged work stress does to people. Psychologist **Christina Maslach** found three signs that travel together: **exhaustion**, a growing distance from your work, and getting less done. It isn't laziness, and it isn't weakness. It's a load that has been too heavy for too long.",
+ "not_alone": "Most people I meet feel this for months before they ask for help.",
+ "points": [
+  {
+   "title": "Exhaustion, cynicism, low output",
+   "line": "All three together, not tiredness alone."
+  },
+  {
+   "title": "Not just tiredness",
+   "line": "If a weekend off doesn't fix it, take it seriously."
+  },
+  {
+   "title": "Act early",
+   "line": "Small changes work best before it gets heavy."
+  },
+  {
+   "title": "Use a burnout self-check",
+   "line": "See which sign is strongest and start there."
+  }
+ ],
+ "quick_win": {
+  "text": "Write down the one task that drained you most this week. Next to it, write one way to shrink it, share it or drop it.",
+  "when": "Today · 5 minutes"
+ },
+ "get_help": {
+  "signs": [
+   "Rest and holidays don't help at all.",
+   "Sleep, appetite or mood has changed for weeks.",
+   "You feel low, hopeless or numb most days."
+  ],
+  "first_session": "A private conversation, about 50 minutes. You talk, I listen and ask questions, and we decide together what to work on first."
+ },
+ "my_take": "Most people I meet think burnout means they're weak. Usually it means they've been strong for too long without help. One change this week is enough to start.",
+ "after_tool": "If this felt heavy to fill in, we can go through it together.",
+ "title": "Refill your tank",
+ "subtitle": "A 2-page workbook to find what drains you and what gives energy back",
+ "exercises": [
+  {
+   "title": "Energy in, energy out",
+   "prompt": "List the tasks, people and habits of a normal workday. Mark each + if it gives you energy and − if it takes it.",
+   "lines": 6
+  },
+  {
+   "title": "My three small changes",
+   "prompt": "Pick the three biggest − items. For each, write one way to shrink it, share it or drop it this week.",
+   "lines": 4
+  }
+ ],
+ "plan": [
+  {
+   "when": "Monday",
+   "action": "Choose one drain and one change."
+  },
+  {
+   "when": "Tuesday",
+   "action": "Block one hour with no email or calls."
+  },
+  {
+   "when": "Wednesday",
+   "action": "Finish on time; notifications off."
+  },
+  {
+   "when": "Thursday",
+   "action": "Ask for help with one task."
+  },
+  {
+   "when": "Friday",
+   "action": "Look back: what felt lighter?"
+  }
+ ],
+ "reflect": [
+  "Which part of your work gives you energy?",
+  "What would you tell a friend this tired?",
+  "What is one thing you could say no to?"
+ ],
+ "example": {
+  "who": "Farah, 35, teacher",
+  "text": "On her list, checking the parents' WhatsApp group at night was a big −; her morning walk was a +. She muted the group after 7 PM and kept the walk. A small change, but she slept better within a week."
+ }
+}

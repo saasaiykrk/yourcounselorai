@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "parts.html" import example %}
+{% block type %}say_cards{% endblock %}
+{% macro card(c) %}
+<div class="card">
+  <div class="to">{{ c.to }}</div>
+  <div class="sit">{{ c.situation }}</div>
+  <div class="ts">{{ L.try_saying }}</div>
+  {% for s in c.say %}<p class="line">“{{ s }}”</p>{% endfor %}
+  <p class="avoid"><b>{{ L.avoid }}:</b> {{ c.avoid }}</p>
+</div>
+{% endmacro %}
+{% block page1 %}
+<section class="cards">{% for c in g.cards[:4] %}{{ card(c) }}{% endfor %}</section>
+{{ example(g.example, L) }}
+{% endblock %}
+{% block page2 %}
+<section class="cards">
+  {% for c in g.cards[4:] %}{{ card(c) }}{% endfor %}
+</section>
+<section class="card own">
+  <div class="to">{{ L.own_words }}</div>
+  <div class="sit">{{ g.own_words_prompt }}</div>
+  <div class="lines"></div><div class="lines"></div>
+  <p class="after-s">{{ g.after_tool }}</p>
+</section>
+{% endblock %}

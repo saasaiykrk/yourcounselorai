@@ -145,7 +145,65 @@ Map<String, dynamic> previewScriptJson(String id, String topicId, {String status
   },
 };
 
-/// A free guide (server: app/growth/handouts_api.py). The PDF is rendered on request with the current Brand Kit.
+/// One choice for a free guide (a type, look, angle or language).
+typedef GuideChoice = ({String id, String name, bool available});
+
+/// The choices the server offers for free guides (GET /v1/growth/handouts/options).
+class GuideOptions {
+  const GuideOptions({required this.types, required this.looks, required this.angles, required this.languages});
+
+  factory GuideOptions.fromJson(Map<String, dynamic> j) {
+    List<GuideChoice> list(String k) => [
+      for (final c in j[k] as List? ?? const [])
+        (id: '${(c as Map)['id']}', name: '${c['name']}', available: c['available'] != false),
+    ];
+    return GuideOptions(
+      types: list('types'),
+      looks: list('looks'),
+      angles: list('angles'),
+      languages: list('languages'),
+    );
+  }
+
+  final List<GuideChoice> types;
+  final List<GuideChoice> looks;
+  final List<GuideChoice> angles;
+  final List<GuideChoice> languages;
+
+  /// The server's list (app/growth/handouts.py, guide_render.py), for preview mode and tests.
+  static const fallback = GuideOptions(
+    types: [
+      (id: 'cheat_sheet', name: 'Cheat sheet', available: true),
+      (id: 'self_check', name: 'Self-check', available: true),
+      (id: 'workbook', name: 'Workbook', available: true),
+      (id: 'say_cards', name: 'What-to-say cards', available: true),
+      (id: 'myth_fact', name: 'Myth vs fact', available: true),
+    ],
+    looks: [
+      (id: 'clean', name: 'Clean', available: true),
+      (id: 'notebook', name: 'Warm notebook', available: true),
+      (id: 'calm', name: 'Soft calm', available: true),
+      (id: 'bold', name: 'Bold magazine', available: true),
+    ],
+    angles: [
+      (id: 'howto', name: 'Straight how-to', available: true),
+      (id: 'story', name: 'Story first', available: true),
+      (id: 'science', name: 'Science first', available: true),
+      (id: 'myth', name: 'Myth-busting', available: true),
+      (id: 'someone_you_care', name: 'For someone you care about', available: true),
+    ],
+    languages: [
+      (id: 'en', name: 'English', available: true),
+      (id: 'hinglish', name: 'Hinglish', available: true),
+      (id: 'hi', name: 'Hindi', available: true),
+      (id: 'mr', name: 'Marathi', available: false),
+      (id: 'ta', name: 'Tamil', available: false),
+    ],
+  );
+}
+
+/// A free guide (server: app/growth/handouts_api.py): 2 pages in a type and look, ending with the counsellor's own
+/// "My take" (confirmed before sharing) and their booking box. The PDF is drawn on request with the current Brand Kit.
 class GrowthHandout {
   const GrowthHandout({
     required this.id,
@@ -154,6 +212,12 @@ class GrowthHandout {
     required this.title,
     required this.promise,
     required this.pages,
+    this.language = 'en',
+    this.type = 'cheat_sheet',
+    this.look = 'clean',
+    this.angle = 'howto',
+    this.myTake = '',
+    this.takeConfirmed = false,
     this.scoreAverage,
     this.guard = const GuardResult(),
     this.references = const [],
@@ -161,22 +225,28 @@ class GrowthHandout {
     this.messageEdited = false,
   });
 
-  factory GrowthHandout.fromJson(Map<String, dynamic> j) => GrowthHandout(
-    id: '${j['id']}',
-    scriptId: '${j['script_id']}',
-    keyword: '${j['keyword']}',
-    title: '${j['title'] ?? ''}',
-    promise: '${j['promise'] ?? ''}',
-    pages: (j['pages'] as num?)?.toInt() ?? 0,
-    scoreAverage: ((j['score'] as Map?)?['average'] as num?)?.toDouble(),
-    guard: GuardResult.fromJson(Map<String, dynamic>.from(j['guard'] as Map? ?? const {})),
-    message: '${j['message'] ?? ''}',
-    messageEdited: j['message_edited'] == true,
-    references: [
-      for (final s in ((j['handout'] as Map?)?['science'] as List?) ?? const [])
-        if ('${(s as Map)['reference'] ?? ''}'.trim().isNotEmpty) '${s['reference']}'.trim(),
-    ],
-  );
+  factory GrowthHandout.fromJson(Map<String, dynamic> j) {
+    final f = j['format'] as Map? ?? const {};
+    return GrowthHandout(
+      id: '${j['id']}',
+      scriptId: '${j['script_id']}',
+      keyword: '${j['keyword']}',
+      title: '${j['title'] ?? ''}',
+      promise: '${j['promise'] ?? ''}',
+      pages: (j['pages'] as num?)?.toInt() ?? 0,
+      language: '${j['language'] ?? 'en'}',
+      type: '${f['type'] ?? 'cheat_sheet'}',
+      look: '${f['look'] ?? 'clean'}',
+      angle: '${f['angle'] ?? 'howto'}',
+      myTake: '${j['my_take'] ?? ''}',
+      takeConfirmed: j['take_confirmed'] == true,
+      scoreAverage: ((j['score'] as Map?)?['average'] as num?)?.toDouble(),
+      guard: GuardResult.fromJson(Map<String, dynamic>.from(j['guard'] as Map? ?? const {})),
+      message: '${j['message'] ?? ''}',
+      messageEdited: j['message_edited'] == true,
+      references: [for (final r in j['references'] as List? ?? const []) '$r'],
+    );
+  }
 
   final String id;
   final String scriptId;
@@ -184,27 +254,42 @@ class GrowthHandout {
   final String title;
   final String promise;
   final int pages;
+  final String language;
+  final String type;
+  final String look;
+  final String angle;
+
+  /// The counsellor's own words on page 2. The AI writes a draft; the PDF waits until they confirm it.
+  final String myTake;
+  final bool takeConfirmed;
   final double? scoreAverage;
   final GuardResult guard;
 
-  /// The research references the AI wrote on page 2. The counsellor checks each one before sharing.
+  /// Sources the AI named (myth vs fact). The counsellor checks each one before sharing.
   final List<String> references;
 
-  /// The message in "Your next step": this guide's own ([messageEdited]) or the default.
+  /// The line in the booking box: this guide's own ([messageEdited]) or the Brand Kit default (may be empty).
   final String message;
   final bool messageEdited;
 
-  GrowthHandout copyWith({String? message, bool? messageEdited}) => GrowthHandout(
-    id: id,
-    scriptId: scriptId,
-    keyword: keyword,
-    title: title,
-    promise: promise,
-    pages: pages,
-    scoreAverage: scoreAverage,
-    guard: guard,
-    references: references,
-    message: message ?? this.message,
-    messageEdited: messageEdited ?? this.messageEdited,
-  );
+  GrowthHandout copyWith({String? message, bool? messageEdited, String? myTake, bool? takeConfirmed, String? look}) =>
+      GrowthHandout(
+        id: id,
+        scriptId: scriptId,
+        keyword: keyword,
+        title: title,
+        promise: promise,
+        pages: pages,
+        language: language,
+        type: type,
+        look: look ?? this.look,
+        angle: angle,
+        myTake: myTake ?? this.myTake,
+        takeConfirmed: takeConfirmed ?? this.takeConfirmed,
+        scoreAverage: scoreAverage,
+        guard: guard,
+        references: references,
+        message: message ?? this.message,
+        messageEdited: messageEdited ?? this.messageEdited,
+      );
 }

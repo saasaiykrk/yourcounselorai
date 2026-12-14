@@ -81,6 +81,7 @@ class _WizardState extends ConsumerState<_Wizard> {
     'google_maps_url',
     'offer',
     'guide_message',
+    'series_name',
   ];
 
   late final BrandKitOptions _options = widget.kit.options ?? BrandKitOptions.fallback;
@@ -92,6 +93,13 @@ class _WizardState extends ConsumerState<_Wizard> {
   late List<String> _specialties = widget.kit.list('specialties');
   late List<String> _languages = widget.kit.list('languages');
   late String? _tone = widget.kit.fields['tone'] as String?;
+
+  // Free guides: branding, and the session offered in the booking box on every guide.
+  late String _branding = (widget.kit.fields['pdf_branding'] as String?) ?? 'own';
+  late String _sessionKind = (widget.kit.fields['session_kind'] as String?) ?? 'free';
+  late String _sessionMode = (widget.kit.fields['session_mode'] as String?) ?? 'online';
+  late final _minutes = TextEditingController(text: '${widget.kit.fields['session_minutes'] ?? 15}');
+  late final _price = TextEditingController(text: '${widget.kit.fields['session_price'] ?? ''}');
   late MobileInput _whatsapp = (
     value: widget.kit.fields['whatsapp'] as String?,
     typed: widget.kit.fields['whatsapp'] != null,
@@ -116,7 +124,7 @@ class _WizardState extends ConsumerState<_Wizard> {
 
   @override
   void dispose() {
-    for (final c in [..._c.values, _mustSay, _neverSay]) {
+    for (final c in [..._c.values, _mustSay, _neverSay, _minutes, _price]) {
       c.dispose();
     }
     super.dispose();
@@ -128,6 +136,27 @@ class _WizardState extends ConsumerState<_Wizard> {
     for (final s in c.text.split(RegExp(r'[,\n]')))
       if (s.trim().isNotEmpty) s.trim(),
   ];
+
+  /// A whole number, or the typed text so the server can say what's wrong; empty clears it.
+  Object _number(TextEditingController c) {
+    final s = c.text.trim().replaceAll(',', '').replaceAll('₹', '');
+    return s.isEmpty ? '' : (int.tryParse(s) ?? s);
+  }
+
+  Widget _choice<T>(String keyPrefix, Map<String, String> options, String value, ValueChanged<String> onChanged) =>
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          for (final e in options.entries)
+            ChoiceChip(
+              key: ValueKey('$keyPrefix-${e.key}'),
+              label: Text(e.value),
+              selected: value == e.key,
+              onSelected: (_) => setState(() => onChanged(e.key)),
+            ),
+        ],
+      );
 
   Map<String, dynamic> _fieldsOf(int page) => switch (page) {
     0 => {
@@ -151,6 +180,12 @@ class _WizardState extends ConsumerState<_Wizard> {
     _ => {
       'offer': _t('offer'),
       'guide_message': _t('guide_message'),
+      'series_name': _t('series_name'),
+      'pdf_branding': _branding,
+      'session_kind': _sessionKind,
+      'session_mode': _sessionMode,
+      'session_minutes': _number(_minutes),
+      'session_price': _sessionKind == 'paid' ? _number(_price) : '',
       'tone': _tone ?? '',
       'must_say': _items(_mustSay),
       'never_say': _items(_neverSay),
@@ -444,14 +479,6 @@ class _WizardState extends ConsumerState<_Wizard> {
       hint: 'Free 15-minute discovery call',
       help: 'Something you do for people, never a promise about results ("cure", "guaranteed").',
     ),
-    _field(
-      'guide_message',
-      'Message on my free guides (optional)',
-      hint: 'Thank you for reading. Message me on WhatsApp if you would like to talk.',
-      maxLines: 3,
-      help:
-          'Printed in "Your next step" on every free guide, up to 220 characters. You can change it on any one guide.',
-    ),
     const Text('Tone', style: AppText.label),
     const SizedBox(height: 8),
     Wrap(
@@ -477,6 +504,75 @@ class _WizardState extends ConsumerState<_Wizard> {
       key: const ValueKey('bk-never-say'),
       controller: _neverSay,
       decoration: const InputDecoration(labelText: 'Never say (optional)', hintText: 'For example: cure, crazy'),
+    ),
+    const SizedBox(height: 24),
+    const Text('Your free guides', style: AppText.sectionTitle),
+    const SizedBox(height: 4),
+    const Text(
+      'How your 2-page guides look, and the session you offer in the booking box at the end of each one.',
+      style: AppText.smallMuted,
+    ),
+    const SizedBox(height: 12),
+    const Text('Branding', style: AppText.label),
+    const SizedBox(height: 6),
+    _choice(
+      'bk-branding',
+      const {
+        'own': 'My brand (my colours)',
+        'yc': 'YourCounselor series',
+        'mixed': 'My colours + YourCounselor Verified',
+      },
+      _branding,
+      (v) => _branding = v,
+    ),
+    const SizedBox(height: 14),
+    _field('series_name', 'Guide series name (optional)', hint: 'Calm Notes by Meera'),
+    _field(
+      'guide_message',
+      'Line in the booking box (optional)',
+      hint: "Feeling burnt out? Let's talk it through.",
+      maxLines: 2,
+      help: 'On every guide, up to 220 characters. You can change it on any one guide.',
+    ),
+    const Text('Session you offer', style: AppText.label),
+    const SizedBox(height: 6),
+    _choice('bk-session', const {'free': 'Free', 'paid': 'Paid'}, _sessionKind, (v) => _sessionKind = v),
+    const SizedBox(height: 10),
+    Row(
+      children: [
+        Expanded(
+          child: TextField(
+            key: const ValueKey('bk-session-minutes'),
+            controller: _minutes,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Minutes', hintText: '15'),
+          ),
+        ),
+        if (_sessionKind == 'paid') ...[
+          const SizedBox(width: 12),
+          Expanded(
+            child: TextField(
+              key: const ValueKey('bk-session-price'),
+              controller: _price,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Price (₹)', hintText: '500'),
+            ),
+          ),
+        ],
+      ],
+    ),
+    const SizedBox(height: 10),
+    _choice(
+      'bk-mode',
+      const {'online': 'Online (video)', 'in_person': 'In person', 'both': 'Both'},
+      _sessionMode,
+      (v) => _sessionMode = v,
+    ),
+    const SizedBox(height: 6),
+    const Text(
+      'The booking box links to your YourCounselor booking page (with its QR code) when booking is switched on, '
+      'otherwise to your booking link or WhatsApp.',
+      style: AppText.caption,
     ),
     const SizedBox(height: 16),
     _preview(),
@@ -512,37 +608,43 @@ class _WizardState extends ConsumerState<_Wizard> {
             2 => _contact(),
             _ => _voice(),
           },
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _error!,
-                key: const ValueKey('bk-error'),
-                style: const TextStyle(color: AppColors.crisis),
-              ),
-            ),
         ],
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              if (_page > 0)
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: _busy ? null : () => setState(() => _page--),
-                    child: const Text('Back'),
+              // Shown above the buttons, so it is seen however long the page is.
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    _error!,
+                    key: const ValueKey('bk-error'),
+                    style: const TextStyle(color: AppColors.crisis),
                   ),
                 ),
-              if (_page > 0) const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: FilledButton(
-                  key: const ValueKey('bk-next'),
-                  onPressed: _busy ? null : () => _saveAndGo(_page + 1),
-                  child: Text(last ? 'Save Brand Kit' : 'Save and continue'),
-                ),
+              Row(
+                children: [
+                  if (_page > 0)
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _busy ? null : () => setState(() => _page--),
+                        child: const Text('Back'),
+                      ),
+                    ),
+                  if (_page > 0) const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      key: const ValueKey('bk-next'),
+                      onPressed: _busy ? null : () => _saveAndGo(_page + 1),
+                      child: Text(last ? 'Save Brand Kit' : 'Save and continue'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

@@ -1,0 +1,94 @@
+{
+ "keyword": "BURNOUT",
+ "hook": "Tired before Monday even starts?",
+ "idea": "Burnout is what long, unmanaged work stress does to people. Psychologist **Christina Maslach** found three signs that travel together: **exhaustion**, a growing distance from your work, and getting less done. It isn't laziness, and it isn't weakness. It's a load that has been too heavy for too long.",
+ "not_alone": "Most people I meet feel this for months before they ask for help.",
+ "points": [
+  {
+   "title": "Exhaustion, cynicism, low output",
+   "line": "All three together, not tiredness alone."
+  },
+  {
+   "title": "Not just tiredness",
+   "line": "If a weekend off doesn't fix it, take it seriously."
+  },
+  {
+   "title": "Act early",
+   "line": "Small changes work best before it gets heavy."
+  },
+  {
+   "title": "Use a burnout self-check",
+   "line": "See which sign is strongest and start there."
+  }
+ ],
+ "quick_win": {
+  "text": "Write down the one task that drained you most this week. Next to it, write one way to shrink it, share it or drop it.",
+  "when": "Today · 5 minutes"
+ },
+ "get_help": {
+  "signs": [
+   "Rest and holidays don't help at all.",
+   "Sleep, appetite or mood has changed for weeks.",
+   "You feel low, hopeless or numb most days."
+  ],
+  "first_session": "A private conversation, about 50 minutes. You talk, I listen and ask questions, and we decide together what to work on first."
+ },
+ "my_take": "Most people I meet think burnout means they're weak. Usually it means they've been strong for too long without help. One change this week is enough to start.",
+ "after_tool": "If this felt heavy to fill in, we can go through it together.",
+ "title": "Burnout: myths vs facts",
+ "subtitle": "What people believe about burnout, and what the research actually says",
+ "myths": [
+  {
+   "myth": "Burnout means you can't handle pressure.",
+   "fact": "It's linked to how work is set up: workload, control, fairness and support.",
+   "source": "Leiter & Maslach, 2004"
+  },
+  {
+   "myth": "A long holiday will fix it.",
+   "fact": "Rest helps, but the signs often come back if the work drains stay the same.",
+   "source": ""
+  },
+  {
+   "myth": "Only people who hate their job burn out.",
+   "fact": "People who care a lot about their work are often the ones who burn out.",
+   "source": ""
+  },
+  {
+   "myth": "Burnout is just a fancy word for being tired.",
+   "fact": "It has three signs together: exhaustion, distance from work and reduced effectiveness.",
+   "source": "Maslach & Leiter, 2016"
+  },
+  {
+   "myth": "It's a medical diagnosis.",
+   "fact": "The WHO describes burn-out as an occupational phenomenon, not a medical condition.",
+   "source": "WHO, ICD-11, 2019"
+  },
+  {
+   "myth": "Talking about it makes it worse.",
+   "fact": "Naming it early, to someone you trust or a professional, usually makes it easier to change.",
+   "source": ""
+  }
+ ],
+ "helps": [
+  {
+   "title": "Name the drain",
+   "line": "Find the one task or pattern that costs the most energy."
+  },
+  {
+   "title": "Change the work, not just you",
+   "line": "Workload, deadlines and support matter more than willpower."
+  },
+  {
+   "title": "Protect recovery",
+   "line": "A fixed finish time and real breaks, every day."
+  },
+  {
+   "title": "Talk early",
+   "line": "To your manager, someone you trust, or a professional."
+  }
+ ],
+ "example": {
+  "who": "Vikram, 42, bank branch manager",
+  "text": "He believed a long holiday would fix him. Two weeks in Goa helped, but the dread was back by Wednesday. What changed things was sharing two reports with a colleague and leaving by 7."
+ }
+}
