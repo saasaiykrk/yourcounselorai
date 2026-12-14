@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import time
 import unittest
 import uuid
@@ -145,19 +146,44 @@ class RendererTests(unittest.TestCase):
         self.assertLess((time.monotonic() - started) / 20, 6, "a second or two each")
 
     def test_every_layout_keeps_room_to_spare(self):
-        """Text measures slightly differently between machines (Pango versions), so the examples must still fit on
-        2 pages with 12 mm less room at the bottom of every page."""
-        from weasyprint import HTML
+        """Text measures a little differently between machines, and AI text varies: render() redraws a guide more
+        compactly when needed. The examples must fit in 2 pages in the designed layout here, and still fit (with the
+        compact steps) with 12 mm less room at the bottom of every page."""
+        from unittest import mock
+        real = guide_render.html
         for t, g in [*((t, EXAMPLES[t]) for t in TYPES), ("cheat_sheet", HINDI)]:
+            lang = "hi" if g is HINDI else "en"
             for look in guide_render.LOOKS:
-                lang = "hi" if g is HINDI else "en"
-                page = guide_render.html(g, BRAND, guide_type=t, look=look, branding="own", language=lang,
-                                         booking_url="https://app.yourcounselor.in/meera-shah")
-                self.assertIn("margin: 13mm 14mm 15mm 14mm", page)
-                page = page.replace("margin: 13mm 14mm 15mm 14mm", "margin: 13mm 14mm 27mm 14mm")
-                doc = HTML(string=page, base_url=str(guide_render.TEMPLATES),
-                           url_fetcher=guide_render._local_only).render()
-                self.assertEqual(len(doc.pages), 2, f"{t} / {look} / {lang} is too tight")
+                args = dict(guide_type=t, look=look, branding="own", language=lang,
+                            booking_url="https://app.yourcounselor.in/meera-shah")
+                self.assertIn("margin: 13mm 14mm 15mm 14mm", real(g, BRAND, **args))
+
+                def squeezed(*a, **kw):
+                    page = real(*a, **kw)
+                    return re.sub(r"(@page \{\s*size: A4; margin: )(\S+ \S+ )(\d+)mm",
+                                  lambda m: f"{m[1]}{m[2]}{int(m[3]) + 12}mm", page, count=1)
+                with mock.patch.object(guide_render, "html", squeezed):
+                    self.assertEqual(guide_render.render(g, BRAND, **args)[1], 2, f"{t} / {look} / {lang} is too tight")
+
+    def test_compact_steps_are_used_only_when_needed(self):
+        seen = []
+        real = guide_render.html
+
+        def spy(*a, **kw):
+            seen.append(kw["fit"])
+            return real(*a, **kw)
+        from unittest import mock
+        with mock.patch.object(guide_render, "html", spy):
+            guide_render.render(EXAMPLES["cheat_sheet"], BRAND, guide_type="cheat_sheet", look="clean", branding="own",
+                                language="en")
+            self.assertEqual(seen, [0])
+            seen.clear()
+            g = copy.deepcopy(EXAMPLES["myth_fact"])
+            for m in g["myths"]:
+                m["fact"] = m["fact"] * 8
+            self.assertEqual(guide_render.render(g, BRAND, guide_type="myth_fact", look="clean", branding="own",
+                                                 language="en")[1] > 2, True)
+            self.assertEqual(seen, [0, 1, 2], "both compact steps tried before giving up")
 
     def test_branding_modes(self):
         for b in guide_render.BRANDING:

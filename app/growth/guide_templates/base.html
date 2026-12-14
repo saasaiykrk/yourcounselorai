@@ -9,7 +9,7 @@
 {% include "guide.css" %}
 </style>
 </head>
-<body class="look-{{ look }} brand-{{ branding }} lang-{{ lang }} type-{% block type %}{% endblock %}">
+<body class="look-{{ look }} brand-{{ branding }} lang-{{ lang }} fit-{{ fit }} type-{% block type %}{% endblock %}">
 <div class="running-footer">{{ b.display_name }}{% if b.instagram_handle %} · instagram.com/{{ b.instagram_handle }}{% endif %} · {{ L.edu }}{% if made_with_yc or branding == 'yc' %} · {{ L.made_with }}{% endif %}</div>
 
 {# ------------------------------------------------ page 1: this is me ------------------------------------------- #}

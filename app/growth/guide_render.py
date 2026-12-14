@@ -251,7 +251,8 @@ def _font_faces() -> str:
 
 def html(guide: dict, brand: dict, *, guide_type: str, look: str, branding: str, language: str,
          booking_url: str | None = None, photo: bytes | None = None, photo_type: str | None = None,
-         sensitive: bool = False, message: str | None = None, made_with_yc: bool = True) -> str:
+         sensitive: bool = False, message: str | None = None, made_with_yc: bool = True, fit: int = 0) -> str:
+    """`fit` 0 = the designed layout; 1 and 2 = slightly more compact steps (see render())."""
     if guide_type not in TYPES or look not in LOOKS or branding not in BRANDING:
         raise ValueError("unknown guide type, look or branding")
     lang = LANGUAGES.get(language)
@@ -268,6 +269,7 @@ def html(guide: dict, brand: dict, *, guide_type: str, look: str, branding: str,
         g=guide, b=brand, L=LABELS[language], lang=language, look=look, branding=branding, pal=pal, book=book,
         qr=qr_svg(book["url"], pal["p"]) if book["url"] else None, photo=photo_uri, initials=initials,
         series=series, safe=safety(brand, language, sensitive), font_faces=_font_faces(), made_with_yc=made_with_yc,
+        fit=max(0, min(FIT_STEPS, fit)),
         meta=" · ".join(str(v) for v in (brand.get("qualification"), brand.get("registration_no"), brand.get("city")) if v))
 
 
@@ -279,8 +281,16 @@ def _local_only(url: str, *args, **kwargs):
     raise ValueError("blocked")
 
 
+FIT_STEPS = 2
+
+
 def render(guide: dict, brand: dict, **kw) -> tuple[bytes, int]:
-    """Returns (pdf bytes, page count)."""
+    """Returns (pdf bytes, page count). A guide that runs past 2 pages (text measures a little differently between
+    servers, and AI text varies in length) is drawn again up to two steps more compact; only if it still does not fit
+    does the caller ask the AI to shorten it (guides.page_fix)."""
     from weasyprint import HTML
-    doc = HTML(string=html(guide, brand, **kw), base_url=str(TEMPLATES), url_fetcher=_local_only).render()
+    for fit in range(FIT_STEPS + 1):
+        doc = HTML(string=html(guide, brand, **kw, fit=fit), base_url=str(TEMPLATES), url_fetcher=_local_only).render()
+        if len(doc.pages) <= PAGES:
+            break
     return doc.write_pdf(), len(doc.pages)
