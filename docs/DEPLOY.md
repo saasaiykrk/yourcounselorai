@@ -363,6 +363,23 @@ CI. Fonts ship in `app/growth/fonts/`. The engine reads only those fonts and emb
 
 After deploying, with Growth Studio on, approve one script, make its guide, confirm My take and open the PDF.
 
+## Growth Studio credits: run migration 027 first
+Run `db/migrations/027_growth_credits.sql` before deploying (safe to run again). It lets entitlements and the credit
+ledger hold Growth credits, and adds `growth_daily_use` (one free script a day).
+
+While plans are **off** (/admin → Pricing Plans), Growth Studio stays free for everyone, as before. With plans **on**:
+- **Learn:** no Growth Studio; the app says it is part of Scale and offers the plans.
+- **Practice:** buys Growth packs.
+- **Scale and BYOK Scale:** 1 free script a day (India time; an unused one doesn't carry over), then Growth packs.
+- **Growth pack** (/admin → Pricing Plans → "Growth Studio credits"): default 50 credits for ₹1,000, valid 365 days.
+  One credit = one new script (its first free guide included), one script remake or one guide remake. Editing,
+  approving, the look, the booking line, My take and the PDF are free. A failed generation gives its credit (or the
+  free script) back. Bought in the app from Growth Studio, with the same Razorpay checkout as reports.
+- **Give credits by hand:** /admin → Subscriptions & Users → a clinician → Give a plan… → "Growth Studio credits".
+
+The app shows Growth Studio as its own tab: "Growth" in the phone's bottom bar, "Growth Studio" in the web panel's
+side rail (only when Growth Studio is switched on and the account is verified).
+
 ## Web panel for counsellors (https://app.yourcounselor.in/yc-app)
 The same app as on the phone, built for the browser and served by the API at `/yc-app/` (`app/web_panel.py`; the first address, `/web/`, redirects there). Every
 deploy builds it from `mobile/` (deploy workflow, "Build the web panel"), so a merge that changes the app also

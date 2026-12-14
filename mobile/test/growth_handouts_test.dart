@@ -103,9 +103,24 @@ void main() {
     expect(find.text('I see this every week. Start small.'), findsOneWidget);
     expect(find.text('My take (in your words)'), findsOneWidget);
 
+    // First open: read the note and agree (once per guide); "Not now" opens nothing.
     await tester.tap(find.byKey(const ValueKey('fg-open')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('guide-agree-dialog')), findsOneWidget);
+    expect(find.textContaining('you are responsible for every word'), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    expect(exported, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('fg-open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('guide-agree')));
+    await tester.pumpAndSettle();
     expect(exported, ['LISTEN-free-guide.pdf']);
+    // Agreed once: the next open goes straight to the PDF.
+    await tester.tap(find.byKey(const ValueKey('fg-open')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('guide-agree-dialog')), findsNothing);
+    expect(exported, ['LISTEN-free-guide.pdf', 'LISTEN-free-guide.pdf']);
   });
 
   testWidgets('look and booking line change without a new guide; client details refused', (tester) async {

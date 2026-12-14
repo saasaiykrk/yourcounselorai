@@ -10,6 +10,7 @@ import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
+import 'growth_credits_card.dart';
 import 'free_guide_card.dart';
 import 'guard_banner.dart';
 import 'reels/reel_workspace.dart';
@@ -26,6 +27,7 @@ const hookNames = {
 const languageNames = {'en': 'English', 'hi': 'Hindi', 'hinglish': 'Hinglish'};
 
 String _errorText(Object e) => switch (e) {
+  _ when isGrowthPayment(e) => "No free script or Growth credits left. Nothing was charged.",
   IdentifiersDetected() =>
     'Your line looks like it has client details (a name, number or similar). Remove them and try again.',
   BillingRefused(:final message) => message,
@@ -72,9 +74,16 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
             personalLine: _line.text,
             lengthSeconds: _length.round(),
           );
+      ref.invalidate(growthCreditsProvider);
       if (mounted) context.pushReplacement('/growth/scripts/${s.id}');
     } catch (e) {
-      if (mounted) setState(() => _error = _errorText(e));
+      if (mounted) {
+        setState(() {
+          _error = _errorText(e);
+          _busy = false; // no spinner behind the buy sheet
+        });
+      }
+      if (mounted && isGrowthPayment(e)) await askForGrowthCredits(context, ref, e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -224,7 +233,8 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
     _c
       ..clear()
       ..addAll({
-        for (final (i, b) in s.beats.indexed) 'beat$i': TextEditingController(text: '${b['spoken'] ?? ''}'),
+        for (final (i, b) in s.beats.indexed)
+          'beat$i': TextEditingController(text: pointsOnNewLines('${b['spoken'] ?? ''}')),
         'first_line': TextEditingController(text: '${s.caption['first_line'] ?? ''}'),
         'body': TextEditingController(text: '${s.caption['body'] ?? ''}'),
         'pinned_comment': TextEditingController(text: '${s.script['pinned_comment'] ?? ''}'),
@@ -266,6 +276,7 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
     });
     try {
       final s = await action();
+      ref.invalidate(growthCreditsProvider);
       if (!mounted) return;
       if (replace && s.id != widget.id) {
         context.pushReplacement('/growth/scripts/${s.id}');
@@ -273,7 +284,13 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
       }
       _set(s);
     } catch (e) {
-      if (mounted) setState(() => _error = _errorText(e));
+      if (mounted) {
+        setState(() {
+          _error = _errorText(e);
+          _busy = false; // no spinner behind the buy sheet
+        });
+      }
+      if (mounted && isGrowthPayment(e)) await askForGrowthCredits(context, ref, e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

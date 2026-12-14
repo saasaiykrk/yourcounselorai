@@ -1,0 +1,56 @@
+"""
+What an AI generation in Growth Studio costs (P1-14): the rules live in app/billing.py and BillingService; this is
+the small seam the Growth routes call, so they stay testable without billing.
+
+  * Counted: a new script (its first free guide included), a script remake, a guide remake. One each.
+  * Free: editing by hand, approving, changing a guide's look, booking line or "My take", the PDF.
+  * A generation that fails (AI error, every draft blocked) gives its credit, or today's free script, back.
+"""
+from __future__ import annotations
+
+import uuid
+from contextlib import contextmanager
+
+
+class Free:
+    """No billing (tests, DEV_MODE): everything is free."""
+
+    def status(self, c: dict) -> dict:
+        return {"pricing": False, "locked": False, "daily": False, "daily_used": False, "credits": 0,
+                "offer": None, "message": None}
+
+    def authorize(self, c: dict, request_key: str):
+        return None
+
+    def settle(self, c: dict, funding, delivered: bool) -> None:
+        pass
+
+
+class Billed:
+    """Growth credits through BillingService (free script a day, Growth packs, the 402 offer)."""
+
+    def __init__(self, billing_service):
+        self.svc = billing_service
+
+    def status(self, c: dict) -> dict:
+        return self.svc.growth_status(c)
+
+    def authorize(self, c: dict, request_key: str):
+        return self.svc.growth_authorize(c, request_key)
+
+    def settle(self, c: dict, funding, delivered: bool) -> None:
+        if funding is not None:
+            self.svc.growth_settle(c, funding, delivered)
+
+
+@contextmanager
+def charged(credits, c: dict):
+    """Holds one Growth credit (or today's free script) for the body; spent if it finishes, given back if it
+    raises. Raises the 402 before any AI call when there is nothing to pay with."""
+    funding = credits.authorize(c, "growth-" + uuid.uuid4().hex)
+    try:
+        yield funding
+    except BaseException:
+        credits.settle(c, funding, False)
+        raise
+    credits.settle(c, funding, True)

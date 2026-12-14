@@ -1,0 +1,166 @@
+// Growth Studio credits (P1-14): the card on Growth Studio's home for Scale (free script a day), Practice (buy a
+// pack) and Learn (locked); a refused "Write script" opens the buy sheet and nothing is written.
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:your_counselor/core/api/api_exceptions.dart';
+import 'package:your_counselor/core/growth/brand_kit.dart';
+import 'package:your_counselor/core/growth/credits.dart';
+import 'package:your_counselor/core/growth/scripts.dart';
+import 'package:your_counselor/core/growth/topics.dart';
+import 'package:your_counselor/core/providers.dart';
+import 'package:your_counselor/features/growth/growth_credits_card.dart';
+import 'package:your_counselor/features/growth/script_screens.dart';
+
+const _pack = GrowthPackOffer(price: 100000, credits: 50, days: 365);
+
+class _Repo extends PreviewGrowthRepository {
+  _Repo(this.status, {this.refuse});
+
+  GrowthCredits status;
+  final ApiException? refuse;
+
+  @override
+  Future<GrowthCredits> credits() async => status;
+
+  @override
+  Future<GrowthScript> createScript({
+    required String topicId,
+    required String language,
+    String? hookFamily,
+    String? personalLine,
+    int lengthSeconds = 40,
+  }) async {
+    if (refuse != null) throw refuse!;
+    return super.createScript(topicId: topicId, language: language, hookFamily: hookFamily);
+  }
+}
+
+Future<void> _card(WidgetTester tester, GrowthCredits status) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [growthRepositoryProvider.overrideWithValue(_Repo(status))],
+      child: const MaterialApp(
+        home: Scaffold(body: SingleChildScrollView(child: GrowthCreditsCard())),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('plans off: no card (Growth Studio is free)', (tester) async {
+    await _card(tester, const GrowthCredits());
+    expect(find.byKey(const ValueKey('growth-credits')), findsNothing);
+  });
+
+  testWidgets('Scale: today\'s free script, credits and the pack', (tester) async {
+    await _card(tester, const GrowthCredits(pricing: true, daily: true, credits: 12, offer: _pack));
+    expect(find.text("Today's free script: ready"), findsOneWidget);
+    expect(find.text('Growth credits: 12 left'), findsOneWidget);
+    expect(find.text('Buy 50 credits · ₹1,000'), findsOneWidget);
+    expect(find.textContaining('Valid 12 months'), findsOneWidget);
+  });
+
+  testWidgets('Scale after today\'s free script', (tester) async {
+    await _card(tester, const GrowthCredits(pricing: true, daily: true, dailyUsed: true, offer: _pack));
+    expect(find.text("Today's free script: used"), findsOneWidget);
+    expect(find.text('Growth credits: 0 left'), findsOneWidget);
+  });
+
+  testWidgets('Practice: no free script, can buy', (tester) async {
+    await _card(tester, const GrowthCredits(pricing: true, credits: 3, offer: _pack));
+    expect(find.byKey(const ValueKey('growth-daily')), findsNothing);
+    expect(find.byKey(const ValueKey('growth-buy')), findsOneWidget);
+  });
+
+  testWidgets('Learn: locked, see plans', (tester) async {
+    await _card(
+      tester,
+      const GrowthCredits(
+        pricing: true,
+        locked: true,
+        message: 'Growth Studio is part of Scale (a free script every day).',
+      ),
+    );
+    expect(find.byKey(const ValueKey('growth-see-plans')), findsOneWidget);
+    expect(find.byKey(const ValueKey('growth-buy')), findsNothing);
+    expect(find.textContaining('part of Scale'), findsOneWidget);
+  });
+
+  testWidgets('no credit left: Write script opens the buy sheet and nothing is written', (tester) async {
+    tester.view.physicalSize = const Size(430, 2400) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final repo = _Repo(
+      const GrowthCredits(pricing: true, daily: true, dailyUsed: true, offer: _pack),
+      refuse: const PaymentRequired(
+        message: "You've used today's free script. Buy Growth credits to write more.",
+        reportType: 'growth',
+        plan: 'growth_pack',
+        price: 100000,
+      ),
+    );
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => ScriptSetupScreen(topic: kPreviewTopics.first.confirmedCopy()),
+        ),
+        GoRoute(
+          path: '/pricing',
+          builder: (_, _) => const Scaffold(body: Text('Plans')),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [growthRepositoryProvider.overrideWithValue(repo)],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('script-write')));
+    await tester.pumpAndSettle();
+    expect(find.text('Get more scripts'), findsOneWidget);
+    expect(find.textContaining("You've used today's free script"), findsOneWidget);
+    expect(find.byKey(const ValueKey('growth-sheet-buy')), findsOneWidget);
+    expect(find.text('Buy 50 credits · ₹1,000'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('growth-sheet-plans')));
+    await tester.pumpAndSettle();
+    expect(find.text('Plans'), findsOneWidget);
+  });
+
+  testWidgets('Learn: Write script explains Growth Studio is in Scale', (tester) async {
+    tester.view.physicalSize = const Size(430, 2400) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final repo = _Repo(
+      const GrowthCredits(pricing: true, locked: true),
+      refuse: const PlanRequired(
+        feature: 'growth',
+        message: 'Growth Studio is part of Scale (a free script every day). On Practice you can buy Growth credits.',
+      ),
+    );
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => ScriptSetupScreen(topic: kPreviewTopics.first.confirmedCopy()),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [growthRepositoryProvider.overrideWithValue(repo)],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('script-write')));
+    await tester.pumpAndSettle();
+    expect(find.text('Growth Studio is part of Scale'), findsOneWidget);
+    expect(find.byKey(const ValueKey('growth-sheet-buy')), findsNothing, reason: 'Learn cannot buy credits');
+  });
+}

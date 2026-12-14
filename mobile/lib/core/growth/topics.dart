@@ -10,6 +10,8 @@ class GrowthTopic {
     required this.audience,
     required this.pain,
     required this.points,
+    this.originalPoints,
+    this.pointsEdited = false,
     required this.toolType,
     required this.keyword,
     required this.sensitive,
@@ -32,6 +34,8 @@ class GrowthTopic {
     audience: '${j['audience']}',
     pain: '${j['pain']}',
     points: [for (final p in j['points'] as List? ?? const []) '$p'],
+    originalPoints: j['original_points'] is List ? [for (final p in j['original_points'] as List) '$p'] : null,
+    pointsEdited: j['points_edited'] == true,
     toolType: '${j['tool_type']}',
     keyword: '${j['keyword_suggestion']}',
     sensitive: j['sensitive'] == true,
@@ -52,7 +56,13 @@ class GrowthTopic {
   final String title;
   final String audience;
   final String pain;
+
+  /// The 4 points the script and guide use: the counsellor's own wording when [pointsEdited].
   final List<String> points;
+
+  /// The topic bank's points (to go back to them).
+  final List<String>? originalPoints;
+  final bool pointsEdited;
   final String toolType;
   final String keyword;
   final bool sensitive;
@@ -71,14 +81,16 @@ class GrowthTopic {
   final String? suggestedHookName;
   final bool askPersonalLine;
 
-  GrowthTopic confirmedCopy() => GrowthTopic(
+  GrowthTopic confirmedCopy({List<String>? points, bool? pointsEdited}) => GrowthTopic(
     id: id,
     specialtyId: specialtyId,
     pillar: pillar,
     title: title,
     audience: audience,
     pain: pain,
-    points: points,
+    points: points ?? this.points,
+    originalPoints: originalPoints ?? this.points,
+    pointsEdited: pointsEdited ?? this.pointsEdited,
     toolType: toolType,
     keyword: keyword,
     sensitive: sensitive,

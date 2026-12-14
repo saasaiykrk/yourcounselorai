@@ -47,7 +47,7 @@ from .razorpay import Razorpay, RazorpayError, webhook_signature_ok
 
 @dataclass
 class Funding:
-    kind: str                        # free · credit · byok
+    kind: str                        # free · credit · byok · daily (Growth Studio's free script a day)
     report_type: str
     request_key: str
     reserved: bool = False           # a credit is held for this request
@@ -55,8 +55,8 @@ class Funding:
 
 
 class OrderIn(BaseModel):
-    plan: str = Field(pattern="^(per_report|learn|practice|byok_scale|scale|scale_extra|print)$")
-    report_type: str | None = Field(default=None, pattern="^(guided|direct)$")
+    plan: str = Field(pattern="^(per_report|learn|practice|byok_scale|scale|scale_extra|print|growth_pack)$")
+    report_type: str | None = Field(default=None, pattern="^(guided|direct|growth)$")
     item: str | None = Field(default=None, pattern="^[a-z0-9-]{1,80}$")     # single print: the page
     period: str | None = Field(default=None, pattern="^(month|year)$")     # a plan: monthly or yearly
 
@@ -91,7 +91,7 @@ class PricingIn(BaseModel):
 
 
 class GrantIn(BaseModel):
-    plan: str = Field(pattern="^(learn|practice|byok_scale|scale|manual)$")
+    plan: str = Field(pattern="^(learn|practice|byok_scale|scale|manual|growth_pack)$")
     credits: int | None = Field(default=None, ge=1, le=billing.MAX_REPORTS)
     days: int | None = Field(default=None, ge=1, le=billing.MAX_DAYS)
     reason: str = Field(min_length=3, max_length=300)
@@ -273,6 +273,73 @@ class BillingService:
     def model_for(self, f: Funding):
         return self.model_factory(f.api_key) if f.kind == "byok" else None
 
+    # --- Growth Studio credits (P1-14) ---------------------------------------------------------
+    def growth_offer(self, c) -> dict | None:
+        """The Growth pack this clinician can buy now, or None (pricing off, pack switched off, or Learn)."""
+        cfg = self.priced(c)
+        g = cfg["plans"]["growth_pack"]
+        if not (cfg["enabled"] and g["enabled"]) or "growth_packs" not in self.features(c["id"]):
+            return None
+        return {"plan": "growth_pack", "price": g["price"], "credits": g["credits"], "days": g["days"],
+                "currency": cfg["currency"], "name": g["name"]}
+
+    def growth_status(self, c: dict) -> dict:
+        """What the Growth Studio screen shows: today's free script, credits left, the pack on sale."""
+        _, cfg = self.config()
+        if not (self.store_on() and cfg["enabled"]):
+            return {"pricing": False, "locked": False, "daily": False, "daily_used": False, "credits": 0,
+                    "offer": None, "message": None}
+        f = self.features(c["id"])
+        daily = "growth_daily" in f
+        credits = self.store.balance(c["id"])["growth"]
+        offer = self.growth_offer(c)
+        locked = not (daily or "growth_packs" in f or credits)
+        used = daily and self.store.growth_daily_used(c["id"])
+        if locked:
+            message = GROWTH_LOCKED
+        elif daily and not used:
+            message = "Today's free script is ready to use."
+        elif credits:
+            message = f"{credits} Growth credit{'s' if credits != 1 else ''} left."
+        else:
+            message = ("You've used today's free script. " if daily else "") + GROWTH_BUY
+        return {"pricing": True, "locked": locked, "daily": daily, "daily_used": used, "credits": credits,
+                "offer": offer, "message": message}
+
+    def growth_authorize(self, c: dict, request_key: str) -> Funding:
+        """Before an AI script, remake or guide remake: today's free script (Scale, BYOK Scale), else one Growth
+        credit, else 402 with the pack on sale (or the plans, on Learn)."""
+        _, cfg = self.config()
+        if not (self.store_on() and cfg["enabled"]):
+            return Funding("free", "growth", request_key)
+        f = self.features(c["id"])
+        if "growth_daily" in f and self.store.growth_daily_take(c["id"], request_key):
+            return Funding("daily", "growth", request_key)
+        try:
+            self.store.reserve(c["id"], "growth", request_key)
+            return Funding("credit", "growth", request_key, reserved=True)
+        except billing.NoCredit:
+            pass
+        except billing.AlreadyCharged:
+            raise HTTPException(409, {"error": "already_charged", "message": "This was already written."})
+        except billing.InProgress:
+            raise HTTPException(409, {"error": "busy", "message": "This is already being written."})
+        offer = self.growth_offer(c)
+        if offer is None:
+            raise HTTPException(402, plan_required("growth"))
+        used = "You've used today's free script. " if "growth_daily" in f else ""
+        raise HTTPException(402, {"error": "payment_required", "report_type": "growth", "message": used + GROWTH_BUY,
+                                  **offer})
+
+    def growth_settle(self, c: dict, f: Funding, delivered: bool) -> None:
+        if f.kind == "daily" and not delivered:
+            self.store.growth_daily_give_back(c["id"], f.request_key)
+        elif f.reserved:
+            if delivered:
+                self.store.consume(c["id"], f.request_key)
+            else:
+                self.store.release(c["id"], f.request_key, "growth generation failed")
+
     def settle(self, c: dict, f: Funding, delivered: bool) -> None:
         if f.reserved:
             if delivered:
@@ -309,7 +376,10 @@ PLAN_MESSAGES = {
     "appointments": "Appointments are in Practice, BYOK Scale and Scale.",
     "guided": "AI-Guided Case Taking is in BYOK Scale and Scale, or buy a single guided report.",
     "guided_own_key": "Using your own AI key is part of BYOK Scale.",
+    "growth": "Growth Studio is part of Scale (a free script every day). On Practice you can buy Growth credits.",
 }
+GROWTH_LOCKED = PLAN_MESSAGES["growth"]
+GROWTH_BUY = "Buy Growth credits to write more."
 
 
 def plan_required(feature: str, offer: dict | None = None) -> dict:
@@ -405,6 +475,8 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
                                           "message": "Your plan already includes PDF downloads."})
         if body.plan == "scale_extra" and not svc.store.scale_active(c["id"]):
             raise HTTPException(409, {"error": "not_purchasable", "message": "Extra reports are for the Scale plan."})
+        if body.plan == "growth_pack" and "growth_packs" not in svc.features(c["id"]):
+            raise HTTPException(402, plan_required("growth"))
         cfg = svc.priced(c)          # ₹, or US dollars for a mobile number from outside India
         try:
             price = billing.price_for(cfg, body.plan, body.report_type, item=body.item, period=body.period)
@@ -437,6 +509,7 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
                              "description": (plan["name"] if price.plan != "scale_extra" else "Extra AI-Guided report")
                              + (f" · {'monthly' if price.period == 'month' else 'yearly'}" if price.period else "")
                              + (f" · {price.report_type}" if price.report_type and price.plan == "per_report" else "")
+                             + (f" · {price.credits} credits" if price.plan == "growth_pack" else "")
                              + (f" · {svc.print_items[price.item]}"[:250] if price.item else "")}}
 
     def _finish(order: dict, payment: dict, cfg: dict) -> dict:
@@ -709,8 +782,8 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
     @app.post("/v1/admin/billing/users/{clinician_id}/grant")
     def admin_billing_grant(clinician_id: uuid.UUID, body: GrantIn, a: dict = Depends(admin)):
         _need_store()
-        if body.plan == "manual" and not body.credits:
-            raise HTTPException(422, "credits required for a manual grant")
+        if body.plan in ("manual", "growth_pack") and not body.credits:
+            raise HTTPException(422, "credits required for a manual or Growth grant")
         e = svc.store.admin_grant(clinician_id, body.plan, a["id"], body.reason, svc.config()[1], body.credits, body.days)
         return {"entitlement": {k: _iso(v) if isinstance(v, datetime) else str(v) if isinstance(v, uuid.UUID) else v
                                 for k, v in e.items()}}

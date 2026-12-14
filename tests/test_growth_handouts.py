@@ -282,8 +282,10 @@ class HandoutApiTests(unittest.TestCase):
         self.store.set_enabled(True, "a")
         self.model = FakeModel()
         app = FastAPI()
+        from tests.test_growth_scripts import FakeCredits
+        self.credits = FakeCredits()
         required = api.install(app, self.store, lambda: {"id": "c1"}, lambda: {"id": "admin"}, lambda s: s)
-        handouts_api.install(app, self.store, core.GrowthAI(self.model), required)
+        handouts_api.install(app, self.store, core.GrowthAI(self.model), required, credits=self.credits)
         self.client = TestClient(app)
         self.client.put("/v1/growth/brand-kit", json=FULL)
         self.client.put("/v1/growth/brand-kit/photo", json={"image": base64.b64encode(PNG).decode()})
@@ -333,6 +335,12 @@ class HandoutApiTests(unittest.TestCase):
         ok = self.client.put(take, json={"text": "I see this every week. Start with one small change."}).json()
         self.assertEqual((ok["take_confirmed"], ok["my_take"]),
                          (True, "I see this every week. Start with one small change."))
+        r = self.client.get(pdf_url)
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (409, "agree_first"),
+                         "the counsellor reads it and takes responsibility before the PDF opens")
+        self.assertIn("responsible", r.json()["detail"]["message"])
+        agreed = self.client.put(f"/v1/growth/handouts/{g['id']}/agree").json()
+        self.assertTrue(agreed["responsibility_agreed"])
         self.store.set_booking_slug("c1", "meera-shah")
         from unittest import mock
         seen, real = [], guide_render.render
@@ -346,6 +354,8 @@ class HandoutApiTests(unittest.TestCase):
         self.assertIn("BURNOUT-free-guide.pdf", pdf.headers["content-disposition"])
         self.assertTrue(pdf.content.startswith(b"%PDF"))
         self.assertEqual(seen[0]["booking_url"], "https://app.yourcounselor.in/meera-shah")
+        again = self.make(g["script_id"], remake=True)
+        self.assertFalse(again["responsibility_agreed"], "a remade guide is read and agreed again")
         self.assertEqual((seen[0]["guide_type"], seen[0]["branding"]), ("self_check", "own"))
         self.assertEqual(seen[0]["photo_type"], "image/png")
 
@@ -389,6 +399,22 @@ class HandoutApiTests(unittest.TestCase):
         self.assertEqual(kit["options"]["guide_choices"]["pdf_branding"][0]["id"], "own")
         bad = self.client.put("/v1/growth/brand-kit", json={"session_minutes": 500})
         self.assertEqual(bad.status_code, 422)
+
+    def test_the_first_guide_is_part_of_its_script_and_a_remake_costs_one_credit(self):
+        sid = self.add_script()
+        g = self.make(sid)
+        self.assertEqual(self.credits.held, [], "the first guide is free")
+        self.client.put(f"/v1/growth/handouts/{g['id']}/look", json={"look": "bold"})
+        self.assertIn(self.client.get(f"/v1/growth/handouts/{g['id']}/pdf").status_code, (200, 409))
+        self.assertEqual(self.credits.held, [], "changing the look and the PDF are free")
+        self.make(sid, remake=True)
+        self.assertEqual(len(self.credits.held), 1)
+        self.assertEqual(self.credits.settled[-1][1], True)
+        self.credits.refuse = True
+        r = self.client.post("/v1/growth/handouts", json={"script_id": sid, "remake": True})
+        self.assertEqual(r.status_code, 402)
+        r = self.client.post("/v1/growth/handouts", json={"script_id": sid})
+        self.assertEqual(r.status_code, 200, "opening the existing guide never costs")
 
     def test_options(self):
         o = self.client.get("/v1/growth/handouts/options").json()

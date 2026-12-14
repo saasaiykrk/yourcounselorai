@@ -182,4 +182,16 @@ void main() {
       expect(await store.fileSize('${root.path}/nope'), isNull);
     });
   });
+
+  test('each numbered point starts on its own line; other numbers stay', () {
+    expect(
+      pointsOnNewLines('First, listen. 2. Name the feeling. 3) Pause before you reply. Point 4 is the repair.'),
+      'First, listen.\n2. Name the feeling.\n3) Pause before you reply.\nPoint 4 is the repair.',
+    );
+    expect(
+      pointsOnNewLines('1. Start here. It takes 2.5 hours and 4 things.'),
+      '1. Start here. It takes 2.5 hours and 4 things.',
+    );
+    expect(pointsOnNewLines('पहला: सुनें। २. नाम दें।'), 'पहला: सुनें।\n२. नाम दें।');
+  });
 }

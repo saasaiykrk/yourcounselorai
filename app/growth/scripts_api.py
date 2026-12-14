@@ -10,6 +10,7 @@ Growth Studio script endpoints (step 5; growth-studio-kit/phase-1/P1-04). Instal
 
 Every route needs a complete Brand Kit (brand_kit_required) and Growth Studio switched on.
 """
+import dataclasses
 import uuid
 
 from . import core, guard, scripts, topics as topic_bank
@@ -33,9 +34,14 @@ def view(row: dict) -> dict:
             str(row["created_at"])}
 
 
-def install(app, store, ai, brand_kit_required):
+def install(app, store, ai, brand_kit_required, credits=None):
+    """`credits`: app/growth/credits.Billed in the server (a new script or a remake costs one Growth credit, or
+    today's free script); Free when not given."""
     from fastapi import Depends, HTTPException
     from pydantic import BaseModel
+
+    from .credits import Free, charged
+    credits = credits or Free()
 
     class ScriptIn(BaseModel):
         topic_id: str
@@ -57,7 +63,8 @@ def install(app, store, ai, brand_kit_required):
         if store.confirmations(c["id"]).get(t.id) != t.version:
             raise HTTPException(409, {"error": "topic_not_confirmed",
                                       "message": "Confirm the topic's 4 points first."})
-        return t
+        own = store.my_points(c["id"]).get(t.id)
+        return dataclasses.replace(t, points=tuple(own)) if own else t      # the counsellor's own wording
 
     def mine(c: dict, sid: str) -> dict:
         try:
@@ -105,11 +112,12 @@ def install(app, store, ai, brand_kit_required):
             line = core.clean_input((body.personal_line or "")[:300])
         except core.IdentifiersInInput as e:
             raise HTTPException(422, {"error": "identifiers_detected", "types": sorted(e.counts)})
-        gen = run(c, t, hook_family=hook, language=body.language, length=body.length_seconds, personal_line=line)
-        row = store.create_script(c["id"], {"topic_id": t.id, "topic_version": t.version, "hook_family": hook,
-                                            "language": body.language, "keyword": gen.output["keyword"],
-                                            "script": gen.output, "score": gen.score, "guard": gen.guard,
-                                            "skill_version": gen.skill_version, "rules_version": gen.rules_version})
+        with charged(credits, c):
+            gen = run(c, t, hook_family=hook, language=body.language, length=body.length_seconds, personal_line=line)
+            row = store.create_script(c["id"], {"topic_id": t.id, "topic_version": t.version, "hook_family": hook,
+                                                "language": body.language, "keyword": gen.output["keyword"],
+                                                "script": gen.output, "score": gen.score, "guard": gen.guard,
+                                                "skill_version": gen.skill_version, "rules_version": gen.rules_version})
         return view(row)
 
     @app.get("/v1/growth/scripts")
@@ -150,15 +158,16 @@ def install(app, store, ai, brand_kit_required):
         if store.scripts_today(c["id"]) >= scripts.DAILY_LIMIT:
             raise HTTPException(429, {"error": "too_many", "message": "That's today's limit. Try again tomorrow."})
         t = topic_for(c, row["topic_id"])
-        gen = run(c, t, hook_family=row["hook_family"], language=row["language"],
-                  length=max(scripts.LENGTHS[0], min(scripts.LENGTHS[1], scripts.estimate_seconds(row["script"],
-                                                                                                    row["language"]))),
-                  personal_line=None, extra_inputs={"previous_output": row["script"], "rewrite": PARTS[body.part]})
-        new = store.create_script(c["id"], {"topic_id": t.id, "topic_version": t.version,
-                                            "hook_family": row["hook_family"], "language": row["language"],
-                                            "keyword": gen.output["keyword"], "script": gen.output,
-                                            "score": gen.score, "guard": gen.guard,
-                                            "skill_version": gen.skill_version, "rules_version": gen.rules_version})
+        with charged(credits, c):
+            gen = run(c, t, hook_family=row["hook_family"], language=row["language"],
+                      length=max(scripts.LENGTHS[0], min(scripts.LENGTHS[1],
+                                                         scripts.estimate_seconds(row["script"], row["language"]))),
+                      personal_line=None, extra_inputs={"previous_output": row["script"], "rewrite": PARTS[body.part]})
+            new = store.create_script(c["id"], {"topic_id": t.id, "topic_version": t.version,
+                                                "hook_family": row["hook_family"], "language": row["language"],
+                                                "keyword": gen.output["keyword"], "script": gen.output,
+                                                "score": gen.score, "guard": gen.guard,
+                                                "skill_version": gen.skill_version, "rules_version": gen.rules_version})
         return view(new)
 
     @app.post("/v1/growth/scripts/{sid}/approve")

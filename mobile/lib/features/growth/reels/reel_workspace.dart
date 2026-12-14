@@ -9,7 +9,7 @@ import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/surfaces.dart';
-import '../../consult/report_pdf.dart' show reportPdfExporterProvider;
+import '../guide_pdf.dart';
 import 'reel_review_screen.dart';
 import 'teleprompter_screen.dart';
 
@@ -72,8 +72,7 @@ class ReelWorkspaceCard extends ConsumerWidget {
         return;
       }
       try {
-        final bytes = await ref.read(growthRepositoryProvider).handoutPdf(guide.id);
-        await ref.read(reportPdfExporterProvider)(bytes, '${guide.keyword}-free-guide.pdf');
+        if (await openGuidePdf(context, ref, guide) != null) ref.invalidate(scriptGuideProvider(script.id));
       } catch (_) {
         messenger.showSnackBar(const SnackBar(content: Text("Couldn't open the PDF. Check your connection.")));
       }

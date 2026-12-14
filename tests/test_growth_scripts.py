@@ -53,6 +53,26 @@ class FakeModel:
         return self.answers.pop(0), {"input_tokens": 10, "output_tokens": 5}
 
 
+class FakeCredits:
+    """Records what the routes charge; `refuse` makes the next authorize raise the 402 billing would."""
+
+    def __init__(self):
+        self.held, self.settled, self.refuse = [], [], False
+
+    def status(self, c):
+        return {"pricing": True, "credits": 7}
+
+    def authorize(self, c, key):
+        if self.refuse:
+            from fastapi import HTTPException
+            raise HTTPException(402, {"error": "payment_required", "plan": "growth_pack"})
+        self.held.append(key)
+        return key
+
+    def settle(self, c, funding, delivered):
+        self.settled.append((funding, delivered))
+
+
 class HelperTests(unittest.TestCase):
     def test_points_keyword_and_language_rules(self):
         t = topic_bank.bank()["REL-001"]
@@ -87,9 +107,11 @@ class ScriptApiTests(unittest.TestCase):
         self.store = MemoryStore()
         self.store.set_enabled(True, "a")
         self.model = FakeModel()
+        self.credits = FakeCredits()
         app = FastAPI()
-        required = api.install(app, self.store, lambda: {"id": "c1"}, lambda: {"id": "admin"}, lambda s: s)
-        scripts_api.install(app, self.store, core.GrowthAI(self.model), required)
+        required = api.install(app, self.store, lambda: {"id": "c1"}, lambda: {"id": "admin"}, lambda s: s,
+                               credits=self.credits)
+        scripts_api.install(app, self.store, core.GrowthAI(self.model), required, credits=self.credits)
         self.client = TestClient(app)
         self.client.put("/v1/growth/brand-kit", json=FULL)
         self.client.put("/v1/growth/brand-kit/photo", json={"image": base64.b64encode(PNG).decode()})
@@ -184,6 +206,43 @@ class ScriptApiTests(unittest.TestCase):
         self.answers(None, None)
         r = self.create()
         self.assertEqual((r.status_code, r.json()["detail"]["error"]), (502, "generation_failed"))
+
+    def test_a_new_script_and_a_remake_cost_one_credit_each_and_edits_are_free(self):
+        self.confirm()
+        self.answers(make_script(), api_score(9), make_script(keyword="HEARD"), api_score(9))
+        first = self.create().json()
+        self.assertEqual(len(self.credits.held), 1)
+        self.assertEqual(self.credits.settled, [(self.credits.held[0], True)])
+        self.client.put(f"/v1/growth/scripts/{first['id']}", json={"script": {"title": "Why listening matters"}})
+        self.client.post(f"/v1/growth/scripts/{first['id']}/regenerate", json={"part": "hooks"})
+        self.assertEqual(len(self.credits.held), 2, "the edit cost nothing; the remake one")
+        self.assertEqual(self.client.get("/v1/growth/credits").json(), {"pricing": True, "credits": 7})
+
+    def test_the_script_is_built_on_the_counsellors_own_points(self):
+        mine = ["Say what you heard", "Ask before you fix", "Lower your voice", "Agree a pause word"]
+        r = self.client.post("/v1/growth/topics/REL-001/confirm", json={"points": mine})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.answers(make_script(), make_script(points=mine), api_score(9))
+        r = self.create()
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.model.calls[0]["topic"]["points"], mine, "the AI is given their points")
+        self.assertIn("exactly the topic's 4 points", self.model.calls[1]["fix_instructions"][0],
+                      "a script on the bank's points is sent back")
+        self.assertEqual([p["title"] for p in r.json()["script"]["points"]], mine)
+
+    def test_a_failed_script_gives_its_credit_back(self):
+        self.confirm()
+        self.answers(None, None)
+        self.assertEqual(self.create().status_code, 502)
+        self.assertEqual(self.credits.settled, [(self.credits.held[0], False)])
+
+    def test_no_credit_means_402_before_any_ai_call(self):
+        self.confirm()
+        self.credits.refuse = True
+        r = self.create()
+        self.assertEqual((r.status_code, r.json()["detail"]["plan"]), (402, "growth_pack"))
+        self.assertEqual(self.model.calls, [], "nothing was written")
+        self.assertEqual(self.client.get("/v1/growth/scripts").json()["scripts"], [])
 
     def test_daily_limit(self):
         self.confirm()

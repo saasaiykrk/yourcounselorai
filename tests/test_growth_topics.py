@@ -147,6 +147,25 @@ class TopicApiTests(unittest.TestCase):
         self.assertTrue(self.client.post(url, json={"sensitive_ack": True}).json()["confirmed"])
         self.assertTrue(self.client.get(f"/v1/growth/topics/{sensitive['id']}").json()["confirmed"])
 
+    def test_a_counsellor_can_reword_the_4_points(self):
+        t = self.client.get("/v1/growth/topics", params={"sensitive": "false", "limit": 1}).json()["topics"][0]
+        url = f"/v1/growth/topics/{t['id']}/confirm"
+        mine = ["Notice the first craving", "Name what set it off", "Wait ten minutes", "Call someone you trust"]
+        r = self.client.post(url, json={"points": mine})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["points"], r.json()["points_edited"]), (mine, True))
+        got = self.client.get(f"/v1/growth/topics/{t['id']}").json()
+        self.assertEqual((got["points"], got["original_points"], got["points_edited"]), (mine, t["points"], True))
+        # Back to the bank's points: confirming without points, or with the same ones.
+        self.client.post(url, json={"points": t["points"]})
+        self.assertFalse(self.client.get(f"/v1/growth/topics/{t['id']}").json()["points_edited"])
+        for bad in (mine[:3], mine + ["Fifth"], ["", *mine[1:]], ["x" * 49, *mine[1:]]):
+            self.assertEqual(self.client.post(url, json={"points": bad}).status_code, 422, bad)
+        r = self.client.post(url, json={"points": ["Call Ravi on 9876543210", *mine[1:]]})
+        self.assertEqual(r.json()["detail"]["error"], "identifiers_detected", "never client details")
+        r = self.client.post(url, json={"points": ["This will cure your addiction", *mine[1:]]})
+        self.assertEqual(r.json()["detail"]["error"], "points_refused")
+
     def test_admin_can_hide_a_topic_for_everyone(self):
         topic = self.client.get("/v1/growth/topics", params={"limit": 1}).json()["topics"][0]["id"]
         self.assertEqual(self.client.put(f"/v1/admin/growth/topics/{topic}/hidden", json={"hidden": True}).status_code,
@@ -188,6 +207,9 @@ class TopicDbTests(unittest.TestCase):
         me, other = clinician(), clinician()
         store.confirm_topic(me, "ADD-003", 1, True)
         self.assertEqual(store.confirmations(me), {"ADD-003": 1})
+        store.confirm_topic(me, "ADD-004", 1, False, ["One", "Two", "Three", "Four"])
+        self.assertEqual(store.my_points(me), {"ADD-004": ["One", "Two", "Three", "Four"]})
+        self.assertEqual(store.my_points(other), {})
         store.record_use(me, "REL-001", "retention", "Pune")
         store.record_use(other, "REL-002", "hppc", "pune")
         self.assertEqual([u["topic_id"] for u in store.uses(me)], ["REL-001"])

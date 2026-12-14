@@ -224,7 +224,7 @@ final reelVideoProvider = FutureProvider.autoDispose.family<ReelVideo?, String>(
 /// What the teleprompter shows: the spoken words of each beat (hook, proof, points, call to action), in order.
 String teleprompterText(GrowthScript s) => [
   for (final b in s.beats)
-    if ('${b['spoken'] ?? ''}'.trim().isNotEmpty) '${b['spoken']}'.trim(),
+    if ('${b['spoken'] ?? ''}'.trim().isNotEmpty) pointsOnNewLines('${b['spoken']}'.trim()),
 ].join('\n\n');
 
 /// The caption shared with the video (the post's caption, with the keyword).

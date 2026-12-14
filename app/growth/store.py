@@ -66,9 +66,20 @@ class MemoryStore:
         with self._lock:
             return {t: v for (c, t), v in self._confirmations.items() if c == str(cid)}
 
-    def confirm_topic(self, cid, topic_id: str, version: int, sensitive_ack: bool) -> None:
+    def confirm_topic(self, cid, topic_id: str, version: int, sensitive_ack: bool,
+                      points: list[str] | None = None) -> None:
         with self._lock:
             self._confirmations[(str(cid), topic_id)] = version
+            mine = self.__dict__.setdefault("_my_points", {})
+            if points:
+                mine[(str(cid), topic_id)] = list(points)
+            else:
+                mine.pop((str(cid), topic_id), None)
+
+    def my_points(self, cid) -> dict[str, list[str]]:
+        """The counsellor's own wording of topics' 4 points (topics they edited)."""
+        with self._lock:
+            return {t: list(p) for (c, t), p in self.__dict__.get("_my_points", {}).items() if c == str(cid)}
 
     def uses(self, cid) -> list[dict]:
         with self._lock:
@@ -234,12 +245,22 @@ class DbStore:
                              (str(cid),)).fetchall()
         return {r["topic_id"]: r["topic_version"] for r in rows}
 
-    def confirm_topic(self, cid, topic_id: str, version: int, sensitive_ack: bool) -> None:
+    def confirm_topic(self, cid, topic_id: str, version: int, sensitive_ack: bool,
+                      points: list[str] | None = None) -> None:
         with self._conn() as c:
-            c.execute("""insert into growth_topic_confirmations (clinician_id, topic_id, topic_version, sensitive_ack)
-                         values (%s,%s,%s,%s) on conflict (clinician_id, topic_id) do update
+            c.execute("""insert into growth_topic_confirmations (clinician_id, topic_id, topic_version, sensitive_ack,
+                                                                 points)
+                         values (%s,%s,%s,%s,%s) on conflict (clinician_id, topic_id) do update
                          set topic_version=excluded.topic_version, sensitive_ack=excluded.sensitive_ack,
-                             confirmed_at=now()""", (str(cid), topic_id, version, sensitive_ack))
+                             points=excluded.points, confirmed_at=now()""",
+                      (str(cid), topic_id, version, sensitive_ack, json.dumps(points) if points else None))
+
+    def my_points(self, cid) -> dict[str, list[str]]:
+        """The counsellor's own wording of topics' 4 points (migration 027; topics they edited)."""
+        with self._conn() as c:
+            rows = c.execute("""select topic_id, points from growth_topic_confirmations
+                                where clinician_id=%s and points is not null""", (str(cid),)).fetchall()
+        return {r["topic_id"]: list(r["points"]) for r in rows}
 
     def uses(self, cid) -> list[dict]:
         with self._conn() as c:

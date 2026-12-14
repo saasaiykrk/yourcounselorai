@@ -17,16 +17,17 @@ from .billing import AlreadyCharged, InProgress, NoCredit  # noqa: F401  (raised
 from .db import _conn
 
 STALE_RESERVATION = timedelta(minutes=20)   # a report that never finished gives its credit back
-CREDIT_PLANS = ("per_report", "scale", "scale_extra", "manual", "sub_30", "sub_50")
+CREDIT_PLANS = ("per_report", "scale", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack")
 # Which credits pay for which report. sub_30/sub_50 are retired plans: any grant still running keeps working.
-_PAYS = {"guided": ("scale", "scale_extra", "manual", "sub_30", "sub_50"), "direct": ("manual", "sub_30", "sub_50")}
+_PAYS = {"guided": ("scale", "scale_extra", "manual", "sub_30", "sub_50"), "direct": ("manual", "sub_30", "sub_50"),
+         "growth": ("growth_pack",)}
 _TIERS_SQL = "('learn','practice','byok_scale','scale')"
 
 
 def _counts_credits(e: dict) -> bool:
     """Rows that hold credits (and so can run out). A plan's own row (Learn, Practice, ...) holds none:
     it is the access; Scale's reports are in its monthly allowance rows."""
-    return e["plan"] in ("per_report", "scale_extra", "manual", "sub_30", "sub_50") or (
+    return e["plan"] in ("per_report", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack") or (
         e["plan"] == "scale" and e.get("period") == "allowance")
 
 
@@ -167,6 +168,11 @@ def _grant(c, cid, plan: str, order: dict | None, cfg: dict, *, credits: int | N
         credits, report_type = 1, order["report_type"]
     elif plan == "scale_extra":
         credits, report_type = 1, "guided"
+    elif plan == "growth_pack":
+        # Bought: the pack's size and validity at the time of the order. Granted by an admin: as given.
+        report_type = "growth"
+        credits = credits or (order["credits"] if order and order.get("credits") else p["credits"])
+        expires = now + timedelta(days=days or p["days"])
     else:  # manual
         expires = now + timedelta(days=days) if days else None
     return dict(_insert_ent(c, cid, plan, report_type, item, credits, now, expires, order, note, actor, None))
@@ -503,7 +509,32 @@ def balance(cid) -> dict:
     for t in billing.REPORT_TYPES:
         out[t] = sum(e["remaining"] for e in ents if e["plan"] in _PAYS[t]
                      or (e["plan"] == "per_report" and e["report_type"] == t))
+    out["growth"] = sum(e["remaining"] for e in ents if e["plan"] in _PAYS["growth"])
     return out
+
+
+# --- Growth Studio's free script a day (Scale, BYOK Scale; migration 027) --------------------
+_INDIA_DAY = "(now() at time zone 'Asia/Kolkata')::date"
+
+
+def growth_daily_take(cid, request_key: str) -> bool:
+    """Takes today's free script (India time) for this request. False if it was already taken today."""
+    with _conn() as c, c.transaction():
+        return c.execute(f"""insert into growth_daily_use (clinician_id, day, request_key)
+                             values (%s, {_INDIA_DAY}, %s) on conflict do nothing returning day""",
+                         (str(cid), request_key)).fetchone() is not None
+
+
+def growth_daily_give_back(cid, request_key: str) -> None:
+    """The generation failed: today's free script can be used again."""
+    with _conn() as c, c.transaction():
+        c.execute("delete from growth_daily_use where clinician_id=%s and request_key=%s", (str(cid), request_key))
+
+
+def growth_daily_used(cid) -> bool:
+    with _conn() as c:
+        return c.execute(f"select 1 from growth_daily_use where clinician_id=%s and day = {_INDIA_DAY}",
+                         (str(cid),)).fetchone() is not None
 
 
 def ledger(cid, limit: int = 100) -> list[dict]:

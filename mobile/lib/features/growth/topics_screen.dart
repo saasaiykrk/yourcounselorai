@@ -196,7 +196,42 @@ class _TopicSheetState extends ConsumerState<TopicSheet> {
   bool _busy = false;
   String? _error;
 
+  /// The 4 points shown (the counsellor's own wording once they edited them) and the editing state.
+  late List<String> _points = [...widget.topic.points];
+  late bool _edited = widget.topic.pointsEdited;
+  bool _editing = false;
+  late final List<TextEditingController> _fields = [
+    for (final p in widget.topic.points) TextEditingController(text: p),
+  ];
+
+  static const pointMax = 48;
+
   GrowthTopic get t => widget.topic;
+
+  List<String> get _original => t.originalPoints ?? t.points;
+
+  @override
+  void dispose() {
+    for (final c in _fields) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _startEditing() => setState(() {
+    for (final (i, c) in _fields.indexed) {
+      c.text = _points[i];
+    }
+    _editing = true;
+    _confirmed = false;
+    _checked = false;
+  });
+
+  void _backToOriginal() => setState(() {
+    for (final (i, c) in _fields.indexed) {
+      c.text = _original[i];
+    }
+  });
 
   bool get _ready => _checked && (!t.sensitive || _sensitiveAck);
 
@@ -206,8 +241,24 @@ class _TopicSheetState extends ConsumerState<TopicSheet> {
       _error = null;
     });
     try {
-      await ref.read(growthRepositoryProvider).confirmTopic(t.id, sensitiveAck: _sensitiveAck);
-      if (mounted) setState(() => _confirmed = true);
+      final wanted = _editing ? [for (final c in _fields) c.text.trim()] : null;
+      if (wanted != null && wanted.any((p) => p.length < 3 || p.length > pointMax)) {
+        setState(() => _error = 'Write all 4 points (each up to $pointMax characters).');
+        return;
+      }
+      final used = await ref
+          .read(growthRepositoryProvider)
+          .confirmTopic(t.id, sensitiveAck: _sensitiveAck, points: wanted ?? (_edited ? _points : null));
+      if (mounted) {
+        setState(() {
+          _points = used == null || used.length != 4 ? (wanted ?? _points) : used;
+          _edited = _points.join('|').toLowerCase() != _original.join('|').toLowerCase();
+          _editing = false;
+          _confirmed = true;
+        });
+      }
+    } on IdentifiersDetected {
+      if (mounted) setState(() => _error = 'Remove client details (names, numbers and similar) from the points.');
     } on BillingRefused catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on ApiException {
@@ -237,26 +288,63 @@ class _TopicSheetState extends ConsumerState<TopicSheet> {
             ),
           ],
           const SizedBox(height: 14),
-          const Text('The 4 points (the 4th is the free guide)', style: AppText.label),
+          Row(
+            children: [
+              const Expanded(child: Text('The 4 points (the 4th is the free guide)', style: AppText.label)),
+              if (!_editing)
+                TextButton.icon(
+                  key: const ValueKey('topic-edit-points'),
+                  onPressed: _busy ? null : _startEditing,
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Edit points'),
+                ),
+            ],
+          ),
           const SizedBox(height: 6),
-          for (final (i, p) in t.points.indexed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    radius: 11,
-                    backgroundColor: i == 3 ? AppColors.brandPink : AppColors.lavender,
-                    child: Text(
-                      '${i + 1}',
-                      style: TextStyle(fontSize: 11, color: i == 3 ? Colors.white : AppColors.royalPurple),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(p, style: AppText.small)),
-                ],
+          if (_editing) ...[
+            for (final (i, c) in _fields.indexed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: TextField(
+                  key: ValueKey('topic-point-$i'),
+                  controller: c,
+                  maxLength: pointMax,
+                  decoration: InputDecoration(labelText: 'Point ${i + 1}${i == 3 ? ' (the free guide)' : ''}'),
+                ),
               ),
+            const Text(
+              "You're responsible for the points you write. Your script and free guide will be built on them.",
+              style: AppText.caption,
+            ),
+            TextButton(
+              key: const ValueKey('topic-points-original'),
+              onPressed: _backToOriginal,
+              child: const Text('Back to the original points'),
+            ),
+          ] else
+            for (final (i, p) in _points.indexed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      radius: 11,
+                      backgroundColor: i == 3 ? AppColors.brandPink : AppColors.lavender,
+                      child: Text(
+                        '${i + 1}',
+                        style: TextStyle(fontSize: 11, color: i == 3 ? Colors.white : AppColors.royalPurple),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(p, style: AppText.small)),
+                  ],
+                ),
+              ),
+          if (_edited && !_editing)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 4),
+              child: Text('Your own wording of the points.', style: AppText.caption),
             ),
           const SizedBox(height: 8),
           if (_confirmed) ...[
@@ -269,7 +357,10 @@ class _TopicSheetState extends ConsumerState<TopicSheet> {
               onPressed: () {
                 final router = GoRouter.of(context);
                 Navigator.of(context).pop();
-                router.push('/growth/scripts/new', extra: t.confirmed ? t : t.confirmedCopy());
+                router.push(
+                  '/growth/scripts/new',
+                  extra: t.confirmedCopy(points: _points, pointsEdited: _edited),
+                );
               },
             ),
           ] else ...[
@@ -278,8 +369,10 @@ class _TopicSheetState extends ConsumerState<TopicSheet> {
               contentPadding: EdgeInsets.zero,
               value: _checked,
               onChanged: (v) => setState(() => _checked = v ?? false),
-              title: const Text(
-                "I've read these 4 points and they are accurate and right for my audience.",
+              title: Text(
+                _editing
+                    ? 'These are my 4 points. I am responsible for them, and they are right for my audience.'
+                    : "I've read these 4 points and they are accurate and right for my audience.",
                 style: AppText.small,
               ),
             ),

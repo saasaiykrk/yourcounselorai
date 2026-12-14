@@ -115,12 +115,18 @@ class GenerateTests(Base):
                                      "latency_ms": self.log[0]["latency_ms"]}])
         self.assertNotIn("worry", json.dumps(self.log), "never the text")
 
-    def test_unusable_answer_is_repaired_once(self):
-        out = self.ai(None, {**GOOD, "keyword": "calm"}, GOOD)
-        with self.assertRaises(core.GrowthAIError):
-            out.generate("script-engine", {}, "test", brand=BRAND)
-        self.assertEqual(len(self.model.calls), 2, "one repair, then a clear error")
+    def test_unusable_answer_is_repaired_twice(self):
+        # Live, Gemini overshot the guide's length limits twice in a row: a second repair round, then a clear error.
+        out = self.ai(None, {**GOOD, "keyword": "calm"}, {**GOOD, "keyword": "calm"}, GOOD)
+        with self.assertLogs("app.growth.core", level="WARNING") as cm:
+            with self.assertRaises(core.GrowthAIError):
+                out.generate("script-engine", {"topic": "worry"}, "test", brand=BRAND)
+        self.assertEqual(len(self.model.calls), 3, "two repairs, then a clear error")
         self.assertIn("fix_instructions", self.model.calls[1]["user"])
+        line = " ".join(cm.output)
+        self.assertIn("$.keyword: does not match", line, "which rule failed is in the server log")
+        self.assertNotIn("worry", line, "never the inputs")
+        self.assertNotIn("calm", line, "never the output")
         ok = self.ai({**GOOD, "keyword": "calm"}, GOOD).generate("script-engine", {}, "test", brand=BRAND)
         self.assertEqual(ok, GOOD)
         self.assertIn("$.keyword: does not match", self.model.calls[1]["user"]["fix_instructions"][0])
@@ -161,6 +167,16 @@ class ProduceTests(Base):
         self.assertIn("script-engine", line)
         self.assertNotIn("worry", line, "never the inputs")
         self.assertEqual(self.log[-1]["error"], "RuntimeError")
+
+    def test_a_failed_quality_check_keeps_the_finished_draft(self):
+        # Live, Google refused the grader's call while the script itself was written: the draft is kept.
+        g = self.produce(self.ai(GOOD, None, None))
+        self.assertEqual((g.output, g.score), (GOOD, None), "kept without a score")
+        later = {**GOOD, "spoken": "Version b."}
+        g = self.produce(self.ai(GOOD, score(5), later, None, None))
+        self.assertEqual(g.output, GOOD, "the graded draft from the first round, not the ungraded second one")
+        self.assertIsNotNone(g.score)
+        self.assertLess(core._average(g.score), core.PASS_AVERAGE)
 
     def test_stops_after_two_retries_and_keeps_the_best(self):
         a, b, c = ({**GOOD, "spoken": f"Version {n}."} for n in "abc")

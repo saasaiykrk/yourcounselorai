@@ -10,6 +10,8 @@ Growth Studio free-guide endpoints (step 6, version 2: 2-page guides). Installed
   PUT  /v1/growth/handouts/{id}/look    another look for the same content (no AI call)
   GET  /v1/growth/handouts/{id}/pdf     the PDF, drawn now with the counsellor's current Brand Kit and booking page
 """
+import contextlib
+import dataclasses
 import os
 import uuid
 
@@ -25,6 +27,7 @@ def view(row: dict, brand: dict | None = None) -> dict:
             "pages": row.get("pages") or 0, "handout": h,
             "format": {"type": fmt.get("type"), "look": fmt.get("look"), "angle": fmt.get("angle")},
             "my_take": h.get("my_take", ""), "take_confirmed": bool(h.get("take_confirmed")),
+            "responsibility_agreed": bool(h.get("responsibility_agreed")), "responsibility": handouts.RESPONSIBILITY,
             "message": h.get("cta_body") if h.get("cta_edited") else ((brand or {}).get("guide_message") or ""),
             "message_edited": bool(h.get("cta_edited")), "references": handouts.sources(h),
             "guard": row.get("guard") or {"block": False, "blocks": [], "warnings": []},
@@ -32,11 +35,14 @@ def view(row: dict, brand: dict | None = None) -> dict:
                       "pass": core.score_passes(score) if score else False}}
 
 
-def install(app, store, ai, brand_kit_required):
+def install(app, store, ai, brand_kit_required, credits=None):
+    """`credits`: a script's first guide is part of that script (free); a remake costs one Growth credit."""
     from fastapi import Depends, HTTPException
     from fastapi.responses import Response
     from pydantic import BaseModel
 
+    from .credits import Free, charged
+    credits = credits or Free()
     base = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/") or "https://app.yourcounselor.in"
 
     class HandoutIn(BaseModel):
@@ -113,6 +119,10 @@ def install(app, store, ai, brand_kit_required):
         topic = topic_bank.bank().get(script["topic_id"])
         if topic is None:
             raise HTTPException(409, {"error": "topic_gone", "message": "That topic is no longer available."})
+        # The guide is built on the script's 4 points (the counsellor's own wording when they edited them).
+        titles = tuple(str(p.get("title", "")) for p in script["script"].get("points") or [])
+        if len(titles) == 4 and all(titles):
+            topic = dataclasses.replace(topic, points=titles)
         old = ((existing or {}).get("handout") or {}).get("format") or {}
         gtype = body.guide_type or old.get("type") or handouts.default_type(topic)
         look = body.look or old.get("look") or "clean"
@@ -148,24 +158,26 @@ def install(app, store, ai, brand_kit_required):
         def with_format(g):
             return {**g, "format": {"type": gtype, "look": look, "angle": angle}, "take_confirmed": False}
 
-        gen = make()
-        _, pages = render(c, with_format(gen.output), language, topic.sensitive)
-        fix = handouts.page_fix(pages)
-        if fix:                                   # one shorter retry, then keep the version with fewer pages
-            second = make({"previous_output": gen.output, "fix_instructions": [fix]})
-            _, pages2 = render(c, with_format(second.output), language, topic.sensitive)
-            if pages2 <= pages:
-                gen, pages = second, pages2
-        h = with_format(gen.output)
-        old_h = (existing or {}).get("handout") or {}
-        if old_h.get("cta_edited"):               # a remake keeps the counsellor's own booking line
-            h.update(cta_body=old_h["cta_body"], cta_edited=True)
-        warnings = (gen.guard or {}).get("warnings") or []
-        store.log_guard(c["id"], "handout", [(w["rule"], "warned") for w in warnings], gen.rules_version)
-        row = store.save_handout(c["id"], {"script_id": script["id"], "keyword": script["keyword"],
-                                           "language": language, "handout": h, "score": gen.score,
-                                           "guard": gen.guard, "pages": pages, "skill_version": gen.skill_version,
-                                           "rules_version": gen.rules_version})
+        # The first guide of a script is part of that script; a remake is one Growth credit.
+        with charged(credits, c) if existing else contextlib.nullcontext():
+            gen = make()
+            _, pages = render(c, with_format(gen.output), language, topic.sensitive)
+            fix = handouts.page_fix(pages)
+            if fix:                                   # one shorter retry, then keep the version with fewer pages
+                second = make({"previous_output": gen.output, "fix_instructions": [fix]})
+                _, pages2 = render(c, with_format(second.output), language, topic.sensitive)
+                if pages2 <= pages:
+                    gen, pages = second, pages2
+            h = with_format(gen.output)
+            old_h = (existing or {}).get("handout") or {}
+            if old_h.get("cta_edited"):               # a remake keeps the counsellor's own booking line
+                h.update(cta_body=old_h["cta_body"], cta_edited=True)
+            warnings = (gen.guard or {}).get("warnings") or []
+            store.log_guard(c["id"], "handout", [(w["rule"], "warned") for w in warnings], gen.rules_version)
+            row = store.save_handout(c["id"], {"script_id": script["id"], "keyword": script["keyword"],
+                                               "language": language, "handout": h, "score": gen.score,
+                                               "guard": gen.guard, "pages": pages, "skill_version": gen.skill_version,
+                                               "rules_version": gen.rules_version})
         return view(row, brand)
 
     @app.get("/v1/growth/handouts")
@@ -196,6 +208,15 @@ def install(app, store, ai, brand_kit_required):
         if result.blocks:
             raise HTTPException(422, {"error": "guard_blocked", "message": result.blocks[0].message})
         return view(store.save_handout(c["id"], {**keep(row), "handout": h, "guard": result.to_json()}), c["brand_kit"])
+
+    @app.put("/v1/growth/handouts/{hid}/agree")
+    def growth_handout_agree(hid: str, c: dict = Depends(brand_kit_required)):
+        """The counsellor read the guide and takes responsibility for sharing it (handouts.RESPONSIBILITY)."""
+        from datetime import datetime, timezone
+        row = mine(c, hid)
+        h = {**row["handout"], "responsibility_agreed": True,
+             "responsibility_agreed_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        return view(store.save_handout(c["id"], {**keep(row), "handout": h}), c["brand_kit"])
 
     @app.put("/v1/growth/handouts/{hid}/message")
     def growth_handout_message(hid: str, body: MessageIn, c: dict = Depends(brand_kit_required)):
@@ -231,7 +252,9 @@ def install(app, store, ai, brand_kit_required):
             raise HTTPException(409, {"error": "take_not_confirmed",
                                       "message": "Read and confirm your “My take” first: it's the part in your own words."})
         if (row.get("guard") or {}).get("block"):
-            raise HTTPException(409, {"error": "guard_blocked", "message": "Fix what the Ethics Guard flagged first."})
+            raise HTTPException(409, {"error": "guard_blocked", "message": "Fix the flagged part first."})
+        if not h.get("responsibility_agreed"):
+            raise HTTPException(409, {"error": "agree_first", "message": handouts.RESPONSIBILITY})
         t = topic_of(c, row)
         try:
             pdf, _ = render(c, h, row["language"], bool(t and t.sensitive))

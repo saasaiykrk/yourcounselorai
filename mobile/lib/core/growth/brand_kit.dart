@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../api/api_client.dart';
 import '../api/api_exceptions.dart';
+import 'credits.dart';
 import 'scripts.dart';
 import 'topics.dart';
 
@@ -169,6 +170,9 @@ double contrastWithWhite(String hex) {
 abstract interface class GrowthRepository {
   Future<BrandKit> brandKit();
 
+  /// Today's free script (Scale), Growth credits left and the pack on sale (GET /v1/growth/credits).
+  Future<GrowthCredits> credits();
+
   /// Saves any of the fields (empty values clear them). Throws BillingRefused with the server's message when a
   /// field is refused.
   Future<BrandKit> saveBrandKit(Map<String, dynamic> changes);
@@ -185,7 +189,9 @@ abstract interface class GrowthRepository {
   Future<List<GrowthTopic>> todaysTopics();
 
   /// The counsellor confirms the topic's 4 points ([sensitiveAck]: crisis line and safe-messaging rules apply).
-  Future<void> confirmTopic(String id, {bool sensitiveAck = false});
+  /// Confirms a topic; with [points], in the counsellor's own wording (exactly 4; they are responsible for it).
+  /// Returns the 4 points the script and guide will use.
+  Future<List<String>?> confirmTopic(String id, {bool sensitiveAck = false, List<String>? points});
 
   /// Writes a reel script for a confirmed topic (can take a minute). Throws IdentifiersDetected when the personal
   /// line holds client details, BillingRefused with the server's message otherwise.
@@ -237,6 +243,9 @@ abstract interface class GrowthRepository {
 
   /// The guide's PDF, rendered now with the current Brand Kit.
   Future<Uint8List> handoutPdf(String id);
+
+  /// The counsellor read the guide and agrees they are responsible for sharing it (needed before the PDF).
+  Future<GrowthHandout> agreeHandout(String id);
 }
 
 class ApiGrowthRepository implements GrowthRepository {
@@ -246,6 +255,9 @@ class ApiGrowthRepository implements GrowthRepository {
 
   @override
   Future<BrandKit> brandKit() async => BrandKit.fromJson(await _api.growthBrandKit());
+
+  @override
+  Future<GrowthCredits> credits() async => GrowthCredits.fromJson(await _api.growth('GET', 'credits'));
 
   @override
   Future<BrandKit> saveBrandKit(Map<String, dynamic> changes) async =>
@@ -281,8 +293,14 @@ class ApiGrowthRepository implements GrowthRepository {
   ];
 
   @override
-  Future<void> confirmTopic(String id, {bool sensitiveAck = false}) =>
-      _api.growth('POST', 'topics/${Uri.encodeComponent(id)}/confirm', body: {'sensitive_ack': sensitiveAck});
+  Future<List<String>?> confirmTopic(String id, {bool sensitiveAck = false, List<String>? points}) async {
+    final r = await _api.growth(
+      'POST',
+      'topics/${Uri.encodeComponent(id)}/confirm',
+      body: {'sensitive_ack': sensitiveAck, 'points': ?points},
+    );
+    return [for (final p in r['points'] as List? ?? const []) '$p'];
+  }
 
   @override
   Future<GrowthScript> createScript({
@@ -370,6 +388,10 @@ class ApiGrowthRepository implements GrowthRepository {
   Future<Uint8List> handoutPdf(String id) => _api.growthBytes('handouts/$id/pdf');
 
   @override
+  Future<GrowthHandout> agreeHandout(String id) async =>
+      GrowthHandout.fromJson(await _api.growth('PUT', 'handouts/${Uri.encodeComponent(id)}/agree'));
+
+  @override
   Future<GrowthHandout> setHandoutMessage(String id, String message) async =>
       GrowthHandout.fromJson(await _api.growth('PUT', 'handouts/$id/message', body: {'message': message}));
 }
@@ -378,6 +400,10 @@ class ApiGrowthRepository implements GrowthRepository {
 class PreviewGrowthRepository implements GrowthRepository {
   final Map<String, dynamic> _fields = {};
   final Map<String, Uint8List> _images = {};
+
+  /// Plans off in the preview: Growth Studio is free.
+  @override
+  Future<GrowthCredits> credits() async => const GrowthCredits();
 
   static const _required = [
     'display_name',
@@ -445,7 +471,7 @@ class PreviewGrowthRepository implements GrowthRepository {
   Future<List<GrowthTopic>> todaysTopics() async => _topics();
 
   @override
-  Future<void> confirmTopic(String id, {bool sensitiveAck = false}) async {
+  Future<List<String>?> confirmTopic(String id, {bool sensitiveAck = false, List<String>? points}) async {
     final t = kPreviewTopics.firstWhere((x) => x.id == id);
     if (t.sensitive && !sensitiveAck) {
       throw const BillingRefused(
@@ -456,6 +482,7 @@ class PreviewGrowthRepository implements GrowthRepository {
       );
     }
     _confirmed.add(id);
+    return points ?? t.points;
   }
 
   final Map<String, GrowthScript> _scripts = {};
@@ -553,6 +580,9 @@ class PreviewGrowthRepository implements GrowthRepository {
 
   @override
   Future<Uint8List> handoutPdf(String id) async => Uint8List.fromList('%PDF-1.4 preview'.codeUnits);
+
+  @override
+  Future<GrowthHandout> agreeHandout(String id) async => _update(id, (h) => h.copyWith(responsibilityAgreed: true));
 
   @override
   Future<GrowthScript> approveScript(String id) async {

@@ -151,6 +151,42 @@ class PriceTests(unittest.TestCase):
         del old["plans"]["print"]
         self.assertEqual(billing.validate(old)["plans"]["print"]["price"], 4900, "saved configs from before get the default")
 
+    def test_a_growth_pack_is_fifty_growth_credits_for_a_thousand_rupees_for_a_year(self):
+        p = billing.price_for(self.c, "growth_pack", None)
+        self.assertEqual((p.amount, p.credits, p.days, p.report_type, p.item), (100000, 50, 365, "growth", None))
+        self.assertEqual(billing.price_for(self.c, "growth_pack", "growth").amount, 100000)
+        for bad in ({"report_type": "guided"}, {"item": "cbt"}, {"period": "month"}):
+            with self.assertRaises(billing.NotPurchasable, msg=bad):
+                billing.price_for(self.c, "growth_pack", bad.get("report_type"), item=bad.get("item"),
+                                  period=bad.get("period"))
+        self.c["plans"]["growth_pack"]["enabled"] = False
+        with self.assertRaises(billing.NotPurchasable):
+            billing.price_for(self.c, "growth_pack", None)
+
+    def test_growth_pack_settings_are_checked_and_old_configs_get_the_default(self):
+        for bad in ({"price": -1}, {"credits": 0}, {"days": 0}, {"days": 401}):
+            c = cfg()
+            c["plans"]["growth_pack"].update(bad)
+            with self.assertRaises(billing.ConfigError, msg=bad):
+                billing.validate(c)
+        old = copy.deepcopy(billing.DEFAULT_CONFIG)
+        del old["plans"]["growth_pack"]
+        self.assertEqual(billing.validate(old)["plans"]["growth_pack"]["credits"], 50)
+
+    def test_who_gets_growth_studio(self):
+        self.assertNotIn("growth_packs", billing.FEATURES["learn"], "Learn has no Growth Studio")
+        self.assertEqual({t for t in billing.TIERS if "growth_packs" in billing.FEATURES[t]},
+                         {"practice", "byok_scale", "scale"})
+        self.assertEqual({t for t in billing.TIERS if "growth_daily" in billing.FEATURES[t]}, {"byok_scale", "scale"})
+        view = {p["id"]: p for p in billing.public_plans(self.c)["plans"]}
+        self.assertEqual(view["scale"]["table"]["growth"], "1 free script a day · 50 for ₹1,000")
+        self.assertEqual(view["byok_scale"]["table"]["growth"], "1 free script a day · 50 for ₹1,000")
+        self.assertEqual(view["practice"]["table"]["growth"], "Buy 50 for ₹1,000")
+        self.assertIsNone(view["learn"]["table"]["growth"])
+        self.assertNotIn("growth_pack", view, "bought from Growth Studio, not the plans list")
+        usd = billing.in_currency({**self.c, "usd_rate": 85}, "USD")
+        self.assertEqual(usd["plans"]["growth_pack"]["price"], 1199)
+
     def test_app_sees_only_enabled_visible_plans_in_order(self):
         self.c["plans"]["practice"]["visible"] = False
         self.c["plans"]["per_report"]["order"] = 0
