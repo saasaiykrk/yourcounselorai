@@ -63,6 +63,17 @@ class HelperTests(unittest.TestCase):
         stops = {**s, "points": [{"title": p["title"] + "."} for p in s["points"]]}
         self.assertEqual(handouts.extra_problems(g, stops), [], "a closing full stop is not a change")
 
+    def test_a_guide_in_another_language_than_its_script(self):
+        # Found by the end-to-end check: a Hindi guide for an English script could never pass, because the 4 point
+        # titles had to match the English ones word for word.
+        english_script = script_like(EXAMPLES["cheat_sheet"])
+        self.assertEqual(handouts.extra_problems(HINDI, english_script, same_language=False), [])
+        self.assertTrue(handouts.extra_problems(HINDI, english_script), "same language: titles must match")
+        three = {**HINDI, "points": HINDI["points"][:3]}
+        self.assertIn("4 points", handouts.extra_problems(three, english_script, same_language=False)[0])
+        self.assertIn("keyword", handouts.extra_problems({**HINDI, "keyword": "THAKAN"}, english_script,
+                                                        same_language=False)[0])
+
     def test_guard_fields_carry_the_register_disclaimer_and_crisis_line(self):
         for t in TYPES:
             f = handouts.guard_fields(EXAMPLES[t], brand=BRAND, sensitive=True, language="en")

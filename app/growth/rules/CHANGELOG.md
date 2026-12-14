@@ -1,5 +1,9 @@
 # growth-studio — change log
 
+## guide-engine 3.0.1 — 14 December 2026
+**Fixed:** a guide in another language than its script (e.g. a Hindi guide for an English script) carries the same
+4 points translated; the server no longer requires the English titles word for word (found by the end-to-end check).
+
 ## guide-engine 3.0, guide-grader 3.0 — 13 December 2026
 **Approved by:** the owner (Fabeminds): "ignore the current format", give variation options, 2-page rich content
 woven around the topic with the outcome that the reader connects with the psychologist, the counsellor's own

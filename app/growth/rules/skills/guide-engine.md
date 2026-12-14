@@ -1,6 +1,6 @@
 ---
 skill: guide-engine
-version: 3.0
+version: 3.0.1
 status: owner-approved (Fabeminds), 13 December 2026; counsellors approve every piece of their content
 ---
 
@@ -20,7 +20,8 @@ codes, the crisis line and the disclaimer. **Respect every maxLength: the layout
 - **Page 1, "this is me":** `hook` (the reader's own thought, a question or a line they'd say), `title`, `subtitle`,
   `idea` (60-90 words, the idea in plain words; name a well-known researcher only if you are certain; up to two
   `**bold**` phrases, the only markup), `not_alone` (one line from the counsellor's experience, general, never a
-  client), `points[4]` (the script's 4 point titles, exactly and in order; `line` = one short practical sentence;
+  client), `points[4]` (the script's 4 point titles, exactly and in order; if the guide's language differs from the
+  script's, the same 4 points translated naturally; `line` = one short practical sentence;
   point 4 leads to the tool), then the type's main part.
 - **Page 2, "here's a way, and I'm here":** the type's tool part, `after_tool` (one gentle line inviting them to do it
   together with the counsellor, e.g. "If this felt heavy to fill in, we can go through it together."), `quick_win`
