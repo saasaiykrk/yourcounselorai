@@ -76,6 +76,14 @@ const kPrivacyDoc = InfoDoc(
           'Services User Data Policy, including the Limited Use requirements.',
       'Disconnect at any time in Calendar → Booking settings; this revokes our access.',
     ]),
+    InfoSection('Recording your Reels (Android app)', [
+      'The camera and microphone are used only when you tap Record with teleprompter, to film you reading your '
+          'own script. The app asks for them at that moment.',
+      'Your videos are kept only on your phone, in the app\'s private storage. They are never uploaded to us. '
+          'They are deleted if you delete them in the app or uninstall it.',
+      'A video leaves your phone only when you share it yourself, through your phone\'s share menu, to the app you '
+          'choose (for example Instagram). That app\'s own terms then apply.',
+    ]),
     InfoSection('What is kept, and who can see it', [
       'Your consults (de-identified text and replies) are stored so you can see them in History.',
       'Only you can see your consults. A small number of administrators can open them for safety review, '
