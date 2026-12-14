@@ -5,13 +5,14 @@ import importlib.util
 import json
 import os
 import unittest
+from pathlib import Path
 from unittest import mock
 
 HAVE = importlib.util.find_spec("httpx") is not None
 if HAVE:
     import httpx
 
-    from app.gemini_client import GeminiClient, GeminiError, _schema
+    from app.gemini_client import GeminiClient, GeminiError, ServiceIdentityAuth, _schema
     from app.pipeline import TOOLS
 
 KEY = "AIza-test-" + "k" * 30
@@ -157,6 +158,85 @@ class GeminiClientTests(unittest.TestCase):
                                   "properties": {"a": {"type": "string", "default": "z"}}}),
                          {"type": "object", "properties": {"a": {"type": "string"}}})
 
+    # --- keyless: Vertex AI as the server's own Google identity -----------------------------------
+    def keyless(self, fake, fetch=None, clock=None):
+        tokens = iter(["tok-1", "tok-2", "tok-3"])
+        ident = ServiceIdentityAuth(fetch=fetch or (lambda: (next(tokens), 3600)), clock=clock or (lambda: 0.0))
+        return GeminiClient(None, "gemini-3.8-flash", transport=httpx.MockTransport(fake.handler),
+                            sleep=lambda s: None, vertex=("yc-ai", "global"), identity=ident)
+
+    def test_keyless_calls_vertex_with_a_short_lived_token_and_no_key(self):
+        fake = FakeGemini([reply([{"text": '{"a": 1}'}])])
+        out, _ = self.keyless(fake).run_structured("SYS", "USER", {"type": "object"})
+        self.assertEqual(out, {"a": 1})
+        req = fake.requests[0]
+        self.assertEqual(str(req.url), "https://aiplatform.googleapis.com/v1/projects/yc-ai/locations/global"
+                                       "/publishers/google/models/gemini-3.8-flash:generateContent")
+        self.assertEqual(req.headers["authorization"], "Bearer tok-1")
+        self.assertNotIn("x-goog-api-key", req.headers, "no API key exists in keyless mode")
+
+    def test_a_regional_location_uses_the_regional_host(self):
+        fake = FakeGemini([reply([{"text": "{}"}])])
+        ident = ServiceIdentityAuth(fetch=lambda: ("t", 3600))
+        GeminiClient(None, "m", transport=httpx.MockTransport(fake.handler), vertex=("p", "asia-south1"),
+                     identity=ident).run_structured("s", "u", {"type": "object"})
+        self.assertTrue(str(fake.requests[0].url).startswith(
+            "https://asia-south1-aiplatform.googleapis.com/v1/projects/p/locations/asia-south1/"))
+
+    def test_the_token_is_reused_until_shortly_before_it_expires(self):
+        now = [0.0]
+        fake = FakeGemini([reply([{"text": "{}"}]) for _ in range(3)])
+        c = self.keyless(fake, clock=lambda: now[0])
+        for t in (0, 3000, 3500):
+            now[0] = t
+            c.run_structured("s", "u", {"type": "object"})
+        self.assertEqual([r.headers["authorization"] for r in fake.requests],
+                         ["Bearer tok-1", "Bearer tok-1", "Bearer tok-2"], "renewed 2 minutes before the hour")
+
+    def test_the_token_comes_from_the_metadata_server_without_a_proxy(self):
+        seen = []
+
+        def meta(request):
+            seen.append(request)
+            return httpx.Response(200, json={"access_token": "ya29.meta", "expires_in": 3599, "token_type": "Bearer"})
+        ident = ServiceIdentityAuth(transport=httpx.MockTransport(meta))
+        self.assertEqual(ident.token(), "ya29.meta")
+        self.assertEqual(seen[0].headers["metadata-flavor"], "Google")
+        self.assertEqual(seen[0].url.host, "metadata.google.internal")
+
+    def test_no_identity_is_a_clear_error_and_never_a_key(self):
+        bad = ServiceIdentityAuth(transport=httpx.MockTransport(lambda r: httpx.Response(404)))
+        with self.assertRaises(GeminiError) as cm:
+            bad.token()
+        self.assertIn("Google identity", str(cm.exception))
+        with self.assertRaises(GeminiError):
+            self.keyless(FakeGemini([])).check()
+
+    def test_schema_uses_gemini_forms_for_null_and_choices(self):
+        # Gemini's responseSchema takes one type (null → "nullable") and enums only on strings; the Growth
+        # Studio script schema has both, and Google refused every script request with a 400.
+        self.assertEqual(_schema({"type": ["string", "null"]}), {"type": "string", "nullable": True})
+        self.assertEqual(_schema({"enum": ["en", "hi"]}), {"type": "string", "enum": ["en", "hi"]})
+        self.assertEqual(_schema({"type": "string", "enum": ["a"]}), {"type": "string", "enum": ["a"]})
+
+    def test_every_growth_schema_is_in_gemini_form(self):
+        from app.growth import core
+
+        def walk(s):
+            if isinstance(s, dict):
+                self.assertNotIsInstance(s.get("type"), list)
+                if "enum" in s:
+                    self.assertEqual(s.get("type"), "string")
+                for v in s.values():
+                    walk(v)
+            elif isinstance(s, list):
+                for x in s:
+                    walk(x)
+
+        for f in sorted(Path("app/growth/rules/schemas").glob("*.schema.json")):
+            with self.subTest(schema=f.name):
+                walk(_schema(core.api_schema(core.schema(f.name.removesuffix(".schema.json")))))
+
 
 class ProviderConfigTests(unittest.TestCase):
     BASE = {"DATABASE_URL": "postgresql://u:p@h/db", "SUPABASE_JWKS_URL": "https://x/jwks", "DEV_MODE": "0"}
@@ -181,6 +261,16 @@ class ProviderConfigTests(unittest.TestCase):
         self.assertNotIn(KEY, json.dumps(cfg.public()))
         with self.assertRaises(RuntimeError):
             self.load({**self.BASE, "MODEL_PROVIDER": "openai"})
+
+    def test_keyless_gemini_needs_only_the_project_and_model(self):
+        cfg = self.load({**self.BASE, "MODEL_PROVIDER": "gemini", "GEMINI_MODEL": "gemini-x",
+                         "GEMINI_VERTEX_PROJECT": "yc-ai"})
+        self.assertEqual(cfg.gemini_vertex, ("yc-ai", "global"))
+        self.assertTrue(cfg.public()["gemini_configured"] and cfg.public()["gemini_keyless"])
+        cfg = self.load({**self.BASE, "ANTHROPIC_API_KEY": "sk", "CLAUDE_MODEL": "claude-opus-5-5",
+                         "GEMINI_VERTEX_PROJECT": "yc-ai", "GEMINI_VERTEX_LOCATION": "asia-south1"})
+        self.assertEqual(cfg.gemini_vertex, ("yc-ai", "asia-south1"), "keyless also with Claude as the default")
+        self.assertIsNone(self.load({**self.BASE, "ANTHROPIC_API_KEY": "sk", "CLAUDE_MODEL": "c"}).gemini_vertex)
 
 
 if __name__ == "__main__":

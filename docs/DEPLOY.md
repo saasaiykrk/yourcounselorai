@@ -506,6 +506,50 @@ which is which, add a CHANGELOG entry, and only then switch.
    To go back: `--update-env-vars MODEL_PROVIDER=anthropic`. `/healthz` shows `"model_provider"` and the model.
    Clinicians' own keys ("use my own key") stay Anthropic keys either way.
 
+## Gemini without a key (Vertex AI, recommended)
+
+With `GEMINI_VERTEX_PROJECT` set, the server calls Gemini on **Vertex AI as its own Google identity** (the Cloud
+Run service account). **No Gemini API key exists anywhere**, so none can be copied or leaked: Google Cloud
+permissions decide who may call it. The model, skill, tools, cleaner and inspector are unchanged. A Gemini key
+added earlier in /admin is then ignored (the AI Model page says so; remove it there). Anthropic still uses keys.
+
+1. **A separate Google Cloud project for the AI bill** (console.cloud.google.com, signed in as the account that
+   owns the billing account you want to pay with): top bar → project picker → **New project** → name e.g.
+   `yourcounselor-ai` → choose that **billing account** → Create. Note the **project ID** (it can differ from the
+   name).
+2. **Turn on Vertex AI** in that project: *APIs & Services → Library* → **Vertex AI API** → Enable.
+3. **Let the server in.** Find the server's identity in Cloud Shell:
+   ```bash
+   gcloud run services describe yourcounselor-api --region asia-south1 --project yourcounselor-beta \
+     --format='value(spec.template.spec.serviceAccountName)'
+   ```
+   (Empty means the default: `<project number of yourcounselor-beta>-compute@developer.gserviceaccount.com`.)
+   In the **new** project: *IAM & Admin → IAM → Grant access* → *New principals*: that service account →
+   role **Vertex AI User** → Save. The account that owns `yourcounselor-beta` must be able to see the new
+   project, or use Cloud Shell signed in as the new project's owner:
+   ```bash
+   gcloud projects add-iam-policy-binding <AI project ID> \
+     --member serviceAccount:<service account> --role roles/aiplatform.user
+   ```
+4. **Point the server at it** (Cloud Shell; not secrets, just names):
+   ```bash
+   gcloud run services update yourcounselor-api --region asia-south1 --project yourcounselor-beta \
+     --update-env-vars GEMINI_VERTEX_PROJECT=<AI project ID>,GEMINI_VERTEX_LOCATION=global
+   ```
+   `/healthz` then shows `"gemini_keyless": true`. `global` is where the newest Gemini models are offered;
+   `asia-south1` (Mumbai) keeps processing in India if the model is offered there.
+5. **/admin → AI Model:** Gemini shows **"No key needed"**. *Switch to this* on Gemini 3.8 Flash. Remove any old
+   Gemini key shown as ignored.
+6. **Spending guard:** in the AI project's billing account → *Budgets & alerts* → a monthly budget with email
+   alerts at 50%, 90% and 100%.
+
+**Free-trial credit:** it is used before the card. When the trial ends (credit used up or the days run out) Google
+pauses the project until the billing account is **upgraded** (the *Upgrade* button; in India, set up the card's
+e-mandate). Upgrade a few days before the end date; nothing in the app changes.
+
+GitHub Actions evals still use an API key (`GEMINI_API_KEY` secret): keep it in its own project, restricted to
+the Generative Language API, with a budget alert.
+
 ## AI model and keys from the web admin (AI Model page)
 
 Admins can switch between the **approved** models in `app/ai_models.py` and add or replace the Anthropic

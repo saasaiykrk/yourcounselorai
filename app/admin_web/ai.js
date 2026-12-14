@@ -5,7 +5,8 @@
 "use strict";
 
 const PROVIDER = { anthropic: "Anthropic (Claude)", gemini: "Google (Gemini)" };
-const KEY_SOURCE = { admin: ["Added here", "ok"], server: ["Server key", "grey"], none: ["No key", "check"] };
+const KEY_SOURCE = { admin: ["Added here", "ok"], server: ["Server key", "grey"], none: ["No key", "check"],
+  identity: ["No key needed", "ok"] };
 const AI_ACTION = { ai_model: "Model switched", ai_key_set: "Key added or replaced", ai_key_removed: "Key removed" };
 
 let aiState = null;
@@ -104,14 +105,18 @@ function keyRow(provider, k) {
   const [text, cls] = KEY_SOURCE[k.source] || KEY_SOURCE.none;
   const detail = k.source === "admin"
     ? "Ends in …" + k.last4 + (k.updated_at ? " · added " + when(k.updated_at) : "") + (k.updated_by ? " by " + k.updated_by : "")
-    : k.source === "server" ? "Ends in …" + k.last4 + " · set on the server (Secret Manager)" : "Not set";
+    : k.source === "server" ? "Ends in …" + k.last4 + " · set on the server (Secret Manager)"
+    : k.source === "identity" ? "Vertex AI in project " + k.project + " (" + k.location + "), signed in as the server's own "
+      + "Google identity. No key exists to leak." + (k.stored_key_ignored ? " An old stored key is ignored: remove it." : "")
+    : "Not set";
   return el("div", { class: "ai-row" },
     el("div", {}, el("b", { text: PROVIDER[provider] }), " ", el("span", { class: "pill " + cls, text }),
       el("div", { class: "muted small", text: detail })),
     el("div", { class: "actions" },
-      el("button", { type: "button", class: "btn ghost small", text: k.source === "admin" ? "Replace key" : "Add key",
+      k.source === "identity" ? null : el("button", { type: "button", class: "btn ghost small",
+        text: k.source === "admin" ? "Replace key" : "Add key",
         ...(aiState.can_store_keys ? {} : { disabled: "" }), onclick: () => addKey(provider) }),
-      k.source === "admin" ? el("button", { type: "button", class: "btn danger small", text: "Remove",
+      k.source === "admin" || k.stored_key_ignored ? el("button", { type: "button", class: "btn danger small", text: "Remove",
         onclick: () => removeKey(provider) }) : null));
 }
 

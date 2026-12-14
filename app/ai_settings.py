@@ -86,10 +86,10 @@ def _aad(provider: str) -> str:
     return f"platform-ai-key:{provider}"          # binds a stored key to its provider
 
 
-def default_client_factory(provider: str, api_key: str, model: str):
+def default_client_factory(provider: str, api_key: str | None, model: str, vertex: tuple[str, str] | None = None):
     if provider == "gemini":
         from .gemini_client import GeminiClient
-        return GeminiClient(api_key, model)
+        return GeminiClient(api_key, model, vertex=vertex)
     from .claude_client import AnthropicClient
     return AnthropicClient(api_key, model)
 
@@ -136,6 +136,18 @@ class ModelRouter:
     def key_for(self, provider: str, rows: dict | None = None) -> str:
         return self.admin_key(provider, rows) or self.server_key(provider)
 
+    @property
+    def gemini_vertex(self) -> tuple[str, str] | None:
+        """Set when Gemini runs keyless on Vertex AI (GEMINI_VERTEX_PROJECT): then no Gemini key is used."""
+        return getattr(self.cfg, "gemini_vertex", None)
+
+    def keyless(self, provider: str) -> bool:
+        return provider == "gemini" and self.gemini_vertex is not None
+
+    def ready(self, provider: str, rows: dict | None = None) -> bool:
+        """Can calls to this provider be made: keyless, or a key is set."""
+        return self.keyless(provider) or bool(self.key_for(provider, rows))
+
     def active_model_id(self) -> str:
         if self.store is not None:
             try:
@@ -154,14 +166,18 @@ class ModelRouter:
                 return self._client
             model = self.active_model_id()
             provider = self.provider_of(model)
-            key = self.key_for(provider)
-            if not key:            # chosen provider has no key any more: stay on the server's default model
+            if not self.ready(provider):   # chosen provider has no key any more: stay on the server's default model
                 model = self.default_model()
                 provider = self.provider_of(model)
+            if self.keyless(provider):
+                sig = (model, provider, "vertex", self.gemini_vertex)
+                if sig != self._sig:
+                    self._client, self._sig = self.factory(provider, None, model, vertex=self.gemini_vertex), sig
+            else:
                 key = self.key_for(provider)
-            sig = (model, provider, hashlib.sha256(key.encode()).hexdigest())
-            if sig != self._sig:
-                self._client, self._sig = self.factory(provider, key, model), sig
+                sig = (model, provider, hashlib.sha256(key.encode()).hexdigest())
+                if sig != self._sig:
+                    self._client, self._sig = self.factory(provider, key, model), sig
             self._checked = now
             return self._client
 

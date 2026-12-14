@@ -9,6 +9,9 @@ stays Anthropic.
 * Using it for clinicians is a model change (CLAUDE.md rule 3): evals, the clinician grading pack,
   a CHANGELOG entry and the clinician-reviewed label first. Until then it is for side-by-side evals.
 * Plain REST (httpx) against the Gemini API's generateContent; no extra SDK.
+* Keyless (recommended in production, GEMINI_VERTEX_PROJECT set): the same generateContent on Vertex AI,
+  signed in as the Cloud Run service account through the metadata server. No API key exists anywhere,
+  so none can leak; Google Cloud IAM (roles/aiplatform.user on that project) decides who may call it.
 
 ⚠ Written against the documented REST shapes but not yet run against the live API from this repo
 (no key in the build environment). Smoke-test with a real key before relying on it. The tool loop,
@@ -40,13 +43,64 @@ class GeminiError(RuntimeError):
         self.status = status
 
 
+METADATA_TOKEN_URL = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
+
+
+def vertex_base_url(project: str, location: str) -> str:
+    host = "aiplatform.googleapis.com" if location == "global" else f"{location}-aiplatform.googleapis.com"
+    return f"https://{host}/v1/projects/{project}/locations/{location}/publishers/google"
+
+
+class ServiceIdentityAuth(httpx.Auth):
+    """Keyless: a short-lived token for the server's own Google identity (the Cloud Run service account),
+    from the metadata server. No key exists to copy or leak; the token lasts about an hour and is never
+    logged. `fetch` is replaceable in tests."""
+
+    def __init__(self, fetch=None, clock=time.monotonic, transport: httpx.BaseTransport | None = None):
+        self._fetch = fetch or self._from_metadata
+        self._clock, self._transport = clock, transport
+        self._token, self._until = "", float("-inf")
+
+    def _from_metadata(self) -> tuple[str, float]:
+        try:
+            # trust_env=False: the metadata server is local to the instance, never through a proxy.
+            with httpx.Client(timeout=5, trust_env=False, transport=self._transport) as c:
+                r = c.get(METADATA_TOKEN_URL, headers={"Metadata-Flavor": "Google"})
+        except httpx.HTTPError:
+            raise GeminiError(503, "the server's Google identity is not available") from None
+        if r.status_code != 200:
+            raise GeminiError(r.status_code, "the server's Google identity is not available")
+        body = r.json()
+        return body["access_token"], float(body.get("expires_in", 0))
+
+    def token(self) -> str:
+        if not self._token or self._clock() >= self._until:
+            tok, life = self._fetch()
+            self._token, self._until = tok, self._clock() + max(0.0, life - 120)   # renew 2 minutes early
+        return self._token
+
+    def auth_flow(self, request):
+        request.headers["Authorization"] = "Bearer " + self.token()
+        yield request
+
+
 class GeminiClient:
-    def __init__(self, api_key: str, model: str, max_tokens: int = REPLY_MAX_TOKENS,
-                 transport: httpx.BaseTransport | None = None, timeout: float = 300, sleep=time.sleep):
+    """With `vertex=(project, location)` the calls go to Vertex AI as the server's own Google identity and
+    `api_key` is not used (keyless). Otherwise the Gemini API with an API key."""
+
+    def __init__(self, api_key: str | None, model: str, max_tokens: int = REPLY_MAX_TOKENS,
+                 transport: httpx.BaseTransport | None = None, timeout: float = 300, sleep=time.sleep,
+                 vertex: tuple[str, str] | None = None, identity: httpx.Auth | None = None):
         self.model, self.max_tokens, self._sleep = model, max_tokens, sleep
+        self.keyless = vertex is not None
+        if vertex is not None:
+            self._http = httpx.Client(base_url=vertex_base_url(*vertex), timeout=timeout, transport=transport,
+                                      auth=identity or ServiceIdentityAuth(),
+                                      headers={"Content-Type": "application/json"})
+            return
         # The key goes in a header, never in the URL, so it can't end up in an access log.
         self._http = httpx.Client(base_url=BASE_URL, timeout=timeout, transport=transport,
-                                  headers={"x-goog-api-key": api_key, "Content-Type": "application/json"})
+                                  headers={"x-goog-api-key": api_key or "", "Content-Type": "application/json"})
 
     def _generate(self, body: dict) -> dict:
         tries = len(RETRY_WAITS) + 1
@@ -75,6 +129,8 @@ class GeminiClient:
 
     def check(self) -> None:
         """Raises GeminiError unless the key can see this model. Reads the model's details: no tokens used."""
+        if self.keyless:
+            raise GeminiError(400, "keyless Vertex AI has no key to check")
         r = self._http.get(f"/models/{self.model}")
         if r.status_code != 200:
             raise GeminiError(r.status_code, "key or model not accepted")
@@ -150,9 +206,19 @@ def _content(m: dict) -> dict:
 
 
 def _schema(s):
-    """JSON Schema → the subset Gemini takes (drops keywords it rejects, recursively)."""
+    """JSON Schema → the subset Gemini takes (drops keywords it rejects, recursively). Gemini's responseSchema
+    takes a single type (["string", "null"] becomes "string" + nullable) and enums only on strings."""
     if isinstance(s, dict):
-        return {k: _schema(v) for k, v in s.items() if k not in _UNSUPPORTED}
+        out = {k: _schema(v) for k, v in s.items() if k not in _UNSUPPORTED}
+        t = out.get("type")
+        if isinstance(t, list):
+            rest = [x for x in t if x != "null"]
+            out["type"] = rest[0] if len(rest) == 1 else "string"
+            if "null" in t:
+                out["nullable"] = True
+        if "enum" in out and "type" not in out and all(isinstance(x, str) for x in out["enum"]):
+            out = {"type": "string", **out}
+        return out
     if isinstance(s, list):
         return [_schema(x) for x in s]
     return s
