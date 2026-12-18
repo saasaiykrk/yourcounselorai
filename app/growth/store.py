@@ -59,7 +59,18 @@ class MemoryStore:
 
     def log_ai_call(self, entry: dict) -> None:
         with self._lock:
-            self.ai_calls.append(dict(entry))
+            self.ai_calls.append({"created_at": datetime.now(timezone.utc), **entry})
+
+    def usage_rows(self, days: int) -> tuple[list, list, list, dict]:
+        """For the admin's usage page: AI calls, scripts, guides of the last `days` days, and names (none here)."""
+        since = datetime.now(timezone.utc) - timedelta(days=days)
+        with self._lock:
+            calls = [c for c in self.ai_calls if c.get("created_at", since) >= since]
+            scripts = [{"clinician_id": r["clinician_id"], "created_at": r["created_at"]}
+                       for r in self._scripts.values() if r["created_at"] >= since]
+            guides = [{"clinician_id": r["clinician_id"], "created_at": r.get("created_at") or r["updated_at"]}
+                      for r in self._handouts.values()]
+        return calls, scripts, guides, {}
 
     # topics (migration 024)
     def confirmations(self, cid) -> dict[str, int]:
@@ -374,6 +385,37 @@ class DbStore:
         with self._conn() as c:
             return c.execute("""select * from growth_handouts where clinician_id=%s order by created_at desc
                                 limit %s""", (str(cid), limit)).fetchall()
+
+    def usage_rows(self, days: int) -> tuple[list, list, list, dict]:
+        """For the admin's usage page (migrations 023, 025, 026): counts and tokens only, never content."""
+        with self._conn() as c:
+            calls = c.execute("""select clinician_id, skill, model, ok, input_tokens, output_tokens, created_at
+                                 from growth_ai_calls where created_at > now() - make_interval(days => %s)""",
+                              (days,)).fetchall()
+            scripts = c.execute("""select clinician_id, created_at from growth_scripts
+                                   where created_at > now() - make_interval(days => %s)""", (days,)).fetchall()
+            guides = c.execute("""select clinician_id, created_at from growth_handouts
+                                  where created_at > now() - make_interval(days => %s)""", (days,)).fetchall()
+            # Growth credits (migrations 006, 027): pack credits left, soonest expiry, today's free one taken.
+            packs = c.execute("""select clinician_id, sum(credits_total - credits_used - credits_reserved) as left_,
+                                        min(expires_at) as expires from entitlements
+                                 where plan = 'growth_pack' and status <> 'cancelled' and starts_at <= now()
+                                   and (expires_at is null or expires_at > now())
+                                   and credits_used + credits_reserved < credits_total
+                                 group by clinician_id""").fetchall()
+            free = {str(r["clinician_id"]) for r in c.execute(
+                """select clinician_id from growth_daily_use
+                   where day = (now() at time zone 'Asia/Kolkata')::date""").fetchall()}
+            ids = {str(r["clinician_id"]) for r in [*calls, *scripts, *guides, *packs] if r["clinician_id"]} | free
+            people = {str(r["id"]): {"name": r["full_name"], "email": r["email"]} for r in c.execute(
+                """select k.id, k.full_name, u.email from clinicians k left join auth.users u on u.id = k.id
+                   where k.id = any(%s::uuid[])""", (list(ids),)).fetchall()} if ids else {}
+            for r in packs:
+                people.setdefault(str(r["clinician_id"]), {}).update(
+                    credits_left=int(r["left_"]), credits_expire=r["expires"].isoformat() if r["expires"] else None)
+            for cid in free:
+                people.setdefault(cid, {})["free_today_used"] = True
+        return ([dict(r) for r in calls], [dict(r) for r in scripts], [dict(r) for r in guides], people)
 
     def log_ai_call(self, e: dict) -> None:
         """Prompt, versions, model, tokens and time only (migration 023); never text."""

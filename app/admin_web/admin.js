@@ -259,7 +259,7 @@ function initials(name) {
 }
 
 // --- views ----------------------------------------------------------------------
-const VIEWS = ["overview", "clinicians", "incidents", "pricing", "subs", "payments", "ai"];   // pricing–payments: billing.js; ai: ai.js
+const VIEWS = ["overview", "clinicians", "incidents", "pricing", "subs", "payments", "ai", "growth"];   // pricing–payments: billing.js; ai: ai.js
 
 function selectView(name, filter) {
   showConsults(false);
@@ -277,6 +277,7 @@ function selectView(name, filter) {
   else if (name === "subs") loadSubs(filter);
   else if (name === "payments") loadPayments();
   else if (name === "ai") loadAi();
+  else if (name === "growth") loadGrowthUsage();
   else loadOverview();
   loadCounts();
   window.scrollTo(0, 0);
@@ -858,6 +859,7 @@ async function start() {
   $("consults-back").addEventListener("click", () => selectView("clinicians"));
   wireBilling();
   wireAi();
+  wireGrowth();
   for (const b of document.querySelectorAll("[data-goto]")) {
     b.addEventListener("click", () => { const [view, filter] = b.dataset.goto.split(":"); selectView(view, filter); });
   }
