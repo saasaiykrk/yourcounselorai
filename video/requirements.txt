@@ -1,3 +1,4 @@
 # AI Reel Studio engine. Free, open-source only (see video/docs/REPOSITORY_EVALUATION.md).
 # System tools: ffmpeg/ffprobe (apt).
-faster-whisper==1.1.1   # MIT; Whisper weights MIT
+faster-whisper==1.2.1   # MIT; Whisper weights MIT
+requests>=2.31          # model download helper
