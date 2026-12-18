@@ -63,7 +63,7 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
     out.with_suffix(".voice.wav").unlink(missing_ok=True)
     norm = (f"loudnorm=I={TARGET_LUFS}:TP={TARGET_TP}:LRA={TARGET_LRA}:measured_I={meas['lufs']}:"
             f"measured_TP={meas['true_peak']}:measured_LRA={meas['lra']}:measured_thresh={meas['thresh']}:"
-            f"linear=true,aresample=48000")
+            f"linear=false,aresample=48000")  # dynamic mode: reaches -14 LUFS even for peaky voices
 
     video = graph + ";" + _frame(m)
     if captions_ass is not None:
