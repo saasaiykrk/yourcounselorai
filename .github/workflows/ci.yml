@@ -96,6 +96,20 @@ jobs:
             echo "Add the 'clinician-reviewed' label after the clinical reviewer signs off (see CLAUDE.md)."; exit 1
           fi
 
+  video:
+    # AI Reel Studio engine (video/): free tools only. Real Whisper speech recognition on generated speech.
+    if: github.event_name != 'workflow_dispatch' || !inputs.android_only
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg espeak-ng
+      - run: pip install -r video/requirements.txt
+      - name: Engine tests incl. real transcription
+        env: { REEL_REAL_WHISPER: "1" }
+        run: python -m unittest discover -s video/tests -t . -v
+
   mobile:
     # Manual only: the mobile app is built and released by the app owner, not by CI/CD.
     # Run it from Actions → ci → Run workflow for analysis, widget tests and a test APK.
