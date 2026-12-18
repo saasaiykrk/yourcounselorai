@@ -44,7 +44,7 @@ def _frame(m: Media) -> str:
             f"[bgb][fgs]overlay=0:(H-h)/2-{H // 10},setsar=1,fps={FPS}[vf]")
 
 
-VOICE = ("highpass=f=80,lowpass=f=12000,afftdn=nf=-25,"
+VOICE = ("aresample=48000,highpass=f=80,lowpass=f=12000,afftdn=nf=-25,"
          "acompressor=threshold=0.125:ratio=3:attack=5:release=120:makeup=2,"
          "alimiter=limit=0.5:attack=3:release=60:level=false")  # gentle compression, peaks capped at -6 dBFS
 
@@ -77,7 +77,7 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
         if abs(got - TARGET_LUFS) <= 0.4:
             break
         gain += TARGET_LUFS - got
-    norm = f"volume={gain:.2f}dB,{limiter},aresample=48000"
+    norm = f"volume={gain:.2f}dB,{limiter}"
 
     video = graph + ";" + _frame(m)
     if captions_ass is not None:
