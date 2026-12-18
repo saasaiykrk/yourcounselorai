@@ -61,9 +61,10 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
          _cut_graph(keeps, video=False) + f";[ac]{VOICE}[ao]", "-map", "[ao]", "-f", "wav", str(out.with_suffix(".voice.wav"))])
     meas = loudness(out.with_suffix(".voice.wav"))
     out.with_suffix(".voice.wav").unlink(missing_ok=True)
-    norm = (f"loudnorm=I={TARGET_LUFS}:TP={TARGET_TP}:LRA={TARGET_LRA}:measured_I={meas['lufs']}:"
-            f"measured_TP={meas['true_peak']}:measured_LRA={meas['lra']}:measured_thresh={meas['thresh']}:"
-            f"linear=false,aresample=48000")  # dynamic mode: reaches -14 LUFS even for peaky voices
+    # Exact gain to −14 LUFS, then a look-ahead limiter keeps peaks under −2 dBFS (true peak ≤ −1 dBTP), so very
+    # peaky voices still reach the target instead of being held back by their peaks.
+    gain = max(-20.0, min(30.0, TARGET_LUFS - meas["lufs"]))
+    norm = f"volume={gain:.2f}dB,alimiter=limit=0.79:attack=5:release=80:level=false,aresample=48000"
 
     video = graph + ";" + _frame(m)
     if captions_ass is not None:
