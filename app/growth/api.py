@@ -292,6 +292,13 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
         store.set_topic_hidden(topic_id, body.hidden, a["id"])
         return {"topic_id": topic_id, "hidden": body.hidden}
 
+    @app.get("/v1/admin/growth/usage")
+    def admin_growth_usage(days: int = 30, a: dict = Depends(admin)):
+        """Growth Studio usage: totals, daily chart, per counsellor, recent failures (counts and est. cost only)."""
+        from . import usage
+        days = max(1, min(days, 90))
+        return usage.summary(*store.usage_rows(days), days=days)
+
     @app.get("/v1/admin/growth-settings")
     def growth_settings(a: dict = Depends(admin)):
         from . import core
