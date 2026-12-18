@@ -50,3 +50,21 @@ One pipeline, one timeline model, one renderer:
 **RawToReel-style Python pipeline** (our own code, adapting its modules) → **faster-whisper + WhisperX** →
 **OpenTimelineIO EDL** → **FFmpeg** for cuts/audio/encode → **Revideo** for the animated layers → FFmpeg final mux.
 No second renderer, no full third-party editor app.
+
+## Owner's additional list (19 Dec 2026)
+
+| Project | Decision | Notes |
+|---|---|---|
+| Breakthrough/PySceneDetect (BSD-3) | **Adopt** (Phase 2) | Detect joined shots in uploads; avoid cutting across a camera change |
+| opencv/opencv (Apache-2.0) | **Adopt** (Phase 3) | Frame analysis with MediaPipe: face position, free space for graphics, captions kept off faces |
+| openai/whisper (MIT) | Backup only | faster-whisper runs the same weights faster |
+| Zulko/moviepy (MIT) | **Skip** | Slower than FFmpeg directly; nothing it adds that we need |
+| facebookresearch/sam2 (code Apache-2.0; check checkpoint terms) | Later, optional | Needs a GPU; only for "words behind the head" effects |
+| WhisperX diarisation (pyannote) | Optional | Reels have one speaker; pyannote models are gated on Hugging Face |
+
+## Phase 1 status (verified)
+
+- faster-whisper 1.2.1 runs in CI (`video` job): real speech transcribed (base.en), trimmed and passing every
+  quality check. Model download needs huggingface.co (allowed in CI; a `yourcounselorai` cloud environment with
+  Hugging Face access was created for future sessions).
+- FFmpeg 6.1 (Ubuntu build) renders all tests locally; a real 48 s phone recording levelled to −14.0 LUFS, peak −2.8 dBTP.

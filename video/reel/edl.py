@@ -118,7 +118,8 @@ def _retakes(words: list[Word]) -> list[tuple[int, int]]:
     while i < n:
         hit = None
         for k in range(6, 0, -1):
-            if i + 2 * k <= n and all(keys[i + j] and keys[i + j] == keys[i + k + j] for j in range(k)):
+            if (i + 2 * k <= n and all(keys[i + j] and keys[i + j] == keys[i + k + j] for j in range(k))
+                    and not words[i + k - 1].text.rstrip().endswith((".", "?", "!"))):   # not across sentences
                 hit = k
                 break
         if hit:

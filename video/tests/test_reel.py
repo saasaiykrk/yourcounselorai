@@ -65,6 +65,11 @@ class PlanTests(unittest.TestCase):
         after = {w.text for w, _, _ in self.edl.kept_words()}
         self.assertEqual(after - before, {"um"})
 
+    def test_a_word_repeated_across_a_sentence_break_is_not_a_retake(self):
+        edl = plan([W("about", 0.1, 0.4), W("sleep.", 0.5, 0.9), W("Sleep", 1.0, 1.4), W("matters.", 1.5, 2.0)], 2.5)
+        self.assertNotIn("retake", [c.kind for c in edl.cuts])
+        self.assertEqual(len(edl.kept_words()), 4)
+
     def test_unsure_fillers_stay(self):
         edl = plan([W("so", 0.5, 0.7), W("um", 0.8, 1.0, p=0.3), W("yes", 1.1, 1.4)], 2.0)
         self.assertNotIn("filler", [c.kind for c in edl.cuts])
