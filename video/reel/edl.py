@@ -109,6 +109,12 @@ def norm(text: str) -> str:
     return re.sub(r"[^\w']+", "", text.lower(), flags=re.UNICODE)
 
 
+def _stutter(a: Word, b: Word) -> bool:
+    """A single repeated word is a stutter only if quick and not the capitalised start of a new sentence."""
+    new_sentence = b.text[:1].isupper() and not a.text[:1].isupper()
+    return b.start - a.end <= 0.6 and not new_sentence
+
+
 def _retakes(words: list[Word]) -> list[tuple[int, int]]:
     """Immediate restarts: "I am the | I am the person" → the first "I am the" (indexes [a, b)).
     Conservative: the repeated run must follow straight on and be 1–6 words; single-word repeats only for
@@ -119,7 +125,8 @@ def _retakes(words: list[Word]) -> list[tuple[int, int]]:
         hit = None
         for k in range(6, 0, -1):
             if (i + 2 * k <= n and all(keys[i + j] and keys[i + j] == keys[i + k + j] for j in range(k))
-                    and not words[i + k - 1].text.rstrip().endswith((".", "?", "!"))):   # not across sentences
+                    and not words[i + k - 1].text.rstrip().endswith((".", "?", "!"))   # not across sentences
+                    and (k > 1 or _stutter(words[i], words[i + 1]))):
                 hit = k
                 break
         if hit:

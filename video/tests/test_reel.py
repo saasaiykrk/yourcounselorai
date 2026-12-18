@@ -70,6 +70,15 @@ class PlanTests(unittest.TestCase):
         self.assertNotIn("retake", [c.kind for c in edl.cuts])
         self.assertEqual(len(edl.kept_words()), 4)
 
+    def test_a_repeated_word_after_a_long_pause_or_capital_is_not_a_stutter(self):
+        # Whisper often drops the full stop: "about sleep … Sleep matters"
+        edl = plan([W("about", 0.1, 0.4), W("sleep", 0.5, 0.9), W("Sleep", 2.9, 3.3), W("matters", 3.4, 3.9)], 4.5)
+        self.assertNotIn("retake", [c.kind for c in edl.cuts])
+        edl = plan([W("the", 0.1, 0.3), W("The", 0.4, 0.6), W("end", 0.7, 0.9)], 1.5)
+        self.assertNotIn("retake", [c.kind for c in edl.cuts])
+        edl = plan([W("the", 0.1, 0.3), W("the", 0.4, 0.6), W("end", 0.7, 0.9)], 1.5)
+        self.assertIn("retake", [c.kind for c in edl.cuts], "a quick stutter is still caught")
+
     def test_unsure_fillers_stay(self):
         edl = plan([W("so", 0.5, 0.7), W("um", 0.8, 1.0, p=0.3), W("yes", 1.1, 1.4)], 2.0)
         self.assertNotIn("filler", [c.kind for c in edl.cuts])
