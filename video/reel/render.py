@@ -61,10 +61,23 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
          _cut_graph(keeps, video=False) + f";[ac]{VOICE}[ao]", "-map", "[ao]", "-f", "wav", str(out.with_suffix(".voice.wav"))])
     meas = loudness(out.with_suffix(".voice.wav"))
     out.with_suffix(".voice.wav").unlink(missing_ok=True)
-    # Exact gain to −14 LUFS, then a look-ahead limiter keeps peaks under −2 dBFS (true peak ≤ −1 dBTP), so very
-    # peaky voices still reach the target instead of being held back by their peaks.
-    gain = max(-20.0, min(30.0, TARGET_LUFS - meas["lufs"]))
-    norm = f"volume={gain:.2f}dB,alimiter=limit=0.79:attack=5:release=80:level=false,aresample=48000"
+    # Exact gain to −14 LUFS, then a look-ahead limiter keeps peaks under −2 dBFS (true peak ≤ −1 dBTP). Very peaky
+    # voices lose a little loudness in the limiter, so the limited result is measured again (audio only, fast) and
+    # the shortfall added, up to 3 times.
+    limiter = "alimiter=limit=0.79:attack=5:release=80:level=false"
+    gain = TARGET_LUFS - meas["lufs"]
+    for _ in range(3):
+        gain = max(-20.0, min(30.0, gain))
+        probe_wav = out.with_suffix(".level.wav")
+        run([ff, "-v", "error", "-y", "-i", str(src), "-filter_complex",
+             _cut_graph(keeps, video=False) + f";[ac]{VOICE},volume={gain:.2f}dB,{limiter}[ao]",
+             "-map", "[ao]", "-f", "wav", str(probe_wav)])
+        got = loudness(probe_wav)["lufs"]
+        probe_wav.unlink(missing_ok=True)
+        if abs(got - TARGET_LUFS) <= 0.4:
+            break
+        gain += TARGET_LUFS - got
+    norm = f"volume={gain:.2f}dB,{limiter},aresample=48000"
 
     video = graph + ";" + _frame(m)
     if captions_ass is not None:
