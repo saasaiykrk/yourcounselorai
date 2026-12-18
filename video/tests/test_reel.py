@@ -215,7 +215,9 @@ class RealWhisperTests(unittest.TestCase):
         heard = " ".join(w["text"].lower() for w in words)
         for needle in ("counsellor", "sleep", "mood"):
             self.assertIn(needle[:5], heard, heard)
+        print("heard:", json.dumps([(w["text"], w["start"], w["end"]) for w in words]))
         self.assertIn("pause", report["steps"]["plan"]["cuts"], report["steps"]["plan"])
+        self.assertNotIn("retake", report["steps"]["plan"]["cuts"], "this script has no retakes")
         self.assertTrue(report["quality"]["passed"], report["quality"])
         print("real whisper report:", json.dumps(report))
 
