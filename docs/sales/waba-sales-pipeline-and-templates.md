@@ -68,12 +68,18 @@ Account messages to registered users (verification, plan status) are fine: they 
 | Free period | Learn free months (90 days by default), start the first time a verified clinician opens the app |
 | Template name prefix | `yc_` |
 
-**Link library.** All of these must be supplied. None is invented here. `app.yourcounselor.in` is the API/admin
-host from `docs/DEPLOY.md`; do not use it for sales links unless you mean to.
+**Link library.** Filled from the repo where the address is already known (source in brackets). None is
+invented. `app.yourcounselor.in` is the API, admin and clinicians' booking-page host, and its top-level paths are
+clinicians' booking slugs (`growth-studio-kit/PLAN.md`), so **do not put sales short links there**.
+`yourcounselor.in` is the marketing website.
 
-| Variable | Meaning | Status |
+| Variable | Meaning | Value / status |
 |---|---|---|
-| `APP_LINK` | Google Play listing (add `&referrer=utm_source%3Dwaba` for tracking) | **Supply** |
+| `APP_LINK` | Google Play listing | `https://play.google.com/store/apps/details?id=com.yourcounselor.app` (package id from `mobile/android/app/build.gradle.kts`). For tracking: add `&referrer=utm_source%3Dwhatsapp%26utm_campaign%3D<template>`. Open it once to check the listing is public. |
+| `WEB_APP_LINK` | Same app in the browser (for clinicians on a laptop or iPhone) | `https://app.yourcounselor.in/yc-app/` (`app/web_panel.py`) |
+| `WEBSITE_LINK` | Marketing website | `https://yourcounselor.in` |
+| `PRIVACY_LINK` | Privacy policy (for the opt-in form and the brochure) | `https://app.yourcounselor.in/privacy` |
+| `SHORT_LINK_BASE` | Redirects for per-person button links | `https://yourcounselor.in/m/`, `/p/`, `/w/`. **Set these redirects up on the website first** (section 1, last paragraph). |
 | `DEMO_BOOKING_LINK` | Calendly / Google appointment page for 20-minute demos | **Supply** |
 | `DEMO_MEET_LINK` | Per-demo Google Meet link (dynamic) | Made per booking |
 | `PLANS_LINK` | Public plans page | **Supply** |
@@ -84,9 +90,18 @@ host from `docs/DEPLOY.md`; do not use it for sales links unless you mean to.
 | `SUPPORT_PHONE` | Phone number for the call button (static in the template) | **Supply** |
 | `BROCHURE_PDF` | One-page product PDF (document header) | **Create** (no clinical claims; see section 8) |
 
-URL buttons: Meta allows a variable only at the **end** of a button URL, for example
-`https://<your-domain>/d/{{1}}`. For per-person links (Meet, payment), use a short-link service on **your own
-domain** that redirects, and put only the short code in the variable.
+URL buttons: Meta allows a variable only at the **end** of a button URL. For per-person links, the template
+holds a fixed base on the marketing site and the variable carries only a short code:
+
+| Base (fixed in template) | Redirects to | Used by |
+|---|---|---|
+| `https://yourcounselor.in/m/{{1}}` | that demo's Google Meet link | U4, U6, U7, U10 |
+| `https://yourcounselor.in/p/{{1}}` | that order's checkout (Razorpay / funnel) | U19, U20 |
+| `https://yourcounselor.in/w/{{1}}` | that webinar's join link | W3, W4 |
+
+These redirects don't exist yet. Make them on the website (or the CRM's link shortener on a sub-domain such as
+`go.yourcounselor.in`, then change the three bases here) **before** you submit these templates, because Meta checks
+the base URL and you cannot change it after approval without a new template.
 
 ---
 
@@ -326,7 +341,7 @@ Please join from a laptop or phone. You will not need to share any client inform
 - **Variables:** `{{1}}` = first name · `{{2}}` = date · `{{3}}` = time
 - **Sample:** Ananya · Monday, 21 Dec 2026 · 4:00 PM
 - **Footer:** `We'll remind you before the demo`
-- **Buttons:** URL `Join meeting` → `https://<your-domain>/m/{{1}}` (short-link code to the Meet link) · Quick reply `Reschedule`
+- **Buttons:** URL `Join meeting` → `https://yourcounselor.in/m/{{1}}` (short-link code to the Meet link) · Quick reply `Reschedule`
 
 ### U5 · `yc_demo_reminder_24_hour`
 - **Category:** UTILITY · **Trigger:** 24 h before a confirmed demo (skip it if the booking was made less than 26 h before).
@@ -353,7 +368,7 @@ Use the button below to join on Google Meet.
 ```
 - **Variables:** `{{1}}` = first name · `{{2}}` = time
 - **Footer:** `Reply NEED HELP if you can't join`
-- **Buttons:** URL `Join meeting` → `https://<your-domain>/m/{{1}}`
+- **Buttons:** URL `Join meeting` → `https://yourcounselor.in/m/{{1}}`
 
 ### U10 · `yc_demo_reminder_10_minute` (optional)
 Same as U6, with body: `Hi {{1}}, your YourCounselor demo starts in 10 minutes, at {{2}} IST. Our team is ready, so you can join whenever you are set.` Button: URL `Join now`.
@@ -372,7 +387,7 @@ The meeting link below has been updated.
 ```
 - **Variables:** `{{1}}` name · `{{2}}` new date · `{{3}}` new time
 - **Footer:** None
-- **Buttons:** URL `Join meeting` → `https://<your-domain>/m/{{1}}` · Quick reply `Reschedule`
+- **Buttons:** URL `Join meeting` → `https://yourcounselor.in/m/{{1}}` · Quick reply `Reschedule`
 
 ### U8 · `yc_demo_cancelled`
 - **Category:** UTILITY · **Trigger:** The booking was cancelled (by either side).
@@ -539,7 +554,7 @@ Please pay using the same email you use in the app, so the plan is added to your
 - **Variables:** `{{1}}` name · `{{2}}` plan and period · `{{3}}` amount
 - **Sample:** Practice, yearly · ₹5,999
 - **Footer:** None
-- **Buttons:** URL `Pay now` → `https://<your-domain>/p/{{1}}` (short code to the checkout)
+- **Buttons:** URL `Pay now` → `https://yourcounselor.in/p/{{1}}` (short code to the checkout)
 - **Note:** The funnel webhook (`/v1/webhooks/purchase`) grants the plan by **proven email**. Say so, or support tickets will pile up.
 
 ### U20 · `yc_payment_pending` (optional)
@@ -551,7 +566,7 @@ Hi {{1}}, the payment for your YourCounselor {{2}} plan is still pending.
 If you would still like to go ahead, you can complete it using the button below.
 ```
 - **Footer:** `Reply NEED HELP if the payment failed`
-- **Buttons:** URL `Complete payment` → `https://<your-domain>/p/{{1}}`
+- **Buttons:** URL `Complete payment` → `https://yourcounselor.in/p/{{1}}`
 
 ### U21 · `yc_payment_confirmed`
 - **Category:** UTILITY · **Trigger:** The payment is **captured** (Razorpay webhook or funnel webhook `applied`). Never send it on "authorized".
@@ -669,13 +684,13 @@ Hi {{1}}, "{{2}}" starts in one hour, at {{3}} IST.
 
 Use the button below to join.
 ```
-Buttons: URL `Join webinar` → `https://<your-domain>/w/{{1}}`
+Buttons: URL `Join webinar` → `https://yourcounselor.in/w/{{1}}`
 
 ### W4 · `yc_webinar_live_now` (optional)
 ```
 Hi {{1}}, "{{2}}" has just started. You can still join using the button below.
 ```
-Buttons: URL `Join now` → `https://<your-domain>/w/{{1}}`
+Buttons: URL `Join now` → `https://yourcounselor.in/w/{{1}}`
 
 ### W5 · `yc_webinar_recording_ready` (optional)
 - **Header:** Video (optional), a short clip from the session
