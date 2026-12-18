@@ -90,7 +90,18 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
          "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-profile:v", "high",
          "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart",
          str(out)])
-    return {"voice_before": meas}
+    # Final guarantee: measure the finished file; if it is off target, correct the audio only (video copied).
+    for _ in range(2):
+        got = loudness(out)
+        delta = TARGET_LUFS - got["lufs"]
+        if abs(delta) <= 0.4:
+            break
+        fixed = out.with_suffix(".fix.mp4")
+        run([ff, "-v", "error", "-y", "-i", str(out), "-map", "0:v", "-map", "0:a", "-c:v", "copy",
+             "-af", f"volume={delta:.2f}dB,{limiter}", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+             "-movflags", "+faststart", str(fixed)])
+        fixed.replace(out)
+    return {"voice_before": meas, "gain_db": round(gain, 2)}
 
 
 def small_copy(src: Path, out: Path) -> Path:
