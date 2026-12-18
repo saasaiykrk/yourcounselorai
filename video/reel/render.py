@@ -61,10 +61,10 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
          _cut_graph(keeps, video=False) + f";[ac]{VOICE}[ao]", "-map", "[ao]", "-f", "wav", str(out.with_suffix(".voice.wav"))])
     meas = loudness(out.with_suffix(".voice.wav"))
     out.with_suffix(".voice.wav").unlink(missing_ok=True)
-    # Exact gain to −14 LUFS, then a look-ahead limiter keeps peaks under −2 dBFS (true peak ≤ −1 dBTP). Very peaky
+    # Exact gain to −14 LUFS, then a look-ahead limiter keeps peaks under −3 dBFS (true peak ≤ −1 dBTP after AAC). Very peaky
     # voices lose a little loudness in the limiter, so the limited result is measured again (audio only, fast) and
     # the shortfall added, up to 3 times.
-    limiter = "alimiter=limit=0.79:attack=5:release=80:level=false"
+    limiter = "alimiter=limit=0.71:attack=5:release=80:level=false"
     gain = TARGET_LUFS - meas["lufs"]
     for _ in range(3):
         gain = max(-20.0, min(30.0, gain))
