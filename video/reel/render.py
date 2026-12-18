@@ -45,7 +45,8 @@ def _frame(m: Media) -> str:
 
 
 VOICE = ("highpass=f=80,lowpass=f=12000,afftdn=nf=-25,"
-         "acompressor=threshold=0.125:ratio=3:attack=5:release=120:makeup=2")  # gentle voice compression
+         "acompressor=threshold=0.125:ratio=3:attack=5:release=120:makeup=2,"
+         "alimiter=limit=0.5:attack=3:release=60:level=false")  # gentle compression, peaks capped at -6 dBFS
 
 
 def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: Path) -> dict:
