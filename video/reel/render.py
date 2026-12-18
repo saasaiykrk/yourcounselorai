@@ -44,7 +44,8 @@ def _frame(m: Media) -> str:
             f"[bgb][fgs]overlay=0:(H-h)/2-{H // 10},setsar=1,fps={FPS}[vf]")
 
 
-VOICE = "highpass=f=80,lowpass=f=12000,afftdn=nf=-25"
+VOICE = ("highpass=f=80,lowpass=f=12000,afftdn=nf=-25,"
+         "acompressor=threshold=0.125:ratio=3:attack=5:release=120:makeup=2")  # gentle voice compression
 
 
 def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: Path) -> dict:
