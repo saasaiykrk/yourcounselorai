@@ -14,6 +14,7 @@ Payment (₹25 per reel) is added in Phase 6; until then the switch stays off in
 
 import re
 import uuid
+from datetime import datetime, timedelta, timezone
 
 from .brain import INTENSITIES, PRESETS
 from .layout import FRAMINGS, SHAPES
@@ -49,6 +50,13 @@ def _view(job: dict, storage=None) -> dict:
                  "reel_1080_nomusic": "reel-1080p-no-music.mp4"}
         out["downloads"] = {k: storage.download_url(v, names.get(k, k)) for k, v in job["outputs"].items()}
     return out
+
+
+def _in_progress(job: dict) -> bool:
+    """Counts toward the limit. A reel whose video never arrived stops counting after 30 minutes."""
+    if job["status"] == "awaiting_upload":
+        return datetime.now(timezone.utc) - job["created_at"] < timedelta(minutes=30)
+    return job["status"] in ACTIVE
 
 
 def install(app, jobs, storage, verified_clinician, billing=None, wake=None, admins_only: bool = False):
@@ -104,7 +112,7 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
                 o.preset not in PRESETS) or o.intensity not in INTENSITIES or o.music not in MUSIC_CHOICES or o.framing not in FRAMINGS or any(
                 len(x) > 40 for x in o.spellings):
             raise HTTPException(422, "Please check the reel options.")
-        if sum(j["status"] in ACTIVE for j in jobs.mine(c["id"])) >= MAX_ACTIVE:
+        if sum(_in_progress(j) for j in jobs.mine(c["id"])) >= MAX_ACTIVE:
             raise HTTPException(429, "You already have reels being made. Please wait for them to finish.")
         job = jobs.create(c["id"], body.mode, o.model_dump())
         return {**_view(job), "upload": {"method": "PUT", "url": storage.upload_url(job["source_key"],

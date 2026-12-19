@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,9 +11,11 @@ import 'package:your_counselor/core/providers.dart';
 import 'package:your_counselor/features/growth/reels/reel_studio_screen.dart';
 
 class FakeReels implements ReelStudioRepository {
-  FakeReels({this.pay = false});
+  FakeReels({this.pay = false, this.failUpload = false});
 
   final bool pay;
+  final bool failUpload;
+  final List<String> discarded = [];
   ReelOptions? created;
   bool uploaded = false;
   Map<int, String>? fixes;
@@ -30,6 +33,12 @@ class FakeReels implements ReelStudioRepository {
 
   @override
   Future<void> upload(ReelJob job, XFile file, {void Function(double progress)? onProgress}) async {
+    if (failUpload) {
+      throw DioException(
+        requestOptions: RequestOptions(path: '/x'),
+        response: Response<void>(requestOptions: RequestOptions(path: '/x'), statusCode: 403),
+      );
+    }
     uploaded = true;
     onProgress?.call(1);
   }
@@ -59,6 +68,9 @@ class FakeReels implements ReelStudioRepository {
 
   @override
   Future<void> done(String id) async => deleted = true;
+
+  @override
+  Future<void> discard(String id) async => discarded.add(id);
 
   static const _done = ReelJob(
     id: 'j1',
@@ -150,6 +162,24 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rs-qty-plus')));
     await tester.pump();
     expect(find.text('Buy · ₹117'), findsOneWidget, reason: '3 × ₹39');
+  });
+
+  testWidgets('the size and limit are shown; a refused upload says why and is removed', (tester) async {
+    _tall(tester);
+    final fake = FakeReels(failUpload: true);
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(fake, path!));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1 KB'), findsOneWidget, reason: 'size of the chosen video');
+    expect(find.textContaining('max 600.0 MB'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rs-no-client')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('rs-make')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(find.textContaining('refused (403)'), findsOneWidget);
+    expect(fake.discarded, ['j1'], reason: 'the attempt stops counting as in progress');
   });
 
   test('job JSON: downloads, caption and warnings', () {

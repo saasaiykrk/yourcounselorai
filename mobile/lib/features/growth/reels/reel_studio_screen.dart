@@ -39,6 +39,7 @@ class ReelStudioScreen extends ConsumerStatefulWidget {
 
 class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
   XFile? _file;
+  int? _size;
   late ReelOptions _o = ReelOptions(script: widget.scriptText);
   bool _noClient = false;
   bool _busy = false;
@@ -50,7 +51,7 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialPath != null) _file = XFile(widget.initialPath!);
+    if (widget.initialPath != null) _setFile(XFile(widget.initialPath!));
   }
 
   @override
@@ -63,8 +64,19 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
 
   Future<void> _pick() async {
     final f = await ImagePicker().pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 3));
-    if (f != null) setState(() => _file = f);
+    if (f != null) _setFile(f);
   }
+
+  void _setFile(XFile f) {
+    setState(() {
+      _file = f;
+      _size = null;
+      _note = null;
+    });
+    f.length().then((n) => mounted && _file == f ? setState(() => _size = n) : null, onError: (_) {});
+  }
+
+  bool get _tooBig => (_size ?? 0) > reelMaxBytes;
 
   Future<bool> _buy(int quantity) async {
     final flow = PurchaseFlow(ref.read(billingRepositoryProvider), ref.read(paymentGatewayProvider));
@@ -90,9 +102,17 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
       _note = null;
       _upload = 0;
     });
+    String? createdId;
     try {
       final created = await _repo.create(_o, contentType: reelContentType(file.name), size: await file.length());
-      await _repo.upload(created, file, onProgress: (p) => mounted ? setState(() => _upload = p) : null);
+      createdId = created.id;
+      try {
+        await _repo.upload(created, file, onProgress: (p) => mounted ? setState(() => _upload = p) : null);
+      } on Object catch (e) {
+        _discard(createdId);
+        if (mounted) setState(() => _note = reelUploadProblem(e));
+        return;
+      }
       final started = await _repo.start(created.id);
       if (!mounted) return;
       setState(() {
@@ -101,6 +121,7 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
       });
       _watch();
     } on PaymentRequired {
+      _discard(createdId);
       if (mounted) setState(() => _note = 'You need a Complete reel credit to edit this video. Buy one below.');
       ref.invalidate(reelCreditsProvider);
     } on BillingRefused catch (e) {
@@ -115,6 +136,10 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
         });
       }
     }
+  }
+
+  void _discard(String? id) {
+    if (id != null) _repo.discard(id).catchError((Object _) {}); // never blocks the screen
   }
 
   void _watch() {
@@ -185,7 +210,26 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
             children: [
               const Icon(Icons.movie_outlined, color: AppColors.deepPurple),
               const SizedBox(width: 12),
-              Expanded(child: Text(file == null ? 'No video chosen' : file.name, style: AppText.label)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(file == null ? 'No video chosen' : file.name, style: AppText.label),
+                    const SizedBox(height: 2),
+                    Text(
+                      file == null
+                          ? 'Up to $reelMaxMinutes minutes, maximum ${reelSize(reelMaxBytes)}'
+                          : _size == null
+                          ? 'Ready'
+                          : _tooBig
+                          ? '${reelSize(_size!)}: too large (maximum ${reelSize(reelMaxBytes)})'
+                          : '${reelSize(_size!)} · ready to send (up to $reelMaxMinutes minutes, max ${reelSize(reelMaxBytes)})',
+                      key: const ValueKey('rs-size'),
+                      style: AppText.caption.copyWith(color: _tooBig ? AppColors.crisis : null),
+                    ),
+                  ],
+                ),
+              ),
               TextButton(
                 key: const ValueKey('rs-pick'),
                 onPressed: _busy ? null : _pick,
@@ -240,13 +284,20 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
         if (_upload != null) ...[
           LinearProgressIndicator(value: _upload),
           const SizedBox(height: 6),
-          Text('Sending your video… ${((_upload ?? 0) * 100).round()}%', style: AppText.caption),
+          Text(
+            (_upload ?? 0) >= 1
+                ? 'Video sent. Starting the edit…'
+                : 'Sending your video… ${((_upload ?? 0) * 100).round()}%'
+                      '${_size != null ? ' of ${reelSize(_size!)}' : ''} (keep this screen open)',
+            key: const ValueKey('rs-upload'),
+            style: AppText.label,
+          ),
           const SizedBox(height: 10),
         ],
         FilledButton.icon(
           key: const ValueKey('rs-make'),
           icon: const Icon(Icons.auto_awesome_rounded),
-          onPressed: _busy || file == null || !_noClient ? null : _make,
+          onPressed: _busy || file == null || !_noClient || _tooBig ? null : _make,
           label: const Text('Make my reel'),
         ),
         const SizedBox(height: 8),

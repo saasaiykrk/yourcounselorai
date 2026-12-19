@@ -244,6 +244,9 @@ class ApiTests(unittest.TestCase):
         for _ in range(3):
             self.assertEqual(self.c.post("/v1/reels", json=self.body).status_code, 200)
         self.assertEqual(self.c.post("/v1/reels", json=self.body).status_code, 429)
+        for r in self.j._rows.values():                       # videos that never arrived
+            r["created_at"] -= timedelta(minutes=31)
+        self.assertEqual(self.c.post("/v1/reels", json=self.body).status_code, 200, "abandoned uploads expire")
 
 
 @unittest.skipUnless(all(importlib.util.find_spec(m) for m in ("fastapi", "httpx")), "app deps missing")
