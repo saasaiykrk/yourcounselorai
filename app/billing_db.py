@@ -17,17 +17,17 @@ from .billing import AlreadyCharged, InProgress, NoCredit  # noqa: F401  (raised
 from .db import _conn
 
 STALE_RESERVATION = timedelta(minutes=20)   # a report that never finished gives its credit back
-CREDIT_PLANS = ("per_report", "scale", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack")
+CREDIT_PLANS = ("per_report", "scale", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack", "reel_pack")
 # Which credits pay for which report. sub_30/sub_50 are retired plans: any grant still running keeps working.
 _PAYS = {"guided": ("scale", "scale_extra", "manual", "sub_30", "sub_50"), "direct": ("manual", "sub_30", "sub_50"),
-         "growth": ("growth_pack",)}
+         "growth": ("growth_pack",), "reel": ("reel_pack",)}
 _TIERS_SQL = "('learn','practice','byok_scale','scale')"
 
 
 def _counts_credits(e: dict) -> bool:
     """Rows that hold credits (and so can run out). A plan's own row (Learn, Practice, ...) holds none:
     it is the access; Scale's reports are in its monthly allowance rows."""
-    return e["plan"] in ("per_report", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack") or (
+    return e["plan"] in ("per_report", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack", "reel_pack") or (
         e["plan"] == "scale" and e.get("period") == "allowance")
 
 
@@ -84,17 +84,17 @@ def active_counts() -> dict[str, int]:
 # --- orders ----------------------------------------------------------------------------
 _ORDER_COLS = """o.id, o.clinician_id, o.plan, o.report_type, o.item, o.period, o.amount, o.currency, o.config_version, o.provider,
                  o.provider_order_id, o.provider_payment_id, o.status, o.failure_reason, o.refund_status,
-                 o.refunded_amount, o.created_at, o.paid_at, o.updated_at"""
+                 o.refunded_amount, o.created_at, o.paid_at, o.updated_at, o.quantity"""
 
 
 def create_order(cid, price: billing.Price, config_version: int) -> dict:
     with _conn() as c:
         return c.execute(
             f"""insert into billing_orders as o (clinician_id, plan, report_type, item, period, amount, currency,
-                                                 config_version)
-                values (%s,%s,%s,%s,%s,%s,%s,%s) returning {_ORDER_COLS}""",
+                                                 config_version, quantity)
+                values (%s,%s,%s,%s,%s,%s,%s,%s,%s) returning {_ORDER_COLS}""",
             (str(cid), price.plan, price.report_type, price.item, price.period, price.amount, price.currency,
-             config_version)).fetchone()
+             config_version, price.quantity)).fetchone()
 
 
 def set_provider_order(order_id, provider_order_id: str) -> None:
@@ -168,11 +168,19 @@ def _grant(c, cid, plan: str, order: dict | None, cfg: dict, *, credits: int | N
         credits, report_type = 1, order["report_type"]
     elif plan == "scale_extra":
         credits, report_type = 1, "guided"
-    elif plan == "growth_pack":
+    elif plan in ("growth_pack", "reel_pack"):
         # Bought: the pack's size and validity at the time of the order. Granted by an admin: as given.
-        report_type = "growth"
-        credits = credits or (order["credits"] if order and order.get("credits") else p["credits"])
+        report_type = "growth" if plan == "growth_pack" else "reel"
+        qty = int(order.get("quantity") or 1) if order else 1
+        credits = credits or (order["credits"] if order and order.get("credits") else p["credits"] * qty)
         expires = now + timedelta(days=days or p["days"])
+        if plan == "reel_pack":
+            # A Complete reel = one script with its free guide (a Growth credit) + one AI edit (the reel credit).
+            # The Growth part is a child of the reel entitlement, so a refund or cancellation ends both.
+            ent = dict(_insert_ent(c, cid, plan, report_type, item, credits, now, expires, order, note, actor, None))
+            _insert_ent(c, cid, "growth_pack", "growth", None, credits, now, expires, None,
+                        "included with Complete reel", actor, None, parent=ent["id"])
+            return ent
     else:  # manual
         expires = now + timedelta(days=days) if days else None
     return dict(_insert_ent(c, cid, plan, report_type, item, credits, now, expires, order, note, actor, None))
@@ -510,6 +518,7 @@ def balance(cid) -> dict:
         out[t] = sum(e["remaining"] for e in ents if e["plan"] in _PAYS[t]
                      or (e["plan"] == "per_report" and e["report_type"] == t))
     out["growth"] = sum(e["remaining"] for e in ents if e["plan"] in _PAYS["growth"])
+    out["reel"] = sum(e["remaining"] for e in ents if e["plan"] in _PAYS["reel"])
     return out
 
 

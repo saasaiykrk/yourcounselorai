@@ -30,14 +30,14 @@ import copy
 import math
 from dataclasses import dataclass
 
-PLANS = ("per_report", "learn", "practice", "byok_scale", "scale", "print", "growth_pack")
+PLANS = ("per_report", "learn", "practice", "byok_scale", "scale", "print", "growth_pack", "reel_pack")
 TIERS = ("learn", "practice", "byok_scale", "scale")          # bought by the month or the year
 LISTED_PLANS = ("per_report",) + TIERS                         # on the app's plans screen
 RETIRED_PLANS = ("sub_30", "sub_50", "byok")                   # kept in old orders; never sold again
 PERIODS = ("month", "year")
 MAX_PRINT_HOURS = 24 * 7
 REPORT_TYPES = ("guided", "direct")
-CREDIT_TYPES = REPORT_TYPES + ("growth",)   # what a credit can pay for
+CREDIT_TYPES = REPORT_TYPES + ("growth", "reel")   # what a credit can pay for (reel: AI Reel Studio, ₹25)
 CURRENCIES = ("INR",)
 MAX_PRICE = 10_000_000        # ₹1,00,000 in paise: a typo guard, not a business limit
 MAX_REPORTS = 10_000
@@ -47,10 +47,12 @@ TEXT_LIMITS = {"name": 60, "description": 400, "feature": 120, "instructions": 1
 
 # What each plan unlocks. Fixed in code (the admin edits names, prices and periods, not what a plan is).
 FEATURES = {
-    "learn": ("library",),
-    "practice": ("library", "pdf", "booking", "appointments", "growth_packs"),
-    "byok_scale": ("library", "pdf", "booking", "appointments", "guided_own_key", "growth_packs", "growth_daily"),
-    "scale": ("library", "pdf", "booking", "appointments", "guided_included", "growth_packs", "growth_daily"),
+    "learn": ("library", "reel_packs"),
+    "practice": ("library", "pdf", "booking", "appointments", "growth_packs", "reel_packs"),
+    "byok_scale": ("library", "pdf", "booking", "appointments", "guided_own_key", "growth_packs", "growth_daily",
+                   "reel_packs"),
+    "scale": ("library", "pdf", "booking", "appointments", "guided_included", "growth_packs", "growth_daily",
+              "reel_packs"),
 }
 ALL_FEATURES = frozenset(f for fs in FEATURES.values() for f in fs)
 FEATURE_ROWS = (("library", "Full practice library"), ("pdf", "PDF downloads with your name"),
@@ -94,6 +96,13 @@ DEFAULT_CONFIG: dict = {
                         "description": "Each credit writes one reel script with its free guide, or one AI remake.",
                         "features": ["Valid for 12 months"],
                         "price": 100000, "credits": 50, "days": 365},
+        "reel_pack": {"enabled": True, "visible": True, "order": 8,
+                      "name": "Complete reel",
+                      "description": "A reel script with its free guide, your teleprompter recording and an AI-edited "
+                                     "reel (any video up to 3 minutes).",
+                      "features": ["Script + free guide", "AI editing: captions, graphics, music",
+                                   "Buy as many as you like", "Valid for 90 days"],
+                      "price": 3900, "credits": 1, "days": 90},
     },
 }
 
@@ -201,10 +210,10 @@ def validate(cfg: dict) -> dict:
         elif name == "print":
             _money(problems, "print.price", merged["price"])
             _positive(problems, "print.hours", merged["hours"], MAX_PRINT_HOURS)
-        elif name == "growth_pack":
-            _money(problems, "growth_pack.price", merged["price"])
-            _positive(problems, "growth_pack.credits", merged["credits"], MAX_REPORTS)
-            _positive(problems, "growth_pack.days", merged["days"], MAX_DAYS)
+        elif name in ("growth_pack", "reel_pack"):
+            _money(problems, f"{name}.price", merged["price"])
+            _positive(problems, f"{name}.credits", merged["credits"], MAX_REPORTS)
+            _positive(problems, f"{name}.days", merged["days"], MAX_DAYS)
         else:
             _text(problems, f"{name}.badge", merged["badge"], TEXT_LIMITS["badge"], required=False)
             for k in ("price_month", "price_year", "was_month", "was_year"):
@@ -303,7 +312,7 @@ def in_currency(cfg: dict, currency: str) -> dict:
     for name, p in out["plans"].items():
         if name == "per_report":
             p["prices"] = {t: usd_price(v, rate) for t, v in p["prices"].items()}
-        elif name in ("print", "growth_pack"):
+        elif name in ("print", "growth_pack", "reel_pack"):
             p["price"] = usd_price(p["price"], rate)
         elif name in TIERS:
             for per in PERIODS:
@@ -372,6 +381,7 @@ class Price:
     days: int | None             # validity; None = no expiry
     item: str | None = None      # single print: the education page (slug)
     period: str | None = None    # a plan: month · year
+    quantity: int = 1            # Complete reels bought together
 
 
 class NotPurchasable(Exception):
@@ -380,8 +390,11 @@ class NotPurchasable(Exception):
         self.detail = detail
 
 
+MAX_QUANTITY = 50
+
+
 def price_for(cfg: dict, plan: str, report_type: str | None, item: str | None = None,
-              period: str | None = None) -> Price:
+              period: str | None = None, quantity: int = 1) -> Price:
     """What a new order costs and grants, from the current configuration only. "scale_extra" is one
     more AI-Guided report for someone on Scale (the caller checks they are)."""
     if not cfg["enabled"]:
@@ -416,6 +429,15 @@ def price_for(cfg: dict, plan: str, report_type: str | None, item: str | None = 
         if report_type not in (None, "growth") or item is not None:
             raise NotPurchasable("a Growth pack is Growth Studio credits")
         return Price(plan, "growth", p["price"], cfg["currency"], p["credits"], p["days"])
+    if plan == "reel_pack":
+        if report_type not in (None, "reel") or item is not None:
+            raise NotPurchasable("a Complete reel is AI Reel Studio credit")
+        if not 1 <= quantity <= MAX_QUANTITY:
+            raise NotPurchasable(f"buy between 1 and {MAX_QUANTITY} at a time")
+        return Price(plan, "reel", p["price"] * quantity, cfg["currency"], p["credits"] * quantity, p["days"],
+                     quantity=quantity)
+    if quantity != 1:
+        raise NotPurchasable("only Complete reels can be bought in a quantity")
     if item is not None:
         raise NotPurchasable("a page is only for a single print")
     if report_type not in REPORT_TYPES:

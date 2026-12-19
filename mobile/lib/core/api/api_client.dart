@@ -176,14 +176,25 @@ class ApiClient {
 
   /// Starts a purchase. The server prices it; the app never sends an amount.
   /// [item]: a single print's education page (slug).
-  Future<OrderStart> createOrder({required String plan, String? reportType, String? item, String? period}) async =>
-      OrderStart.fromJson(
-        await _send(
-          'POST',
-          '/v1/billing/orders',
-          body: {'plan': plan, 'report_type': reportType, 'item': ?item, 'period': ?period},
-        ),
-      );
+  Future<OrderStart> createOrder({
+    required String plan,
+    String? reportType,
+    String? item,
+    String? period,
+    int quantity = 1,
+  }) async => OrderStart.fromJson(
+    await _send(
+      'POST',
+      '/v1/billing/orders',
+      body: {
+        'plan': plan,
+        'report_type': reportType,
+        'item': ?item,
+        'period': ?period,
+        if (quantity != 1) 'quantity': quantity,
+      },
+    ),
+  );
 
   /// Checkout finished: the server checks the signature AND asks Razorpay before granting anything.
   Future<BillingOrder> verifyPayment(
@@ -362,6 +373,10 @@ class ApiClient {
     Map<String, dynamic>? body,
     Map<String, dynamic>? query,
   }) => _send(method, '/v1/growth/$path', body: body, query: query);
+
+  /// AI Reel Studio (/v1/reels…): [path] starts with "/" or is empty.
+  Future<Map<String, dynamic>> reels(String method, String path, {Map<String, dynamic>? body}) =>
+      _send(method, '/v1/reels$path', body: body);
 
   Future<Uint8List?> growthImage(String which) async {
     final token = await _token();

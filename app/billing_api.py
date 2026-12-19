@@ -55,10 +55,11 @@ class Funding:
 
 
 class OrderIn(BaseModel):
-    plan: str = Field(pattern="^(per_report|learn|practice|byok_scale|scale|scale_extra|print|growth_pack)$")
-    report_type: str | None = Field(default=None, pattern="^(guided|direct|growth)$")
+    plan: str = Field(pattern="^(per_report|learn|practice|byok_scale|scale|scale_extra|print|growth_pack|reel_pack)$")
+    report_type: str | None = Field(default=None, pattern="^(guided|direct|growth|reel)$")
     item: str | None = Field(default=None, pattern="^[a-z0-9-]{1,80}$")     # single print: the page
     period: str | None = Field(default=None, pattern="^(month|year)$")     # a plan: monthly or yearly
+    quantity: int = Field(default=1, ge=1, le=50)                          # Complete reels only
 
 
 class ExternalPurchaseIn(BaseModel):
@@ -91,7 +92,7 @@ class PricingIn(BaseModel):
 
 
 class GrantIn(BaseModel):
-    plan: str = Field(pattern="^(learn|practice|byok_scale|scale|manual|growth_pack)$")
+    plan: str = Field(pattern="^(learn|practice|byok_scale|scale|manual|growth_pack|reel_pack)$")
     credits: int | None = Field(default=None, ge=1, le=billing.MAX_REPORTS)
     days: int | None = Field(default=None, ge=1, le=billing.MAX_DAYS)
     reason: str = Field(min_length=3, max_length=300)
@@ -282,6 +283,46 @@ class BillingService:
             return None
         return {"plan": "growth_pack", "price": g["price"], "credits": g["credits"], "days": g["days"],
                 "currency": cfg["currency"], "name": g["name"]}
+
+    # --- AI Reel Studio (₹25 a reel) -------------------------------------------------------------
+    def reel_offer(self, c) -> dict | None:
+        cfg = self.priced(c)
+        r = cfg["plans"]["reel_pack"]
+        if not (cfg["enabled"] and r["enabled"]) or "reel_packs" not in self.features(c["id"]):
+            return None
+        return {"plan": "reel_pack", "price": r["price"], "credits": r["credits"], "days": r["days"],
+                "currency": cfg["currency"], "name": r["name"]}
+
+    def reel_status(self, c: dict) -> dict:
+        _, cfg = self.config()
+        if not (self.store_on() and cfg["enabled"]):
+            return {"pricing": False, "credits": 0, "offer": None}
+        return {"pricing": True, "credits": self.store.balance(c["id"])["reel"], "offer": self.reel_offer(c)}
+
+    def reel_authorize(self, c: dict, request_key: str) -> str:
+        """Hold one reel credit for this job: "free" (plans off), "credit" (held), else 402 with the offer."""
+        _, cfg = self.config()
+        if not (self.store_on() and cfg["enabled"]):
+            return "free"
+        try:
+            self.store.reserve(c["id"], "reel", request_key)
+            return "credit"
+        except (billing.AlreadyCharged, billing.InProgress):
+            return "credit"                       # already held for this job (a repeated Start)
+        except billing.NoCredit:
+            pass
+        offer = self.reel_offer(c)
+        raise HTTPException(402, {"error": "payment_required", "report_type": "reel", "offer": offer,
+                                  "message": "Edit this reel for " + (billing.money(offer["price"], offer["currency"])
+                                                                      if offer else "a small fee") + "."})
+
+    def reel_settle(self, cid, request_key: str, funding: str, delivered: bool) -> None:
+        if funding != "credit":
+            return
+        if delivered:
+            self.store.consume(cid, request_key)
+        else:
+            self.store.release(cid, request_key, "reel not delivered")
 
     def growth_status(self, c: dict) -> dict:
         """What the Growth Studio screen shows: today's free script, credits left, the pack on sale."""
@@ -477,9 +518,12 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
             raise HTTPException(409, {"error": "not_purchasable", "message": "Extra reports are for the Scale plan."})
         if body.plan == "growth_pack" and "growth_packs" not in svc.features(c["id"]):
             raise HTTPException(402, plan_required("growth"))
+        if body.plan == "reel_pack" and "reel_packs" not in svc.features(c["id"]):
+            raise HTTPException(402, "AI Reel Studio is not available on your plan.")
         cfg = svc.priced(c)          # ₹, or US dollars for a mobile number from outside India
         try:
-            price = billing.price_for(cfg, body.plan, body.report_type, item=body.item, period=body.period)
+            price = billing.price_for(cfg, body.plan, body.report_type, item=body.item, period=body.period,
+                                      quantity=body.quantity)
         except billing.NotPurchasable as e:
             raise HTTPException(409, {"error": "not_purchasable", "message": e.detail})
         if price.amount == 0:
@@ -510,6 +554,7 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
                              + (f" · {'monthly' if price.period == 'month' else 'yearly'}" if price.period else "")
                              + (f" · {price.report_type}" if price.report_type and price.plan == "per_report" else "")
                              + (f" · {price.credits} credits" if price.plan == "growth_pack" else "")
+                             + (f" × {price.quantity}" if price.plan == "reel_pack" else "")
                              + (f" · {svc.print_items[price.item]}"[:250] if price.item else "")}}
 
     def _finish(order: dict, payment: dict, cfg: dict) -> dict:
@@ -782,7 +827,7 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
     @app.post("/v1/admin/billing/users/{clinician_id}/grant")
     def admin_billing_grant(clinician_id: uuid.UUID, body: GrantIn, a: dict = Depends(admin)):
         _need_store()
-        if body.plan in ("manual", "growth_pack") and not body.credits:
+        if body.plan in ("manual", "growth_pack", "reel_pack") and not body.credits:
             raise HTTPException(422, "credits required for a manual or Growth grant")
         e = svc.store.admin_grant(clinician_id, body.plan, a["id"], body.reason, svc.config()[1], body.credits, body.days)
         return {"entitlement": {k: _iso(v) if isinstance(v, datetime) else str(v) if isinstance(v, uuid.UUID) else v

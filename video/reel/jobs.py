@@ -53,12 +53,12 @@ class MemoryJobs:
             rows = [dict(r) for r in self._rows.values() if r["clinician_id"] == str(cid)]
         return sorted(rows, key=lambda r: r["created_at"], reverse=True)[:limit]
 
-    def queue(self, jid, cid) -> bool:
+    def queue(self, jid, cid, extra: dict | None = None) -> bool:
         with self._lock:
             r = self._rows.get(str(jid))
             if not r or r["clinician_id"] != str(cid) or r["status"] != "awaiting_upload":
                 return False
-            r.update(status="queued", updated_at=_now())
+            r.update(status="queued", updated_at=_now(), options={**r["options"], **(extra or {})})
             return True
 
     def claim(self) -> dict | None:
@@ -99,11 +99,13 @@ class MemoryJobs:
             self._rows[str(jid)].update(status="done", step="ready", report=report, outputs=outputs,
                                         updated_at=_now())
 
-    def fail(self, jid, message: str, retry: bool) -> None:
+    def fail(self, jid, message: str, retry: bool) -> str:
+        """Returns the new status: "queued" (will be tried again) or "failed" (final)."""
         with self._lock:
             r = self._rows[str(jid)]
             again = retry and r["attempts"] < MAX_ATTEMPTS
             r.update(status="queued" if again else "failed", error=message[:300], updated_at=_now())
+            return r["status"]
 
     def expired(self) -> list[dict]:
         now = _now()
@@ -147,11 +149,11 @@ class DbJobs:
             return c.execute(f"select {COLS} from reel_jobs where clinician_id=%s order by created_at desc limit %s",
                              (str(cid), limit)).fetchall()
 
-    def queue(self, jid, cid) -> bool:
+    def queue(self, jid, cid, extra: dict | None = None) -> bool:
         with self._conn() as c:
-            return c.execute("""update reel_jobs set status='queued', updated_at=now()
+            return c.execute("""update reel_jobs set status='queued', updated_at=now(), options = options || %s::jsonb
                                 where id=%s and clinician_id=%s and status='awaiting_upload' returning id""",
-                             (str(jid), str(cid))).fetchone() is not None
+                             (json.dumps(extra or {}), str(jid), str(cid))).fetchone() is not None
 
     def claim(self) -> dict | None:
         with self._conn() as c, c.transaction():
@@ -190,11 +192,12 @@ class DbJobs:
             c.execute("""update reel_jobs set status='done', step='ready', report=%s, outputs=%s, updated_at=now()
                          where id=%s""", (json.dumps(report), json.dumps(outputs), str(jid)))
 
-    def fail(self, jid, message: str, retry: bool) -> None:
+    def fail(self, jid, message: str, retry: bool) -> str:
         with self._conn() as c:
-            c.execute("""update reel_jobs set error=%s, updated_at=now(),
-                           status = case when %s and attempts < %s then 'queued' else 'failed' end
-                         where id=%s""", (message[:300], retry, MAX_ATTEMPTS, str(jid)))
+            row = c.execute("""update reel_jobs set error=%s, updated_at=now(),
+                                 status = case when %s and attempts < %s then 'queued' else 'failed' end
+                               where id=%s returning status""", (message[:300], retry, MAX_ATTEMPTS, str(jid))).fetchone()
+            return row["status"] if row else "failed"
 
     def expired(self) -> list[dict]:
         with self._conn() as c:

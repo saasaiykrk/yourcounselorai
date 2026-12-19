@@ -297,7 +297,7 @@ class BillingApiTests(unittest.TestCase):
         r = self.verify(o4, self.rzp.pay(o4["checkout"]["order_id"], status="failed"))
         self.assertEqual(r.json()["order"]["status"], "failed")
         self.assertEqual(self.balance()["guided"], 0)
-        self.assertEqual(billing_db.plan_features(self.cid, main.BILLING.config()[1])["features"], {"library"},
+        self.assertEqual(billing_db.plan_features(self.cid, main.BILLING.config()[1])["features"], {"library", "reel_packs"},
                          "only the free months")
         mine = {x["status"] for x in self.client.get("/v1/billing/orders").json()["orders"]}
         self.assertNotIn("paid", mine)
@@ -467,7 +467,7 @@ class BillingApiTests(unittest.TestCase):
         self.configure({"enabled": True})
         me = self.client.get("/v1/billing/me").json()
         self.assertEqual((me["plan"]["id"], me["plan"]["trial"]), ("learn", True))
-        self.assertEqual(me["features"], ["library"])
+        self.assertEqual(me["features"], ["library", "reel_packs"])
         self.paid(self.buy("scale"))
         me = self.client.get("/v1/billing/me").json()
         self.assertEqual((me["plan"]["id"], me["plan"]["period"], me["plan"]["trial"]), ("scale", "month", False))
