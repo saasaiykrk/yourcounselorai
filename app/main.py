@@ -47,6 +47,7 @@ is unit-tested (tests/).
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import re
 import threading
@@ -885,6 +886,14 @@ def _log_growth_call(entry: dict) -> None:
 GROWTH_AI = GrowthAI(AI_ROUTER, log=_log_growth_call)
 growth_scripts_api.install(app, GROWTH, GROWTH_AI, growth_brand_kit_required, credits=GROWTH_CREDITS)
 growth_handouts_api.install(app, GROWTH, GROWTH_AI, growth_brand_kit_required, credits=GROWTH_CREDITS)
+
+# AI Reel Studio (video/): off unless REELS_ENABLED=1 and a private bucket REEL_BUCKET exists. Payment (Phase 6)
+# comes before it is switched on in production. Needs google-cloud-storage (video/requirements.txt).
+if os.environ.get("REELS_ENABLED") == "1" and os.environ.get("REEL_BUCKET"):
+    from video.reel import api as reels_api
+    from video.reel.jobs import DbJobs
+    from video.reel.storage import GcsStorage
+    reels_api.install(app, DbJobs(db._conn), GcsStorage(os.environ["REEL_BUCKET"]), verified_clinician)
 
 
 def _growth_on() -> bool:
