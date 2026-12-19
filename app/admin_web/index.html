@@ -11,6 +11,7 @@
   <script src="/admin/billing.js" defer></script>
   <script src="/admin/growth.js" defer></script>
   <script src="/admin/ai.js" defer></script>
+  <script src="/admin/social.js" defer></script>
 </head>
 <body>
   <!-- Sign in -->
@@ -87,6 +88,9 @@
         </button>
         <button type="button" id="tab-growth" data-view="growth">
           <span class="ico" data-icon="dashboard"></span><span class="lbl">Growth Studio</span>
+        </button>
+        <button type="button" id="tab-social" data-view="social" hidden>
+          <span class="ico" data-icon="sell"></span><span class="lbl">Social</span>
         </button>
       </nav>
       <div class="me" id="who" hidden>
@@ -233,6 +237,18 @@
           <button type="button" class="btn ghost" id="refresh-growth"><span class="ico" data-icon="refresh"></span>Refresh</button>
         </header>
         <div id="growth-body"></div>
+      </section>
+
+      <!-- Social post scheduler (social.js; only when the server has SOCIAL_ENABLED=1) -->
+      <section id="panel-social" hidden>
+        <header class="page-head">
+          <div>
+            <h1>Social</h1>
+            <p class="muted">Schedule posts to your LinkedIn, Facebook Page and Instagram. Shared by all admins.</p>
+          </div>
+          <button type="button" class="btn ghost" id="refresh-social"><span class="ico" data-icon="refresh"></span>Refresh</button>
+        </header>
+        <div id="social-body"></div>
       </section>
 
       <!-- Subscriptions & Users (billing.js) -->

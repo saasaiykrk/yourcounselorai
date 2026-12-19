@@ -318,3 +318,16 @@ input.money { font-variant-numeric: tabular-nums; }
 .ai-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
 .ai-row .actions { flex: none; flex-wrap: nowrap; }
 @media (max-width: 560px) { .ai-row { flex-direction: column; align-items: stretch; } .ai-row .actions .btn { flex: 1; } }
+
+/* Social (social.js) */
+#social-body { display: grid; gap: 18px; }
+#social-body textarea { width: 100%; font: inherit; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; resize: vertical; }
+.social-acct { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.social-media { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 12px; }
+.social-thumb { display: grid; gap: 4px; justify-items: start; max-width: 140px; }
+.social-thumb img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.social-days { display: grid; gap: 14px; }
+.social-day h3 { margin: 6px 0; font-size: 14px; color: var(--muted); }
+.social-post { display: grid; gap: 6px; }
+.social-post-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.social-text { margin: 0; white-space: pre-wrap; }

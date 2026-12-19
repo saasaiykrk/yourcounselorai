@@ -872,6 +872,13 @@ billing_api.install(app, BILLING, current_user, verified_clinician, admin)
 ai_admin_api.install(app, AI_ROUTER, admin)
 
 
+# --- Social post scheduler (web admin → Social; app/social/). Off unless SOCIAL_ENABLED=1 ---------
+from . import social as social_scheduler
+from .social import api as social_api
+SOCIAL = social_scheduler.build(CFG, db._conn, AI_ROUTER.vault)
+social_api.install(app, SOCIAL, admin, CFG.cron_token)
+
+
 # --- calendar and public booking (app/booking_api.py) -------------------------
 def _booking_store():
     from . import booking_db
@@ -1093,7 +1100,7 @@ def admin_update_incident(incident_id: uuid.UUID, body: IncidentUpdateIn, a: dic
 _ADMIN_DIR = pathlib.Path(__file__).parent / "admin_web"
 _ADMIN_FILES = {"": ("index.html", "text/html"), "admin.js": ("admin.js", "text/javascript"),
                 "billing.js": ("billing.js", "text/javascript"), "ai.js": ("ai.js", "text/javascript"),
-                "growth.js": ("growth.js", "text/javascript"),
+                "growth.js": ("growth.js", "text/javascript"), "social.js": ("social.js", "text/javascript"),
                 "admin.css": ("admin.css", "text/css"), "logo.png": ("logo.png", "image/png"),
                 # The app's brand fonts (SIL OFL, see fonts/OFL.txt), served from here: no third-party requests.
                 "nunito-extrabold.ttf": ("fonts/Nunito-ExtraBold.ttf", "font/ttf"),
@@ -1107,9 +1114,13 @@ def _supabase_url() -> str:
 
 
 def _admin_headers() -> dict:
-    connect = " ".join(x for x in ("'self'", _supabase_url()) if x)
+    # The Social tab (when on) uploads to and previews from the private bucket with short-lived signed links.
+    storage = "https://storage.googleapis.com" if SOCIAL is not None else ""
+    connect = " ".join(x for x in ("'self'", _supabase_url(), storage) if x)
+    img = f"'self' data: {storage}" if storage else "'self' data:"
+    media = f"; media-src 'self' {storage}" if storage else ""
     return {
-        "Content-Security-Policy": (f"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        "Content-Security-Policy": (f"default-src 'none'; script-src 'self'; style-src 'self'; img-src {img}{media}; "
                                     f"font-src 'self'; "
                                     f"connect-src {connect}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"),
         "Cache-Control": "no-store",
