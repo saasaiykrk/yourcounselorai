@@ -187,7 +187,13 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
                 },
               )
             : job.status == 'done'
-            ? _Result(job: job, onDone: _done, refresh: () => _repo.job(job.id))
+            ? _Result(
+                job: job,
+                onDone: _done,
+                refresh: () => _repo.job(job.id),
+                onJob: (j) => mounted ? setState(() => _job = j) : null,
+                pollEvery: widget.pollEvery,
+              )
             : _Progress(job: job),
       ),
     );
@@ -942,10 +948,20 @@ class _SpellingCheckState extends ConsumerState<_SpellingCheck> {
 }
 
 class _Result extends StatefulWidget {
-  const _Result({required this.job, required this.onDone, required this.refresh});
+  const _Result({
+    required this.job,
+    required this.onDone,
+    required this.refresh,
+    required this.onJob,
+    required this.pollEvery,
+  });
 
   final ReelJob job;
   final Future<void> Function() onDone;
+
+  /// A newer copy of the job (after a new cover).
+  final void Function(ReelJob job) onJob;
+  final Duration pollEvery;
 
   /// The job again, with fresh download links (they last 30 minutes).
   final Future<ReelJob> Function() refresh;
@@ -1108,7 +1124,9 @@ class _ResultState extends State<_Result> {
               ],
             ),
           ),
-        if (d['cover'] != null) ...[
+        if (widget.job.cover != null)
+          _CoverCard(job: widget.job, refresh: widget.refresh, onJob: widget.onJob, pollEvery: widget.pollEvery)
+        else if (d['cover'] != null) ...[
           const SizedBox(height: 12),
           const Text('Cover photo', style: AppText.label),
           const SizedBox(height: 6),
@@ -1180,9 +1198,17 @@ class _ResultState extends State<_Result> {
           ),
         if (d.containsKey('cover'))
           TextButton.icon(
+            key: const ValueKey('rs-save-cover'),
             icon: const Icon(Icons.image_outlined),
-            onPressed: _saving != null ? null : () => _save('cover', 'cover.jpg'),
-            label: const Text('Cover photo'),
+            onPressed: _saving != null ? null : () => _save('cover', 'cover-instagram.jpg'),
+            label: Text(d.containsKey('cover_youtube') ? 'Instagram cover (9:16)' : 'Cover photo'),
+          ),
+        if (d.containsKey('cover_youtube'))
+          TextButton.icon(
+            key: const ValueKey('rs-save-cover-yt'),
+            icon: const Icon(Icons.smart_display_outlined),
+            onPressed: _saving != null ? null : () => _save('cover_youtube', 'cover-youtube.jpg'),
+            label: const Text('YouTube thumbnail (16:9)'),
           ),
         if (widget.job.postCaption.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -1204,6 +1230,263 @@ class _ResultState extends State<_Result> {
         const SizedBox(height: 6),
         const Text('Not tapped? It is deleted automatically after 24 hours.', style: AppText.caption),
       ],
+    );
+  }
+}
+
+/// The cover: a designed cover by default (the best moment + the headline); the counsellor can pick any moment,
+/// upload their own picture, change or clear the headline, and put the cover in the reel's first half second.
+class _CoverCard extends ConsumerStatefulWidget {
+  const _CoverCard({required this.job, required this.refresh, required this.onJob, required this.pollEvery});
+
+  final ReelJob job;
+  final Future<ReelJob> Function() refresh;
+  final void Function(ReelJob job) onJob;
+  final Duration pollEvery;
+
+  @override
+  ConsumerState<_CoverCard> createState() => _CoverCardState();
+}
+
+class _CoverCardState extends ConsumerState<_CoverCard> {
+  late final TextEditingController _headline = TextEditingController(text: widget.job.cover?.headline ?? '');
+  late int? _frame = widget.job.cover?.frame;
+  late bool _first = widget.job.cover?.firstFrame ?? false;
+  XFile? _picture;
+  bool _noClient = false;
+  bool _busy = false;
+  String? _error;
+  Timer? _poll;
+
+  ReelCover get _cover => widget.job.cover ?? const ReelCover();
+
+  @override
+  void initState() {
+    super.initState();
+    if (_cover.pending) _watch();
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _headline.dispose();
+    super.dispose();
+  }
+
+  void _watch() {
+    _poll?.cancel();
+    _poll = Timer.periodic(widget.pollEvery, (_) async {
+      try {
+        final j = await widget.refresh();
+        if (!mounted) return;
+        widget.onJob(j);
+        if (!(j.cover?.pending ?? false)) _poll?.cancel();
+      } on Object {
+        // a missed poll is retried on the next tick
+      }
+    });
+  }
+
+  Future<void> _pickPicture() async {
+    final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2400, imageQuality: 92);
+    if (f == null || !mounted) return;
+    setState(() {
+      _picture = f;
+      _noClient = false;
+      _error = null;
+    });
+  }
+
+  Future<void> _make() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final j = await ref
+          .read(reelStudioRepositoryProvider)
+          .makeCover(
+            widget.job.id,
+            frame: _frame,
+            picture: _picture,
+            headline: _headline.text.trim(),
+            firstFrame: _first,
+          );
+      if (!mounted) return;
+      widget.onJob(j);
+      setState(() => _picture = null);
+      _watch();
+    } on BillingRefused catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on Conflict catch (e) {
+      if (mounted) setState(() => _error = e.detail ?? "Couldn't make the cover. Please try again.");
+    } on Object {
+      if (mounted) setState(() => _error = "Couldn't make the cover. Check your connection and try again.");
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _image(String? url, {required double height, required double ratio, Key? key}) => ClipRRect(
+    borderRadius: BorderRadius.circular(10),
+    child: SizedBox(
+      height: height,
+      width: height * ratio,
+      child: url == null
+          ? const ColoredBox(color: AppColors.lavender)
+          : Image.network(
+              url,
+              key: key,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const ColoredBox(color: AppColors.lavender),
+            ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _cover;
+    final d = widget.job.downloads;
+    final pending = c.pending;
+    final error = _error ?? c.error;
+    final canMake = !_busy && !pending && (_picture == null || _noClient);
+    return Container(
+      key: const ValueKey('rs-cover-card'),
+      margin: const EdgeInsets.only(top: 12),
+      child: AppCard(
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Cover', style: AppText.label),
+              const SizedBox(height: 4),
+              const Text(
+                'Instagram keeps the headline inside the part your profile grid shows. YouTube gets its own 16:9 '
+                'thumbnail.',
+                style: AppText.caption,
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _image(d['cover'], height: 220, ratio: 9 / 16, key: ValueKey('rs-cover-v${c.version}')),
+                      const SizedBox(height: 4),
+                      const Text('Instagram', style: AppText.caption),
+                    ],
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _image(d['cover_youtube'], height: 112, ratio: 16 / 9, key: const ValueKey('rs-cover-yt')),
+                      const SizedBox(height: 4),
+                      const Text('YouTube thumbnail', style: AppText.caption),
+                    ],
+                  ),
+                ],
+              ),
+              if (pending) ...[
+                const SizedBox(height: 10),
+                const LinearProgressIndicator(key: ValueKey('rs-cover-pending')),
+                const SizedBox(height: 4),
+                const Text('Making your cover… (about half a minute)', style: AppText.caption),
+              ],
+              const SizedBox(height: 14),
+              TextField(
+                key: const ValueKey('rs-cover-headline'),
+                controller: _headline,
+                maxLength: 60,
+                enabled: !pending,
+                decoration: const InputDecoration(
+                  labelText: 'Headline on the cover',
+                  helperText: 'From your script. Leave it empty for just the picture.',
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text('Picture: tap a moment from your reel', style: AppText.small),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 104,
+                child: ListView.separated(
+                  key: const ValueKey('rs-moments'),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: c.moments.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) {
+                    final picked = _picture == null && _frame == i;
+                    return InkWell(
+                      key: ValueKey('rs-moment-$i'),
+                      onTap: pending
+                          ? null
+                          : () => setState(() {
+                              _frame = i;
+                              _picture = null;
+                            }),
+                      child: Column(
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: picked ? AppColors.brandPink : Colors.transparent, width: 3),
+                            ),
+                            child: _image(d['cand_${i.toString().padLeft(2, '0')}'], height: 74, ratio: 9 / 16),
+                          ),
+                          Text(
+                            picked ? '✓ ${reelClock(c.moments[i])}' : reelClock(c.moments[i]),
+                            style: AppText.caption.copyWith(fontWeight: picked ? FontWeight.w700 : null),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                key: const ValueKey('rs-cover-upload'),
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+                onPressed: pending || _busy ? null : _pickPicture,
+                label: Text(_picture == null ? 'Upload my own picture' : 'Chosen: ${_picture!.name}'),
+              ),
+              if (_picture != null)
+                CheckboxListTile(
+                  key: const ValueKey('rs-cover-no-client'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _noClient,
+                  onChanged: (v) => setState(() => _noClient = v ?? false),
+                  title: const Text('No client appears in this picture', style: AppText.small),
+                ),
+              SwitchListTile(
+                key: const ValueKey('rs-cover-first'),
+                contentPadding: EdgeInsets.zero,
+                value: _first,
+                onChanged: pending ? null : (v) => setState(() => _first = v),
+                title: const Text('Also show the cover at the start of the reel', style: AppText.small),
+                subtitle: const Text(
+                  'Half a second. Helps YouTube Shorts and apps that pick their own cover frame.',
+                  style: AppText.caption,
+                ),
+              ),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(error, key: const ValueKey('rs-cover-error'), style: AppText.small),
+                ),
+              FilledButton.tonalIcon(
+                key: const ValueKey('rs-cover-make'),
+                icon: const Icon(Icons.auto_awesome_rounded),
+                onPressed: canMake ? _make : null,
+                label: Text(pending ? 'Making your cover…' : 'Make this cover'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

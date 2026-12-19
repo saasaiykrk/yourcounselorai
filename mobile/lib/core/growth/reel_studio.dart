@@ -224,6 +224,7 @@ class ReelJob {
     this.postCaption = '',
     this.warnings = const [],
     this.wordCheck,
+    this.cover,
     this.toReview = 0,
     this.uploadUrl,
     this.uploadHeaders = const {},
@@ -248,6 +249,7 @@ class ReelJob {
                 if (f is Map) ReelWordFlag.fromJson(f.cast<String, dynamic>()),
             ]
           : null,
+      cover: result['cover'] is Map ? ReelCover.fromJson((result['cover'] as Map).cast<String, dynamic>()) : null,
       toReview: _int(result['to_review']),
       uploadUrl: upload?['url'] as String?,
       uploadHeaders: {for (final e in ((upload?['headers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
@@ -263,13 +265,17 @@ class ReelJob {
   final List<String> steps;
   final String? error;
 
-  /// reel_1080, reel_720, reel_1080_nomusic, cover → short-lived links.
+  /// reel_1080, reel_720, reel_1080_nomusic, cover (Instagram), cover_youtube, cand_00… (moments) → short-lived
+  /// links.
   final Map<String, String> downloads;
   final String postCaption;
   final List<String> warnings;
 
   /// The Ethics Guard's notes on the spoken words; null when the counsellor did not ask for the check.
   final List<ReelWordFlag>? wordCheck;
+
+  /// The cover and the moments to choose from; null for reels made before covers could be chosen.
+  final ReelCover? cover;
   final int toReview;
   final String? uploadUrl;
   final Map<String, String> uploadHeaders;
@@ -309,6 +315,10 @@ abstract interface class ReelStudioRepository {
 
   /// Removes a reel that never got its video (a failed upload), so it stops counting as "in progress".
   Future<void> discard(String id);
+
+  /// A new cover: a moment ([frame], null = the best one) or their own picture ([picture], sent first), with an
+  /// optional [headline] (Ethics Guard checked) and, with [firstFrame], shown in the reel's first half second.
+  Future<ReelJob> makeCover(String id, {int? frame, XFile? picture, String headline = '', bool firstFrame = false});
 }
 
 /// The largest video the server accepts (it checks again), and the longest.
@@ -408,6 +418,84 @@ class ApiReelStudioRepository implements ReelStudioRepository {
 
   @override
   Future<void> discard(String id) => _api.reels('DELETE', '/$id');
+
+  @override
+  Future<ReelJob> makeCover(
+    String id, {
+    int? frame,
+    XFile? picture,
+    String headline = '',
+    bool firstFrame = false,
+  }) async {
+    if (picture != null) {
+      final bytes = await picture.readAsBytes();
+      final type = reelImageType(picture.name);
+      final u = await _api.reels('POST', '/$id/cover/upload', body: {'content_type': type, 'size_bytes': bytes.length});
+      final up = (u['upload'] as Map).cast<String, dynamic>();
+      await _uploader.put<void>(
+        up['url'] as String,
+        data: bytes,
+        options: Options(headers: {for (final e in ((up['headers'] as Map?) ?? const {}).entries) '${e.key}': e.value}),
+      );
+    }
+    return ReelJob.fromJson(
+      await _api.reels(
+        'POST',
+        '/$id/cover',
+        body: {
+          'frame': picture == null ? frame : null,
+          'upload': picture != null,
+          'no_client_confirmed': picture != null,
+          'headline': headline,
+          'first_frame': firstFrame,
+        },
+      ),
+    );
+  }
+}
+
+/// The cover picture's content type from its name (the worker reads the real picture).
+String reelImageType(String name) {
+  final n = name.toLowerCase();
+  if (n.endsWith('.png')) return 'image/png';
+  if (n.endsWith('.webp')) return 'image/webp';
+  return 'image/jpeg';
+}
+
+/// The reel's cover: headline, where its picture came from, the moments to pick from (seconds into the reel).
+class ReelCover {
+  const ReelCover({
+    this.headline = '',
+    this.source,
+    this.frame,
+    this.firstFrame = false,
+    this.version = 1,
+    this.moments = const [],
+    this.pending = false,
+    this.error,
+  });
+
+  factory ReelCover.fromJson(Map<String, dynamic> j) => ReelCover(
+    headline: j['headline'] as String? ?? '',
+    source: j['source'] as String?,
+    frame: (j['frame'] as num?)?.toInt(),
+    firstFrame: j['first_frame'] == true,
+    version: (j['version'] as num?)?.toInt() ?? 1,
+    moments: [for (final m in (j['moments'] as List? ?? const [])) (m as num).toDouble()],
+    pending: j['pending'] == true,
+    error: j['error'] as String?,
+  );
+
+  final String headline;
+
+  /// design · frame · upload.
+  final String? source;
+  final int? frame;
+  final bool firstFrame;
+  final int version;
+  final List<double> moments;
+  final bool pending;
+  final String? error;
 }
 
 /// The upload's content type from its name (the server checks the real streams again).

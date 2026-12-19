@@ -1,6 +1,7 @@
 """The reel job queue (migration 028). A job moves: awaiting_upload → queued → running → done | failed, with an
 optional spelling check: running → awaiting_review → (corrections, or 10 minutes) → queued → running → done.
-A worker that dies mid-job is noticed (running for longer than STALE) and the job is tried again, at most
+A new cover for a finished reel is a request in options.cover_request; the reel stays "done" (its downloads keep
+working) while the worker makes it. A worker that dies mid-job is noticed (running for longer than STALE) and the job is tried again, at most
 MAX_ATTEMPTS times. Errors stored here are short messages safe to show the counsellor; no identifiers, no text."""
 from __future__ import annotations
 
@@ -13,6 +14,9 @@ MAX_ATTEMPTS = 3
 STALE = timedelta(minutes=30)
 RETENTION = timedelta(hours=24)        # owner: files live at most 24 hours (or until "Done")
 REVIEW_TIMEOUT = timedelta(minutes=10)  # the spelling check continues by itself after this
+COVER_STALE = timedelta(minutes=10)    # a cover being made for longer than this is tried again
+COVER_TRIES = 3
+COVER_ERROR = "We couldn't make that cover. Please try again or choose another picture."
 COLS = ("id, clinician_id, status, mode, options, source_key, step, attempts, error, report, outputs, "
         "created_at, updated_at, expires_at")
 
@@ -127,6 +131,60 @@ class MemoryJobs:
                 return None
             return self._rows.pop(str(jid))
 
+    # Covers: a finished reel's new cover (options.cover_request; the reel stays "done").
+    def request_cover(self, jid, cid, req: dict) -> bool:
+        with self._lock:
+            r = self._rows.get(str(jid))
+            if not r or r["clinician_id"] != str(cid) or r["status"] != "done":
+                return False
+            rep = {k: v for k, v in (r["report"] or {}).items() if k != "cover_error"}
+            r.update(options={**r["options"], "cover_request": {**req, "rid": str(uuid.uuid4()), "tries": 0,
+                                                                  "claimed_at": None}},
+                     report=rep, updated_at=_now())
+            return True
+
+    def claim_cover(self) -> dict | None:
+        now = _now()
+        with self._lock:
+            ready = []
+            for r in self._rows.values():
+                req = r["options"].get("cover_request") if r["status"] == "done" else None
+                if not req or (req["claimed_at"] and now - datetime.fromisoformat(req["claimed_at"]) <= COVER_STALE):
+                    continue
+                if req["tries"] >= COVER_TRIES:           # a worker died on it every time: give up
+                    r["options"] = {k: v for k, v in r["options"].items() if k != "cover_request"}
+                    r["report"] = {**(r["report"] or {}), "cover_error": COVER_ERROR}
+                    continue
+                ready.append(r)
+            if not ready:
+                return None
+            r = min(ready, key=lambda r: r["updated_at"])
+            req = r["options"]["cover_request"]
+            r["options"] = {**r["options"], "cover_request": {**req, "tries": req["tries"] + 1,
+                                                              "claimed_at": now.isoformat()}}
+            return dict(r)
+
+    def _cover_end(self, jid, rid, outputs: dict | None, report: dict) -> bool:
+        with self._lock:
+            r = self._rows.get(str(jid))
+            if not r or r["status"] != "done":
+                return False
+            if (r["options"].get("cover_request") or {}).get("rid") == rid:   # a newer request stays
+                r["options"] = {k: v for k, v in r["options"].items() if k != "cover_request"}
+            if outputs:
+                r["outputs"] = {**(r["outputs"] or {}), **outputs}
+            r["report"] = {**{k: v for k, v in (r["report"] or {}).items() if k != "cover_error"}, **report}
+            r["updated_at"] = _now()
+            return True
+
+    def cover_done(self, jid, rid, outputs: dict, cover: dict) -> bool:
+        """False if the reel is no longer "done" (deleted or saved meanwhile)."""
+        old = (self.get(jid) or {}).get("report") or {}
+        return self._cover_end(jid, rid, outputs, {"cover": {**(old.get("cover") or {}), **cover}})
+
+    def cover_failed(self, jid, rid, message: str = COVER_ERROR) -> bool:
+        return self._cover_end(jid, rid, None, {"cover_error": message[:300]})
+
 
 class DbJobs:
     """Postgres (migration 028). `conn` is a context manager giving an autocommit, dict-row connection."""
@@ -221,3 +279,54 @@ class DbJobs:
         with self._conn() as c:
             return c.execute(f"delete from reel_jobs where id=%s and clinician_id=%s returning {COLS}",
                              (str(jid), str(cid))).fetchone()
+
+    def request_cover(self, jid, cid, req: dict) -> bool:
+        req = {**req, "rid": str(uuid.uuid4()), "tries": 0, "claimed_at": None}
+        with self._conn() as c:
+            return c.execute("""update reel_jobs set updated_at=now(),
+                                  options = options || jsonb_build_object('cover_request', %s::jsonb),
+                                  report = coalesce(report, '{}'::jsonb) - 'cover_error'
+                                where id=%s and clinician_id=%s and status='done' returning id""",
+                             (json.dumps(req), str(jid), str(cid))).fetchone() is not None
+
+    def claim_cover(self) -> dict | None:
+        stale = COVER_STALE.total_seconds()
+        with self._conn() as c, c.transaction():
+            c.execute("""update reel_jobs set options = options - 'cover_request',
+                           report = coalesce(report, '{}'::jsonb) || jsonb_build_object('cover_error', %s::text)
+                         where status='done' and options->'cover_request' is not null
+                           and (options->'cover_request'->>'tries')::int >= %s
+                           and (options->'cover_request'->>'claimed_at')::timestamptz
+                               < now() - make_interval(secs => %s)""", (COVER_ERROR, COVER_TRIES, stale))
+            return c.execute(f"""update reel_jobs set options = jsonb_set(options, '{{cover_request}}',
+                                   options->'cover_request' || jsonb_build_object(
+                                     'tries', coalesce((options->'cover_request'->>'tries')::int, 0) + 1,
+                                     'claimed_at', now()))
+                                 where id = (select id from reel_jobs
+                                             where status='done' and options->'cover_request' is not null
+                                               and coalesce((options->'cover_request'->>'tries')::int, 0) < %s
+                                               and (options->'cover_request'->>'claimed_at' is null
+                                                    or (options->'cover_request'->>'claimed_at')::timestamptz
+                                                       < now() - make_interval(secs => %s))
+                                             order by updated_at limit 1 for update skip locked)
+                                 returning {COLS}""", (COVER_TRIES, stale)).fetchone()
+
+    def cover_done(self, jid, rid, outputs: dict, cover: dict) -> bool:
+        with self._conn() as c:
+            return c.execute("""update reel_jobs set updated_at=now(),
+                                  outputs = coalesce(outputs, '{}'::jsonb) || %s::jsonb,
+                                  report = (coalesce(report, '{}'::jsonb) - 'cover_error') || jsonb_build_object(
+                                    'cover', coalesce(report->'cover', '{}'::jsonb) || %s::jsonb),
+                                  options = case when options->'cover_request'->>'rid' = %s
+                                                 then options - 'cover_request' else options end
+                                where id=%s and status='done' returning id""",
+                             (json.dumps(outputs), json.dumps(cover), rid, str(jid))).fetchone() is not None
+
+    def cover_failed(self, jid, rid, message: str = COVER_ERROR) -> bool:
+        with self._conn() as c:
+            return c.execute("""update reel_jobs set updated_at=now(),
+                                  report = coalesce(report, '{}'::jsonb) || jsonb_build_object('cover_error', %s::text),
+                                  options = case when options->'cover_request'->>'rid' = %s
+                                                 then options - 'cover_request' else options end
+                                where id=%s and status='done' returning id""",
+                             (message[:300], rid, str(jid))).fetchone() is not None
