@@ -1,0 +1,99 @@
+name: deploy-reel-worker
+# AI Reel Studio: build the editing worker (video/Dockerfile: FFmpeg + Whisper) and deploy it as a Cloud Run JOB that
+# runs only when a reel is queued (the API starts it: pay per use), then switch the API on. Run by hand on main:
+# Actions → deploy-reel-worker → Run workflow. Needs the bucket and permissions from video/docs/DEPLOY.md first.
+# The job gets the same environment variables and Secret Manager references as the API (copied, never printed).
+
+on:
+  workflow_dispatch:
+    inputs:
+      admins_only:
+        description: "Show AI Reel Studio to admin accounts only (a live test before everyone)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-reel-worker
+  cancel-in-progress: false
+
+jobs:
+  worker:
+    if: vars.GCP_WIF_PROVIDER != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      SERVICE: yourcounselor-api
+      JOB: reel-worker
+      REGION: asia-south1
+      BUCKET: yourcounselor-reels
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read deploy settings
+        env:
+          RAW_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          RAW_WIF: ${{ vars.GCP_WIF_PROVIDER }}
+          RAW_SA: ${{ vars.GCP_DEPLOY_SA }}
+        run: |
+          trim() { printf '%s' "$1" | tr -d '[:space:]'; }
+          { echo "PROJECT=$(trim "$RAW_PROJECT")"; echo "WIF=$(trim "$RAW_WIF")"; echo "DEPLOY_SA=$(trim "$RAW_SA")"; } >> "$GITHUB_ENV"
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF }}
+          service_account: ${{ env.DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build the worker image
+        run: |
+          IMAGE="$REGION-docker.pkg.dev/$PROJECT/cloud-run-source-deploy/$JOB:${GITHUB_SHA::12}"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          gcloud builds submit --project "$PROJECT" --region "$REGION" --config video/cloudbuild.yaml \
+            --substitutions "_IMAGE=$IMAGE" .
+
+      - name: Deploy the worker job (same settings and secrets as the API)
+        run: |
+          gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format=json > api.json
+          python3 - <<'PY'
+          import json
+          spec = json.load(open("api.json"))["spec"]["template"]["spec"]
+          c = spec["containers"][0]
+          plain, secrets = {}, []
+          for e in c.get("env", []):
+              if "value" in e:
+                  plain[e["name"]] = e["value"]
+              elif "valueFrom" in e and "secretKeyRef" in e["valueFrom"]:
+                  r = e["valueFrom"]["secretKeyRef"]
+                  secrets.append(f'{e["name"]}={r["name"]}:{r.get("key", "latest")}')
+          for k in ("REELS_ENABLED", "REELS_ADMINS_ONLY", "REEL_WORKER_JOB", "PORT"):
+              plain.pop(k, None)
+          plain.update({"REEL_BUCKET": "yourcounselor-reels", "REEL_IDLE_EXIT": "60", "REEL_WHISPER_MODEL": "small"})
+          with open("env.yaml", "w") as f:
+              for k, v in plain.items():
+                  f.write(f"{k}: {json.dumps(v)}\n")
+          open("secrets.txt", "w").write(",".join(secrets))
+          open("sa.txt", "w").write(spec.get("serviceAccountName", ""))
+          print(f"copied {len(plain)} settings and {len(secrets)} secret references")
+          PY
+          SECRETS=$(cat secrets.txt); SA=$(cat sa.txt)
+          gcloud run jobs deploy "$JOB" --image "$IMAGE" --region "$REGION" --project "$PROJECT" \
+            --cpu 4 --memory 8Gi --task-timeout 3600 --max-retries 0 --tasks 1 \
+            --env-vars-file env.yaml ${SECRETS:+--set-secrets "$SECRETS"} ${SA:+--service-account "$SA"} --quiet
+          rm -f api.json env.yaml secrets.txt sa.txt
+
+      - name: Let the API start the worker
+        run: |
+          SA=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" \
+                 --format='value(spec.template.spec.serviceAccountName)')
+          SA=${SA:-$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')-compute@developer.gserviceaccount.com}
+          gcloud run jobs add-iam-policy-binding "$JOB" --region "$REGION" --project "$PROJECT" \
+            --member "serviceAccount:$SA" --role roles/run.invoker --quiet
+
+      - name: Switch the API on
+        run: |
+          gcloud run services update "$SERVICE" --region "$REGION" --project "$PROJECT" --quiet \
+            --update-env-vars "REELS_ENABLED=1,REEL_BUCKET=$BUCKET,REEL_WORKER_JOB=projects/$PROJECT/locations/$REGION/jobs/$JOB,REELS_ADMINS_ONLY=${{ inputs.admins_only && '1' || '0' }}"
+          gcloud run services update-traffic "$SERVICE" --region "$REGION" --project "$PROJECT" --to-latest --quiet
+          curl -fsS https://app.yourcounselor.in/health > /dev/null && echo "API healthy"

@@ -1,0 +1,7 @@
+# Builds the reel worker image (video/Dockerfile) from the repo root. Used by .github/workflows/deploy-reel-worker.yml.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "video/Dockerfile", "-t", "${_IMAGE}", "."]
+images: ["${_IMAGE}"]
+timeout: 2400s
+options: { machineType: E2_HIGHCPU_8 }

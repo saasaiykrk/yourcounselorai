@@ -16,27 +16,32 @@ and payment (₹25 per reel, Phase 6) comes first.
    It exits after `REEL_IDLE_EXIT` seconds with an empty queue (Cloud Run job) or keeps polling (service).
 5. **API**: add `google-cloud-storage` to the API image, set `REELS_ENABLED=1` and `REEL_BUCKET`.
 
-## Switch-on commands (Cloud Shell, account fabeminds@, project yourcounselor-beta)
+## Switch-on
+
+**1. Cloud Shell** (account fabeminds@, project yourcounselor-beta). Paste one block at a time:
 
 ```bash
 gcloud config set project yourcounselor-beta
 SA=504294667459-compute@developer.gserviceaccount.com
-# 1. private bucket, deleted after 2 days at the latest
 gcloud storage buckets create gs://yourcounselor-reels --location=asia-south1 --uniform-bucket-level-access --public-access-prevention
-echo '{"rule":[{"action":{"type":"Delete"},"condition":{"age":2}}]}' > life.json && gcloud storage buckets update gs://yourcounselor-reels --lifecycle-file=life.json
-echo '[{"origin":["https://app.yourcounselor.in"],"method":["PUT"],"responseHeader":["Content-Type"],"maxAgeSeconds":3600}]' > cors.json && gcloud storage buckets update gs://yourcounselor-reels --cors-file=cors.json
-# 2. permissions: this bucket only, and signing links without a key file
+```
+```bash
+echo '{"rule":[{"action":{"type":"Delete"},"condition":{"age":2}}]}' > life.json
+gcloud storage buckets update gs://yourcounselor-reels --lifecycle-file=life.json
+echo '[{"origin":["https://app.yourcounselor.in"],"method":["PUT","GET"],"responseHeader":["Content-Type"],"maxAgeSeconds":3600}]' > cors.json
+gcloud storage buckets update gs://yourcounselor-reels --cors-file=cors.json
+```
+```bash
 gcloud storage buckets add-iam-policy-binding gs://yourcounselor-reels --member=serviceAccount:$SA --role=roles/storage.objectAdmin
 gcloud iam service-accounts add-iam-policy-binding $SA --member=serviceAccount:$SA --role=roles/iam.serviceAccountTokenCreator
-# 4. the worker (from a checkout of main)
-gcloud builds submit --tag asia-south1-docker.pkg.dev/yourcounselor-beta/cloud-run-source-deploy/reel-worker -f video/Dockerfile .
-gcloud run deploy reel-worker --image asia-south1-docker.pkg.dev/yourcounselor-beta/cloud-run-source-deploy/reel-worker \
-  --region asia-south1 --cpu 4 --memory 8Gi --no-allow-unauthenticated --min-instances 0 --max-instances 3 \
-  --no-cpu-throttling --set-env-vars REEL_BUCKET=yourcounselor-reels,REEL_IDLE_EXIT=0 (plus the API's database secret)
-# 5. the API
-gcloud run services update yourcounselor-api --region asia-south1 --update-env-vars REELS_ENABLED=1,REEL_BUCKET=yourcounselor-reels
 ```
-Step 3 (migrations 028 and 029 on Supabase) is done from here.
+
+**2. GitHub** (done by Claude or by hand: Actions → deploy-reel-worker → Run workflow, on main):
+builds the worker image (FFmpeg + Whisper), deploys the Cloud Run **job** `reel-worker` (4 vCPU / 8 GB, runs only
+when a reel is queued; same settings and secrets as the API), lets the API start it, and switches the API on with
+`REELS_ADMINS_ONLY=1` (admins only). Run it again with "admins only" unticked to open it to everyone.
+
+**3. Database**: migrations 028 and 029 (applied 19 Dec 2026).
 
 ## Privacy
 

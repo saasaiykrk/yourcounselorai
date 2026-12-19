@@ -51,10 +51,19 @@ def _view(job: dict, storage=None) -> dict:
     return out
 
 
-def install(app, jobs, storage, verified_clinician, billing=None):
-    """`billing`: app.billing_api's service (reel_status / reel_authorize / reel_settle); None = free (tests)."""
+def install(app, jobs, storage, verified_clinician, billing=None, wake=None, admins_only: bool = False):
+    """`billing`: app.billing_api's service (reel_status / reel_authorize / reel_settle); None = free (tests).
+    `wake()`: start the worker (wake.py) when a reel is queued. `admins_only`: a live test before opening it to
+    everyone (others get 404, so the app hides AI Reel Studio)."""
     from fastapi import Depends, HTTPException
     from pydantic import BaseModel, Field
+
+    raw_clinician = verified_clinician
+
+    def verified_clinician(c: dict = Depends(raw_clinician)) -> dict:       # noqa: F811 - the gated version
+        if admins_only and not c.get("is_admin"):
+            raise HTTPException(404, "not found")
+        return c
 
     class ReelOptions(BaseModel):
         language: str | None = None
@@ -115,6 +124,8 @@ def install(app, jobs, storage, verified_clinician, billing=None):
             raise HTTPException(413, "This video file is too large.")
         funding = billing.reel_authorize(c, str(job_id)) if billing else "free"   # 402 with the ₹25 offer
         jobs.queue(job_id, c["id"], {"funding": funding})
+        if wake:
+            wake()
         return _view(jobs.get(job_id, c["id"]))
 
     @app.get("/v1/reels/credits")
@@ -155,6 +166,8 @@ def install(app, jobs, storage, verified_clinician, billing=None):
                  if k.isdigit() and isinstance(v, str) and 0 < len(v.strip()) <= 40}
         if not jobs.approve(job_id, c["id"], clean):
             raise HTTPException(409, "This reel is not waiting for a spelling check.")
+        if wake:
+            wake()
         return _view(jobs.get(job_id, c["id"]))
 
     @app.post("/v1/reels/{job_id}/done")
