@@ -342,3 +342,47 @@ class DbJobsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(all(importlib.util.find_spec(m) for m in ("fastapi", "httpx")), "app deps missing")
+class SwitchOnTests(unittest.TestCase):
+    """Live test for admins first; the worker is started only when a reel is queued (pay per use)."""
+
+    def make(self, admins_only, who):
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+        from video.reel import api
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        self.j, self.s, self.woken = MemoryJobs(), LocalStorage(tmp), []
+        app = FastAPI()
+        api.install(app, self.j, self.s, lambda: who, wake=lambda: self.woken.append(1), admins_only=admins_only)
+        return TestClient(app)
+
+    def test_admins_only_hides_reels_from_others(self):
+        self.assertEqual(self.make(True, {"id": CID}).get("/v1/reels/credits").status_code, 404)
+        self.assertEqual(self.make(True, {"id": CID, "is_admin": True}).get("/v1/reels/credits").status_code, 200)
+        self.assertEqual(self.make(False, {"id": CID}).get("/v1/reels/credits").status_code, 200)
+
+    def test_start_and_spelling_fix_wake_the_worker(self):
+        c = self.make(False, {"id": CID})
+        jid = c.post("/v1/reels", json={"content_type": "video/mp4", "size_bytes": 5,
+                                         "no_client_confirmed": True}).json()["id"]
+        p = self.s.path(self.j.get(jid)["source_key"])
+        p.parent.mkdir(parents=True)
+        p.write_bytes(b"x")
+        c.post(f"/v1/reels/{jid}/start")
+        self.assertEqual(len(self.woken), 1)
+        self.j._rows[jid]["status"] = "awaiting_review"
+        self.assertEqual(self.j.reviews_waiting(), 1)
+        c.post(f"/v1/reels/{jid}/transcript", json={"corrections": {}})
+        self.assertEqual(len(self.woken), 2)
+
+    def test_waker_posts_to_the_job_once_configured(self):
+        import time
+        from video.reel.wake import make_waker
+        self.assertIsNone(make_waker(""))
+        calls = []
+        make_waker("projects/p/locations/r/jobs/reel-worker", post=calls.append)()
+        time.sleep(0.2)
+        self.assertEqual(calls, ["projects/p/locations/r/jobs/reel-worker"])

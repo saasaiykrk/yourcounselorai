@@ -77,6 +77,10 @@ class MemoryJobs:
             r.update(status="running", attempts=r["attempts"] + 1, claimed_at=now, updated_at=now, error=None)
             return dict(r)
 
+    def reviews_waiting(self) -> int:
+        with self._lock:
+            return sum(1 for r in self._rows.values() if r["status"] == "awaiting_review")
+
     def await_review(self, jid) -> None:
         with self._lock:
             self._rows[str(jid)].update(status="awaiting_review", step="review", attempts=0, updated_at=_now())
@@ -170,6 +174,10 @@ class DbJobs:
                                              order by created_at limit 1 for update skip locked)
                                  returning {COLS}""", (MAX_ATTEMPTS, STALE.total_seconds(),
                                                        REVIEW_TIMEOUT.total_seconds())).fetchone()
+
+    def reviews_waiting(self) -> int:
+        with self._conn() as c:
+            return c.execute("select count(*) as n from reel_jobs where status='awaiting_review'").fetchone()["n"]
 
     def await_review(self, jid) -> None:
         with self._conn() as c:

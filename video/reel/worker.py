@@ -150,8 +150,9 @@ def main() -> None:                    # pragma: no cover - deployment entry poi
             last_clean = time.monotonic()
         if process_one(jobs, storage, transcriber, ai=ai, guard=guard, brand_for=brand_for, settle=settle):
             idle_since = time.monotonic()
-        elif time.monotonic() - idle_since > float(os.environ.get("REEL_IDLE_EXIT", "600")):
-            return                     # as a Cloud Run job: exit when the queue has been empty a while
+        elif (time.monotonic() - idle_since > float(os.environ.get("REEL_IDLE_EXIT", "60"))
+              and not jobs.reviews_waiting()):
+            return                     # a Cloud Run job: exit when nothing is queued and no spelling check is open
         else:
             time.sleep(3)
 
