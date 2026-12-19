@@ -241,6 +241,26 @@ void main() {
       expect(f.sharer.shared.single.$2, _script().captionText);
     });
 
+    testWidgets('the web panel: any video goes to the AI editor with the approved script', (tester) async {
+      final web = Fakes(supported: false)
+        ..extra = [reelCreditsProvider.overrideWith((ref) async => const ReelCredits())];
+      await _pump(
+        tester,
+        web,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: ReelWorkspaceCard(script: _script(), onEditScript: () {}),
+          ),
+        ),
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('rw-ai-edit')));
+      await tester.tap(find.byKey(const ValueKey('rw-ai-edit')));
+      await tester.pumpAndSettle();
+      final studio = tester.widget<ReelStudioScreen>(find.byType(ReelStudioScreen));
+      expect(studio.script?.id, 's1');
+      expect(studio.initialPath, isNull, reason: 'they choose the video');
+    });
+
     testWidgets('a draft shows a compact workspace; the web panel explains recording is in the app', (tester) async {
       final f = Fakes(supported: false);
       var editCalled = false;
@@ -276,7 +296,11 @@ void main() {
         ),
       );
       expect(tester.widget<FilledButton>(find.byKey(const ValueKey('rw-record'))).onPressed, isNull);
-      expect(find.text('Recording is in the YourCounselor Android app.'), findsOneWidget);
+      expect(
+        find.textContaining('Recording with the teleprompter is in the YourCounselor Android app.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('rw-ai-edit')), findsNothing, reason: 'only when AI Reel Studio is on');
       await tester.tap(find.byKey(const ValueKey('rw-edit')));
       await tester.pumpAndSettle();
       expect(find.text('This script is approved'), findsOneWidget, reason: 'approved words are locked');
