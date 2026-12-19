@@ -154,7 +154,9 @@ class StudioEndToEnd(unittest.TestCase):
         self.assertGreaterEqual(report["steps"]["transcribe"]["script_check"]["match"], 0.6,
                                 report["steps"]["transcribe"]["script_check"])
         self.assertLess(q["duration"], report["steps"]["inspect"]["duration"], "pauses and the false start cut")
-        self.assertEqual(set(done["downloads"]), {"reel_1080", "reel_720", "reel_1080_nomusic", "cover"})
+        self.assertEqual({k for k in done["downloads"] if not k.startswith("cand_")},
+                         {"reel_1080", "reel_720", "reel_1080_nomusic", "cover", "cover_youtube"})
+        self.assertTrue(any(k.startswith("cand_") for k in done["downloads"]), "moments to pick a cover from")
         self.assertEqual(Billing.settled, [("credit", True)], "the held credit is used on delivery")
         prefix = jobs.get(job["id"])["source_key"].rsplit("/", 1)[0]
         captions = storage.path(f"{prefix}/plan.json").read_text()

@@ -75,6 +75,51 @@ class FakeReels implements ReelStudioRepository {
   @override
   Future<void> discard(String id) async => discarded.add(id);
 
+  Map<String, Object?>? coverAsked;
+  String? coverRefusal;
+
+  @override
+  Future<ReelJob> makeCover(
+    String id, {
+    int? frame,
+    XFile? picture,
+    String headline = '',
+    bool firstFrame = false,
+  }) async {
+    if (coverRefusal != null) throw BillingRefused(code: 'cover_headline', message: coverRefusal!, status: 422);
+    coverAsked = {'frame': frame, 'picture': picture?.name, 'headline': headline, 'first': firstFrame};
+    script.add(withCover(pending: false, version: 2, headline: headline, frame: frame, first: firstFrame));
+    return withCover(pending: true, headline: headline, frame: frame, first: firstFrame);
+  }
+
+  static ReelJob withCover({
+    bool pending = false,
+    int version = 1,
+    String headline = 'Small steps help',
+    int? frame = 1,
+    bool first = false,
+  }) => ReelJob(
+    id: 'j1',
+    status: 'done',
+    downloads: const {
+      'reel_1080': 'https://x/1',
+      'cover': 'https://x/3',
+      'cover_youtube': 'https://x/4',
+      'cand_00': 'https://x/c0',
+      'cand_01': 'https://x/c1',
+      'cand_02': 'https://x/c2',
+    },
+    cover: ReelCover(
+      headline: headline,
+      source: 'design',
+      frame: frame,
+      firstFrame: first,
+      version: version,
+      moments: const [1.2, 9.5, 20.0],
+      pending: pending,
+    ),
+  );
+
   static const _done = ReelJob(
     id: 'j1',
     status: 'done',
@@ -223,6 +268,112 @@ void main() {
     expect(j['studio_voice'], false);
     expect(j['check_words'], true);
     expect(const ReelOptions().toJson()['check_words'], false, reason: 'off unless the counsellor chooses it');
+  });
+
+  testWidgets('cover: pick a moment, edit the headline, first frame; then it is made and both sizes saved', (
+    tester,
+  ) async {
+    _tall(tester);
+    final fake = FakeReels();
+    fake.script
+      ..clear()
+      ..add(FakeReels.withCover());
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(fake, path!));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rs-no-client')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-make')));
+    await tester.tap(find.byKey(const ValueKey('rs-make')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump(const Duration(milliseconds: 30));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('rs-cover-card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rs-cover-yt')), findsOneWidget, reason: 'a YouTube thumbnail too');
+    expect(find.byKey(const ValueKey('rs-save-cover')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rs-save-cover-yt')), findsOneWidget);
+    expect(find.text('✓ 0:10'), findsOneWidget, reason: 'the chosen moment is ticked');
+    expect(
+      tester.widget<TextField>(find.byKey(const ValueKey('rs-cover-headline'))).controller!.text,
+      'Small steps help',
+      reason: "the script's headline to start with",
+    );
+
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-moment-2')));
+    await tester.tap(find.byKey(const ValueKey('rs-moment-2')));
+    await tester.enterText(
+      find.byKey(const ValueKey('rs-cover-headline')),
+      'one two three four five six seven eight nine ten',
+    );
+    await tester.pump();
+    expect(find.textContaining('Too long: 10 words'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-cover-make')));
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('rs-cover-make'))).onPressed, isNull);
+    await tester.enterText(find.byKey(const ValueKey('rs-cover-headline')), 'Sleep better tonight');
+    await tester.pump();
+    expect(find.textContaining('3 words · 4 or 5 read best'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-cover-first')));
+    await tester.tap(find.byKey(const ValueKey('rs-cover-first')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-cover-make')));
+    await tester.tap(find.byKey(const ValueKey('rs-cover-make')));
+    await tester.pump();
+    expect(fake.coverAsked, {'frame': 2, 'picture': null, 'headline': 'Sleep better tonight', 'first': true});
+    expect(find.byKey(const ValueKey('rs-cover-pending')), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 30));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('rs-cover-pending')), findsNothing, reason: 'polled until made');
+    expect(find.byKey(const ValueKey('rs-cover-v2')), findsOneWidget, reason: 'the new cover is shown');
+  });
+
+  testWidgets("cover: the Ethics Guard's message is shown; an upload needs the no-client tick", (tester) async {
+    _tall(tester);
+    final fake = FakeReels()..coverRefusal = 'No guarantees or cure claims. Describe what you offer.';
+    fake.script
+      ..clear()
+      ..add(FakeReels.withCover());
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(fake, path!));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rs-no-client')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-make')));
+    await tester.tap(find.byKey(const ValueKey('rs-make')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump(const Duration(milliseconds: 30));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-cover-make')));
+    await tester.tap(find.byKey(const ValueKey('rs-cover-make')));
+    await tester.pump();
+    expect(find.text('No guarantees or cure claims. Describe what you offer.'), findsOneWidget);
+  });
+
+  test('job JSON: the cover', () {
+    final j = ReelJob.fromJson({
+      'id': 'a',
+      'status': 'done',
+      'result': {
+        'cover': {
+          'headline': 'Small steps',
+          'source': 'frame',
+          'frame': 3,
+          'first_frame': true,
+          'version': 4,
+          'moments': [1.2, 3],
+          'pending': true,
+          'error': null,
+        },
+      },
+    });
+    final c = j.cover!;
+    expect(
+      (c.headline, c.source, c.frame, c.firstFrame, c.version, c.pending),
+      ('Small steps', 'frame', 3, true, 4, true),
+    );
+    expect(c.moments, [1.2, 3.0]);
+    expect(ReelJob.fromJson({'id': 'b', 'status': 'done'}).cover, isNull, reason: 'older reels');
+    expect(reelImageType('ME.PNG'), 'image/png');
+    expect(reelImageType('me.jpg'), 'image/jpeg');
   });
 
   test('job JSON: the spoken-words check', () {

@@ -3,12 +3,13 @@ every decision can be reviewed or undone. The original upload is only ever read.
 from __future__ import annotations
 
 import json
+import logging
 import time
 from pathlib import Path
 
 from dataclasses import replace
 
-from . import captions, finishing, render, scenes as scene_kit, vibes
+from . import captions, cover as cover_kit, finishing, render, scenes as scene_kit, vibes
 from .align import apply_corrections, apply_spellings, compare
 from .analyze import WARNING_TEXT, analyze
 from .brain import END_CARD_SECONDS, make_plan, preset_for, timed_graphics, timed_scenes, zooms
@@ -19,6 +20,7 @@ from .layout import output_for, plan_frame, plan_stage, zones
 from .media import Media, extract_audio, loudness, probe, validate
 from .transcribe import Transcriber, Word, hints_for, listen
 
+LOG = logging.getLogger("reel.pipeline")
 STEPS = ["inspect", "transcribe", "plan", "render", "check"]
 MODES = ("edited", "full")
 
@@ -58,6 +60,20 @@ def caption_look(name: str | captions.CaptionStyle, v: vibes.Vibe, on_stage: boo
         return replace(st, colour=v.text, outline_colour="FFFFFF", outline=max(2, st.outline // 2), shadow=0,
                        highlight=v.accent if vibes.luminance(v.accent) < 0.75 else v.primary)
     return replace(st, colour=v.text, outline_colour="000000")
+
+
+def default_cover(src: Path, keeps: list[tuple[float, float]], headline: str, vibe, job: Path,
+                  handle: str = "") -> dict:
+    """The designed cover (the best moment of the speaker + the headline, both sizes) and the moments to pick from
+    (cand_XX.jpg). Returns report["cover"]: what the app shows and what a new cover is made from."""
+    cands = cover_kit.candidates(src, keeps, job)
+    i = cover_kit.best(cands)
+    pic = cover_kit.grab(src, cands[i]["src"] if cands else 0.5, job / "cover_src.jpg")
+    cover_kit.make(pic, headline, vibe, job, handle)
+    pic.unlink(missing_ok=True)
+    cover_kit.thumbs(src, cands, job)
+    return {"headline": cover_kit.short(headline), "source": "design", "frame": i, "best": i, "first_frame": False, "version": 1,
+            "candidates": [{"at": c["at"], "src": c["src"]} for c in cands]}
 
 
 def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language: str | None = None,
@@ -186,8 +202,14 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
               job / "scene_bg.png"]:
         f.unlink(missing_ok=True)
     render.small_copy(final, job / "reel_720.mp4")
-    hook = next((g for g in items if g["component"] in ("title", "question")), None)   # the cover shows the speaker
-    render.cover(final, (hook["start"] + 0.6) if hook else min(1.2, edl.output_duration() / 2), job / "cover.jpg")
+    headline = editing.topic if editing.topic and (guard is None or guard({"on_screen": editing.topic})) else ""
+    try:
+        report["cover"] = default_cover(src, edl.keeps(), headline, vibe, job,
+                                        (end_card or {}).get("handle") or b0.handle)
+    except Exception as e:                            # a cover problem never costs the reel: the old frame grab
+        LOG.warning("designed cover skipped: %s", type(e).__name__)
+        hook = next((g for g in items if g["component"] in ("title", "question")), None)
+        render.cover(final, (hook["start"] + 0.6) if hook else min(1.2, edl.output_duration() / 2), job / "cover.jpg")
     if editing.post_caption:
         (job / "post_caption.txt").write_text(editing.post_caption, encoding="utf-8")
     done("render", **info)

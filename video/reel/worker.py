@@ -11,15 +11,21 @@ import time
 import traceback
 from pathlib import Path
 
-from . import pipeline
+from dataclasses import replace
+
+from . import cover as cover_kit, pipeline
+from .brain import preset_for
 from .graphics import Brand
+from .jobs import COVER_ERROR
 from .media import MediaError, ToolError, extract_audio, probe, validate
 from .transcribe import Word, hints_for, listen
 
 LOG = logging.getLogger("reel.worker")
 OUTPUTS = {"reel_1080": ("reel_1080.mp4", "video/mp4"), "reel_720": ("reel_720.mp4", "video/mp4"),
            "reel_1080_nomusic": ("reel_1080_nomusic.mp4", "video/mp4"),
-           "cover": ("cover.jpg", "image/jpeg")}
+           "cover": ("cover.jpg", "image/jpeg"), "cover_youtube": ("cover_youtube.jpg", "image/jpeg")}
+VIDEOS = ("reel_1080", "reel_720", "reel_1080_nomusic")
+UPLOAD_ERROR = "We couldn't read that picture. Please choose a JPEG or PNG photo."
 GENERIC = "Something went wrong while editing. We'll try again; if it keeps failing, please upload again."
 
 
@@ -81,6 +87,10 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
             key = f"{prefix}/{fname}"
             storage.put(key, work / "job" / fname, ctype)
             outputs[name_] = key
+        for thumb in sorted((work / "job").glob("cand_*.jpg")):     # the moments to pick a cover from
+            key = f"{prefix}/{thumb.name}"
+            storage.put(key, thumb, "image/jpeg")
+            outputs[thumb.stem] = key
         for extra in ("edl.json", "transcript.json", "plan.json"):
             storage.put(f"{prefix}/{extra}", work / "job" / extra, "application/json")
         jobs.finish(jid, report, outputs)
@@ -102,6 +112,85 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return jid
+
+
+def process_cover(jobs, storage, work_root: str | Path | None = None, *, brand_for=None) -> str | None:
+    """Make a requested cover for a finished reel (jobs.request_cover). The reel stays "done" throughout and is
+    never billed again. The picture: the counsellor's upload, a moment they picked, or the best moment. With
+    first_frame the reel's first half second shows the cover; the untouched reels are kept as plain_*.mp4 so the
+    cover can be changed or taken off again."""
+    job = jobs.claim_cover()
+    if not job:
+        return None
+    jid = str(job["id"])
+    opts = job.get("options") or {}
+    req = opts["cover_request"]
+    info = (job.get("report") or {}).get("cover") or {}
+    prefix = job["source_key"].rsplit("/", 1)[0]
+    work = Path(tempfile.mkdtemp(prefix="cover-", dir=work_root))
+    upload = bool(req.get("upload"))
+    try:
+        _, vibe = preset_for(opts.get("preset", "clean_expert"))
+        brand = brand_for(job["clinician_id"])[0] if brand_for else Brand()
+        if opts.get("custom_colours") and brand_for:
+            vibe = replace(vibe, primary=brand.primary, accent=brand.accent)
+        frame = None
+        if upload:
+            pic = storage.get(f"{prefix}/cover_upload", work / "upload")
+        else:
+            cands = info.get("candidates") or []
+            frame = req.get("frame")
+            if not isinstance(frame, int) or not 0 <= frame < len(cands):
+                frame = info.get("best", 0) if cands else None
+            src = storage.get(job["source_key"], work / "source")
+            pic = cover_kit.grab(src, cands[frame]["src"] if frame is not None else 0.5, work / "pic.jpg")
+        try:
+            made = cover_kit.make(pic, req.get("headline") or "", vibe, work, opts.get("handle") or brand.handle)
+        except ValueError:
+            if upload:
+                jobs.cover_failed(jid, req["rid"], UPLOAD_ERROR)
+                LOG.info("reel %s cover upload unreadable", jid)
+                return jid
+            raise
+        outputs = {}
+        for name, path in made.items():
+            key = f"{prefix}/{path.name}"
+            storage.put(key, path, "image/jpeg")
+            outputs[name] = key
+        _first_frame(storage, job, prefix, made, work, bool(req.get("first_frame")))
+        ok = jobs.cover_done(jid, req["rid"], outputs, {
+            "headline": cover_kit.short(req.get("headline") or ""),
+            "source": "upload" if upload else ("design" if req.get("headline") else "frame"), "frame": frame,
+            "first_frame": bool(req.get("first_frame")), "version": int(info.get("version", 1)) + 1})
+        if not ok:                     # saved or deleted meanwhile: leave no files behind
+            storage.delete_prefix(prefix)
+        LOG.info("reel %s cover made (%s)", jid, "upload" if upload else "frame")
+    except Exception as e:
+        jobs.cover_failed(jid, req["rid"], COVER_ERROR)
+        LOG.warning("reel %s cover failed: %s at %s", jid, type(e).__name__, _where(e))
+        if isinstance(e, ToolError):
+            LOG.warning("reel %s %s: %s", jid, e.tool, e.last)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return jid
+
+
+def _first_frame(storage, job, prefix: str, made: dict, work: Path, on: bool) -> None:
+    for name in VIDEOS:
+        key = (job.get("outputs") or {}).get(name)
+        if not key:
+            continue
+        plain_key = f"{prefix}/plain_{key.rsplit('/', 1)[-1]}"
+        if storage.exists(plain_key):
+            plain = storage.get(plain_key, work / f"plain_{name}.mp4")
+        elif on:                       # first time: keep the untouched reel
+            plain = storage.get(key, work / f"plain_{name}.mp4")
+            storage.put(plain_key, plain, "video/mp4")
+        else:
+            continue                   # never had a cover frame: nothing to change
+        out = (cover_kit.first_frame(plain, made["cover"], made["cover_youtube"], work / f"ff_{name}.mp4",
+                                     crf=23 if name == "reel_720" else 18) if on else plain)
+        storage.put(key, out, "video/mp4")
 
 
 def spoken_check(text: str) -> list[dict]:
@@ -186,7 +275,7 @@ def main() -> None:                    # pragma: no cover - deployment entry poi
             clean_expired(jobs, storage)
             last_clean = time.monotonic()
         if process_one(jobs, storage, transcriber, ai=ai, guard=guard, brand_for=brand_for, settle=settle,
-                       word_guard=spoken_check):
+                       word_guard=spoken_check) or process_cover(jobs, storage, brand_for=brand_for):
             idle_since = time.monotonic()
         elif (time.monotonic() - idle_since > float(os.environ.get("REEL_IDLE_EXIT", "60"))
               and not jobs.reviews_waiting()):

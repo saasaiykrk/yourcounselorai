@@ -5,6 +5,8 @@ POST   /v1/reels/{id}/start    after the upload: queue it for editing
 GET    /v1/reels/{id}          progress, then download links (short-lived)
 GET    /v1/reels/{id}/transcript   the spelling check: what we heard, line by line
 POST   /v1/reels/{id}/transcript   corrections → editing continues (or by itself after 10 minutes)
+POST   /v1/reels/{id}/cover    a new cover: a moment, the counsellor's own picture, a headline (Ethics Guard checked)
+POST   /v1/reels/{id}/cover/upload   an upload URL for their own cover picture
 POST   /v1/reels/{id}/done     the counsellor saved their reel: delete the files now (else after 24 hours)
 GET    /v1/reels               my reels
 DELETE /v1/reels/{id}          delete the reel and its files now
@@ -22,9 +24,12 @@ from .captions import STYLES as CAPTION_STYLES
 from .vibes import VIBES
 from .layout import FRAMINGS, SHAPES
 from .pipeline import MODES, STEPS
+from .cover import MAX_HEADLINE, MAX_WORDS
 from .storage import MAX_UPLOAD_BYTES, VIDEO_TYPES
 from .transcribe import Word
 
+IMAGE_TYPES = ("image/jpeg", "image/png", "image/webp")
+MAX_COVER_BYTES = 10 * 1024 * 1024
 ACTIVE = ("awaiting_upload", "queued", "running", "awaiting_review")
 MAX_ACTIVE = 3
 END_CARDS = ("follow", "comment", "share", "save", "none")
@@ -51,12 +56,35 @@ def _view(job: dict, storage=None) -> dict:
             "quality_passed": q.get("passed"), "post_caption": rep.get("post_caption", ""),
             "warnings": rep.get("steps", {}).get("inspect", {}).get("warning_text", []),
             "word_check": rep.get("word_check"),     # None: not chosen; []: checked, nothing found
-            "output": rep.get("steps", {}).get("inspect", {}).get("output_size")}
+            "output": rep.get("steps", {}).get("inspect", {}).get("output_size"), "cover": _cover_view(job)}
     if storage is not None and job["status"] == "done" and job.get("outputs"):
-        names = {"reel_1080": "reel-1080p.mp4", "reel_720": "reel-720p.mp4", "cover": "cover.jpg",
-                 "reel_1080_nomusic": "reel-1080p-no-music.mp4"}
-        out["downloads"] = {k: storage.download_url(v, names.get(k, k)) for k, v in job["outputs"].items()}
+        names = {"reel_1080": "reel-1080p.mp4", "reel_720": "reel-720p.mp4", "cover": "cover-instagram.jpg",
+                 "cover_youtube": "cover-youtube.jpg", "reel_1080_nomusic": "reel-1080p-no-music.mp4"}
+        out["downloads"] = {k: storage.download_url(v, names.get(k, f"{k}.jpg" if k.startswith("cand_") else k))
+                            for k, v in job["outputs"].items()}
     return out
+
+
+def _cover_view(job: dict) -> dict | None:
+    """The cover: headline, where its picture came from, the moments to choose from, and whether a new one is being
+    made. None for reels made before covers could be chosen."""
+    rep = job.get("report") or {}
+    c = rep.get("cover")
+    if not c:
+        return None
+    return {"headline": c.get("headline", ""), "source": c.get("source"), "frame": c.get("frame"),
+            "first_frame": bool(c.get("first_frame")), "version": c.get("version", 1),
+            "moments": [round(m.get("at", 0), 1) for m in c.get("candidates") or []],
+            "pending": bool((job.get("options") or {}).get("cover_request")), "error": rep.get("cover_error")}
+
+
+def headline_problem(text: str) -> str | None:
+    """The Ethics Guard on a cover headline: the first block's message and fix, or None. Never echoes the text."""
+    if not text:
+        return None
+    from app.growth import guard as ethics
+    r = ethics.check("caption", {"on_screen": text})
+    return f"{r.blocks[0].message} {r.blocks[0].fix}".strip() if r.block else None
 
 
 def _in_progress(job: dict) -> bool:
@@ -98,6 +126,17 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         music: str = "auto"              # auto (from the style) | off (they add music on Instagram) | a mood
         script: str | None = Field(default=None, max_length=6000)
         spellings: list[str] = Field(default_factory=list, max_length=20)
+
+    class CoverIn(BaseModel):
+        frame: int | None = Field(default=None, ge=0, le=50)   # one of the moments; None: the best one
+        upload: bool = False                                   # their own picture (uploaded first)
+        no_client_confirmed: bool = False                      # needed with an upload
+        headline: str = Field(default="", max_length=MAX_HEADLINE)
+        first_frame: bool = False                              # show the cover in the reel's first half second
+
+    class CoverUploadIn(BaseModel):
+        content_type: str
+        size_bytes: int = Field(gt=0)
 
     class TranscriptFix(BaseModel):
         corrections: dict[str, str] = Field(default_factory=dict, max_length=300)   # {word index: text}
@@ -210,6 +249,50 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         if wake:
             wake()
         return _view(jobs.get(job_id, c["id"]))
+
+    def _done_job(job_id, c):
+        job = jobs.get(job_id, c["id"])
+        if not job:
+            raise HTTPException(404, "not found")
+        if job["status"] != "done":
+            raise HTTPException(409, "The cover can be changed once the reel is ready.")
+        return job
+
+    @app.post("/v1/reels/{job_id}/cover/upload")
+    def reel_cover_upload(job_id: uuid.UUID, body: CoverUploadIn, c: dict = Depends(verified_clinician)):
+        job = _done_job(job_id, c)
+        if body.content_type not in IMAGE_TYPES:
+            raise HTTPException(415, "Please choose a photo (JPEG, PNG or WebP).")
+        if body.size_bytes > MAX_COVER_BYTES:
+            raise HTTPException(413, "This picture is too large (10 MB at most).")
+        key = job["source_key"].rsplit("/", 1)[0] + "/cover_upload"
+        return {"upload": {"method": "PUT", "url": storage.upload_url(key, body.content_type),
+                           "headers": {"Content-Type": body.content_type}}}
+
+    @app.post("/v1/reels/{job_id}/cover")
+    def reel_cover(job_id: uuid.UUID, body: CoverIn, c: dict = Depends(verified_clinician)):
+        job = _done_job(job_id, c)
+        headline = " ".join(body.headline.split())
+        if len(headline.split()) > MAX_WORDS:
+            raise HTTPException(422, {"error": "cover_headline", "message": f"Please keep the headline to {MAX_WORDS} "
+                                      "words or fewer (4 or 5 read best at thumbnail size)."})
+        problem = headline_problem(headline)
+        if problem:                    # {"error", "message"}: the app shows the message as it is
+            raise HTTPException(422, {"error": "cover_headline", "message": problem})
+        if body.upload:
+            if not body.no_client_confirmed:
+                raise HTTPException(422, "Please confirm that no client appears in this picture.")
+            key = job["source_key"].rsplit("/", 1)[0] + "/cover_upload"
+            if not storage.exists(key):
+                raise HTTPException(409, "The picture hasn't finished uploading yet.")
+            if storage.size(key) > MAX_COVER_BYTES:
+                raise HTTPException(413, "This picture is too large (10 MB at most).")
+        if not jobs.request_cover(job_id, c["id"], {"frame": body.frame, "upload": body.upload,
+                                                      "headline": headline, "first_frame": body.first_frame}):
+            raise HTTPException(409, "The cover can be changed once the reel is ready.")
+        if wake:
+            wake()
+        return _view(jobs.get(job_id, c["id"]), storage)
 
     @app.post("/v1/reels/{job_id}/done")
     def reel_done(job_id: uuid.UUID, c: dict = Depends(verified_clinician)):
