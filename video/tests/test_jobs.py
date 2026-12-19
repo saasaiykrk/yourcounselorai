@@ -86,6 +86,41 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(list(self.tmp.glob("reel-*")), [], "work folder cleaned up")
         self.assertIsNone(process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp), "queue empty")
 
+    def test_ethics_check_of_the_spoken_words_only_when_chosen(self):
+        # Owner, 19 Dec 2026: counsellors choose whether the Ethics Guard reads their own spoken words.
+        seen = []
+
+        def word_guard(text):
+            seen.append(text)
+            return [{"message": "No guarantees or cure claims.", "fix": "Describe what you offer.", "phrase": "cure"}]
+        job = self.upload()
+        process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp, word_guard=word_guard)
+        self.assertEqual(seen, [], "off unless the counsellor turns it on")
+        self.assertNotIn("word_check", self.j.get(job["id"])["report"])
+        job = self.j.create(CID, "edited", {"check_words": True})
+        p = self.s.path(job["source_key"])
+        p.parent.mkdir(parents=True)
+        make_clip(p.with_suffix(".mp4"), SPEECH, 8.0)
+        p.with_suffix(".mp4").rename(p)
+        self.j.queue(job["id"], CID)
+        process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp, word_guard=word_guard)
+        done = self.j.get(job["id"])
+        self.assertEqual(done["status"], "done", "a flag never stops the reel")
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(done["report"]["word_check"][0]["phrase"], "cure")
+
+    def test_spoken_check_uses_the_ethics_guard_and_never_returns_identifiers(self):
+        from video.reel.worker import spoken_check
+        found = spoken_check("This therapy will cure your anxiety.")
+        self.assertTrue(any(f["phrase"] == "cure" for f in found), found)
+        self.assertTrue(all(set(f) == {"message", "fix", "phrase"} for f in found))
+        self.assertEqual(spoken_check("Small steps help. Be kind to yourself."), [])
+        ids = spoken_check("Call me on 9876543210 or write to meera@example.com")
+        self.assertTrue(ids, "identifiers are flagged")
+        for f in ids:
+            self.assertNotIn("9876543210", str(f))
+            self.assertNotIn("meera@example.com", str(f))
+
     def test_a_crash_logs_the_step_and_code_place_but_no_text(self):
         # The live log said only "failed: KeyError"; it should also say which step and which line of our code.
         job = self.upload()
@@ -284,10 +319,22 @@ class ApiTests(unittest.TestCase):
 
     def test_new_look_options_are_checked(self):
         ok = {"preset": "news_desk", "caption_style": "one_word", "layout": "stage", "custom_colours": True,
-              "studio_voice": False, "notes": "Show a pen when I say write", "language": "hinglish"}
-        self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": ok}).status_code, 200)
+              "studio_voice": False, "notes": "Show a pen when I say write", "language": "hinglish",
+              "check_words": True}
+        r = self.c.post("/v1/reels", json={**self.body, "options": ok})
+        self.assertEqual(r.status_code, 200)
+        self.assertIs(self.j.get(r.json()["id"])["options"]["check_words"], True)
         for bad in ({"caption_style": "comic"}, {"layout": "split"}, {"notes": "x" * 501}, {"language": "fr"}):
             self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": bad}).status_code, 422, bad)
+
+    def test_the_word_check_reaches_the_app(self):
+        jid = self.c.post("/v1/reels", json=self.body).json()["id"]
+        flag = {"message": "No guarantees or cure claims.", "fix": "Describe what you offer.", "phrase": "cure"}
+        self.j.finish(jid, {"quality": {"passed": True}, "word_check": [flag]}, {})
+        self.assertEqual(self.c.get(f"/v1/reels/{jid}").json()["result"]["word_check"], [flag])
+        jid2 = self.c.post("/v1/reels", json=self.body).json()["id"]
+        self.j.finish(jid2, {"quality": {"passed": True}}, {})
+        self.assertIsNone(self.c.get(f"/v1/reels/{jid2}").json()["result"]["word_check"], "not chosen: no section")
 
     def test_spelling_check_by_sentence(self):
         jid = self.c.post("/v1/reels", json=self.body).json()["id"]

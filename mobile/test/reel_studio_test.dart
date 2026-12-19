@@ -205,6 +205,8 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('rs-spellings')), 'Meera, pen');
     await tester.enterText(find.byKey(const ValueKey('rs-notes')), 'Show a pen when I say write');
     await tester.tap(find.byKey(const ValueKey('rs-voice')));
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-check-words')));
+    await tester.tap(find.byKey(const ValueKey('rs-check-words')));
     await tester.ensureVisible(find.byKey(const ValueKey('rs-no-client')));
     await tester.tap(find.byKey(const ValueKey('rs-no-client')));
     await tester.pump();
@@ -219,6 +221,22 @@ void main() {
     expect(j['spellings'], ['Meera', 'pen']);
     expect(j['notes'], 'Show a pen when I say write');
     expect(j['studio_voice'], false);
+    expect(j['check_words'], true);
+    expect(const ReelOptions().toJson()['check_words'], false, reason: 'off unless the counsellor chooses it');
+  });
+
+  test('job JSON: the spoken-words check', () {
+    ReelJob job(Object? check) => ReelJob.fromJson({
+      'id': 'a',
+      'status': 'done',
+      'result': {'word_check': check},
+    });
+    expect(job(null).wordCheck, isNull, reason: 'not chosen');
+    expect(job(<Object>[]).wordCheck, isEmpty, reason: 'checked, nothing found');
+    final f = job([
+      {'message': 'No guarantees or cure claims.', 'fix': 'Describe what you offer.', 'phrase': 'cure'},
+    ]).wordCheck!.single;
+    expect((f.message, f.phrase), ('No guarantees or cure claims.', 'cure'));
   });
 
   test('job JSON: downloads, caption and warnings', () {

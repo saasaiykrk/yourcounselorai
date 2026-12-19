@@ -24,11 +24,13 @@ GENERIC = "Something went wrong while editing. We'll try again; if it keeps fail
 
 
 def process_one(jobs, storage, transcriber, work_root: str | Path | None = None, *, ai=None, guard=None,
-                brand_for=None, settle=None) -> str | None:
+                brand_for=None, settle=None, word_guard=None) -> str | None:
     """Edit one queued job. Returns its id, or None when the queue is empty.
     With options.review (the spelling check), the first pass only transcribes and waits for the counsellor;
     the second pass reuses that transcript with their corrections. `brand_for(clinician_id)` gives (Brand, end-card
-    name); `ai` and `guard` go to the editor brain. `settle(job, delivered)` uses or gives back the held credit."""
+    name); `ai` and `guard` go to the editor brain. `settle(job, delivered)` uses or gives back the held credit.
+    `word_guard(text)`: with options.check_words (the counsellor's choice), the Ethics Guard's notes on the spoken
+    words (spoken_check). A note never stops the reel; the counsellor decides."""
     job = jobs.claim()
     if not job:
         return None
@@ -69,6 +71,9 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
                               style=opts.get("caption_style") or None,
                               custom_colours=bool(opts.get("custom_colours")), notes=opts.get("notes") or "",
                               studio_voice=opts.get("studio_voice", True))
+        if opts.get("check_words") and word_guard is not None:
+            said = json.loads((work / "job" / "transcript.json").read_text())       # with their corrections
+            report["word_check"] = word_guard(" ".join(w["text"] for w in said if w.get("text")))
         outputs = {}
         for name_, (fname, ctype) in OUTPUTS.items():
             if not (work / "job" / fname).exists():          # e.g. no music-free copy when there is no music
@@ -97,6 +102,15 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return jid
+
+
+def spoken_check(text: str) -> list[dict]:
+    """The Ethics Guard on the counsellor's own spoken words (their choice): {message, fix, phrase} per note.
+    The phrase is what they said; it is left out for identifiers, whose values are never returned (rule 5)."""
+    from app.growth import guard as ethics
+    r = ethics.check("caption", {"spoken": text})
+    return [{"message": f.message, "fix": f.fix, "phrase": None if f.rule.startswith("1.") else f.match}
+            for f in [*r.blocks, *r.warnings]]
 
 
 def _where(e: BaseException) -> str:
@@ -171,7 +185,8 @@ def main() -> None:                    # pragma: no cover - deployment entry poi
         if time.monotonic() - last_clean > 3600:
             clean_expired(jobs, storage)
             last_clean = time.monotonic()
-        if process_one(jobs, storage, transcriber, ai=ai, guard=guard, brand_for=brand_for, settle=settle):
+        if process_one(jobs, storage, transcriber, ai=ai, guard=guard, brand_for=brand_for, settle=settle,
+                       word_guard=spoken_check):
             idle_since = time.monotonic()
         elif (time.monotonic() - idle_since > float(os.environ.get("REEL_IDLE_EXIT", "60"))
               and not jobs.reviews_waiting()):

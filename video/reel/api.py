@@ -50,6 +50,7 @@ def _view(job: dict, storage=None) -> dict:
             "inspect", {}).get("duration"), "to_review": rep.get("steps", {}).get("plan", {}).get("to_review", 0),
             "quality_passed": q.get("passed"), "post_caption": rep.get("post_caption", ""),
             "warnings": rep.get("steps", {}).get("inspect", {}).get("warning_text", []),
+            "word_check": rep.get("word_check"),     # None: not chosen; []: checked, nothing found
             "output": rep.get("steps", {}).get("inspect", {}).get("output_size")}
     if storage is not None and job["status"] == "done" and job.get("outputs"):
         names = {"reel_1080": "reel-1080p.mp4", "reel_720": "reel-720p.mp4", "cover": "cover.jpg",
@@ -89,6 +90,7 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         layout: str = "auto"                         # auto (the vibe's) | stage | full
         custom_colours: bool = False                 # the Brand Kit's colours instead of the vibe's
         studio_voice: bool = True                    # clean up and polish the voice
+        check_words: bool = False                    # the counsellor's choice: Ethics Guard reads their spoken words
         notes: str | None = Field(default=None, max_length=500)   # notes for the editor
         intensity: str = "dynamic"
         review: bool = True                          # the spelling check before editing
