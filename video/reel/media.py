@@ -36,11 +36,20 @@ def tool(name: str) -> str:
     return path
 
 
+class ToolError(RuntimeError):
+    """FFmpeg/ffprobe exited with an error. `last` is the tool's own last error line, for the worker log."""
+
+    def __init__(self, tool_name: str, stderr: str):
+        lines = [ln.strip() for ln in (stderr or "").splitlines() if ln.strip()]
+        self.tool = tool_name
+        self.last = (lines[-1] if lines else "")[:200]
+        super().__init__(f"{tool_name} failed: {(stderr or '')[-600:]}")
+
+
 def run(args: list[str], timeout: float = 1800) -> subprocess.CompletedProcess:
     p = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
     if p.returncode != 0:
-        tail = (p.stderr or "")[-600:]
-        raise RuntimeError(f"{Path(args[0]).name} failed: {tail}")
+        raise ToolError(Path(args[0]).name, p.stderr)
     return p
 
 

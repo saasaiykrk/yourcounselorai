@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import pipeline
 from .graphics import Brand
-from .media import MediaError, extract_audio, probe, validate
+from .media import MediaError, ToolError, extract_audio, probe, validate
 from .transcribe import Word, hints_for, listen
 
 LOG = logging.getLogger("reel.worker")
@@ -92,6 +92,8 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
             settle(job, False)
         LOG.warning("reel %s failed at attempt %s, step %s: %s at %s", jid, job.get("attempts"),
                     (jobs.get(jid) or {}).get("step"), type(e).__name__, _where(e))
+        if isinstance(e, ToolError):   # FFmpeg's own error line: tool output (filters, codecs), never words said
+            LOG.warning("reel %s %s: %s", jid, e.tool, e.last)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return jid
