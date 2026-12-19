@@ -92,8 +92,8 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
             settle(job, False)
         LOG.warning("reel %s failed at attempt %s, step %s: %s at %s", jid, job.get("attempts"),
                     (jobs.get(jid) or {}).get("step"), type(e).__name__, _where(e))
-        if isinstance(e, ToolError):   # FFmpeg's own error line: tool output (filters, codecs), never words said
-            LOG.warning("reel %s %s: %s", jid, e.tool, e.last)
+        if isinstance(e, ToolError):   # FFmpeg's own error lines: tool output (filters, codecs), never words said
+            LOG.warning("reel %s %s: %s; %s", jid, e.tool, e.last, _shape(work / "source"))
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return jid
@@ -103,6 +103,15 @@ def _where(e: BaseException) -> str:
     """Where it broke, as file:line for the last frames (newest last). Never the message: it can hold words."""
     frames = traceback.extract_tb(e.__traceback__)[-3:]
     return " < ".join(f"{Path(f.filename).name}:{f.lineno}" for f in reversed(frames))
+
+
+def _shape(src: Path) -> str:
+    """The video's size, rotation and frame rate (no content), so a failure can be rebuilt with a test file."""
+    try:
+        m = probe(src)
+        return f"source {m.width}x{m.height} rot {m.rotation} {m.fps:.2f}fps {m.duration:.0f}s"
+    except Exception:
+        return "source unreadable"
 
 
 def clean_expired(jobs, storage) -> int:
