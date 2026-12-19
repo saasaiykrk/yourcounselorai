@@ -51,7 +51,8 @@ def _view(job: dict, storage=None) -> dict:
     return out
 
 
-def install(app, jobs, storage, verified_clinician):
+def install(app, jobs, storage, verified_clinician, billing=None):
+    """`billing`: app.billing_api's service (reel_status / reel_authorize / reel_settle); None = free (tests)."""
     from fastapi import Depends, HTTPException
     from pydantic import BaseModel, Field
 
@@ -112,8 +113,18 @@ def install(app, jobs, storage, verified_clinician):
             raise HTTPException(409, "The video hasn't finished uploading yet.")
         if storage.size(job["source_key"]) > MAX_UPLOAD_BYTES:
             raise HTTPException(413, "This video file is too large.")
-        jobs.queue(job_id, c["id"])
+        funding = billing.reel_authorize(c, str(job_id)) if billing else "free"   # 402 with the ₹25 offer
+        jobs.queue(job_id, c["id"], {"funding": funding})
         return _view(jobs.get(job_id, c["id"]))
+
+    @app.get("/v1/reels/credits")
+    def reel_credits(c: dict = Depends(verified_clinician)):
+        return billing.reel_status(c) if billing else {"pricing": False, "credits": 0, "offer": None}
+
+    def _give_back(job):
+        if billing and job["status"] not in ("done", "failed", "expired"):
+            billing.reel_settle(job["clinician_id"], str(job["id"]), (job.get("options") or {}).get("funding", ""),
+                                False)
 
     @app.get("/v1/reels/{job_id}")
     def reel_get(job_id: uuid.UUID, c: dict = Depends(verified_clinician)):
@@ -151,6 +162,7 @@ def install(app, jobs, storage, verified_clinician):
         job = jobs.get(job_id, c["id"])
         if not job:
             raise HTTPException(404, "not found")
+        _give_back(job)
         storage.delete_prefix(job["source_key"].rsplit("/", 1)[0])
         jobs.mark_expired(job["id"])
         return {"deleted_files": True}
@@ -164,5 +176,6 @@ def install(app, jobs, storage, verified_clinician):
         job = jobs.delete(job_id, c["id"])
         if not job:
             raise HTTPException(404, "not found")
+        _give_back(job)
         storage.delete_prefix(job["source_key"].rsplit("/", 1)[0])
         return {"deleted": True}

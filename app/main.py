@@ -893,7 +893,8 @@ if os.environ.get("REELS_ENABLED") == "1" and os.environ.get("REEL_BUCKET"):
     from video.reel import api as reels_api
     from video.reel.jobs import DbJobs
     from video.reel.storage import GcsStorage
-    reels_api.install(app, DbJobs(db._conn), GcsStorage(os.environ["REEL_BUCKET"]), verified_clinician)
+    reels_api.install(app, DbJobs(db._conn), GcsStorage(os.environ["REEL_BUCKET"]), verified_clinician,
+                      billing=BILLING)
 
 
 def _growth_on() -> bool:

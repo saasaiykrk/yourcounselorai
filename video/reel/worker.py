@@ -23,11 +23,11 @@ GENERIC = "Something went wrong while editing. We'll try again; if it keeps fail
 
 
 def process_one(jobs, storage, transcriber, work_root: str | Path | None = None, *, ai=None, guard=None,
-                brand_for=None) -> str | None:
+                brand_for=None, settle=None) -> str | None:
     """Edit one queued job. Returns its id, or None when the queue is empty.
     With options.review (the spelling check), the first pass only transcribes and waits for the counsellor;
     the second pass reuses that transcript with their corrections. `brand_for(clinician_id)` gives (Brand, end-card
-    name); `ai` and `guard` go to the editor brain."""
+    name); `ai` and `guard` go to the editor brain. `settle(job, delivered)` uses or gives back the held credit."""
     job = jobs.claim()
     if not job:
         return None
@@ -74,13 +74,17 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
         for extra in ("edl.json", "transcript.json", "plan.json"):
             storage.put(f"{prefix}/{extra}", work / "job" / extra, "application/json")
         jobs.finish(jid, report, outputs)
+        if settle:
+            settle(job, True)
         LOG.info("reel %s done in %ss, quality passed=%s", jid, report.get("seconds"),
                  report.get("quality", {}).get("passed"))
     except MediaError as e:            # the video itself is unusable: tell the counsellor, don't retry
-        jobs.fail(jid, str(e), retry=False)
+        if jobs.fail(jid, str(e), retry=False) == "failed" and settle:
+            settle(job, False)
         LOG.info("reel %s rejected: %s", jid, type(e).__name__)
     except Exception as e:             # our side: retry (up to jobs.MAX_ATTEMPTS)
-        jobs.fail(jid, GENERIC, retry=True)
+        if jobs.fail(jid, GENERIC, retry=True) == "failed" and settle:
+            settle(job, False)
         LOG.warning("reel %s failed at attempt %s: %s", jid, job.get("attempts"), type(e).__name__)
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -120,7 +124,14 @@ def _production_hooks():                # pragma: no cover - needs the real app 
         ai = lambda inputs: GROWTH_AI.generate("reel-editor", inputs, "reel-plan", brand={})   # noqa: E731
     except Exception as e:
         LOG.warning("AI editor unavailable, using the rule-based editor: %s", type(e).__name__)
-    return brand_for, guard, ai
+    from app import billing_db
+
+    def settle(job, delivered):
+        if (job.get("options") or {}).get("funding") == "credit":
+            (billing_db.consume(job["clinician_id"], str(job["id"])) if delivered
+             else billing_db.release(job["clinician_id"], str(job["id"]), "reel not delivered"))
+
+    return brand_for, guard, ai, settle
 
 
 def main() -> None:                    # pragma: no cover - deployment entry point
@@ -131,13 +142,13 @@ def main() -> None:                    # pragma: no cover - deployment entry poi
     from .transcribe import FasterWhisper
     jobs, storage = DbJobs(db._conn), GcsStorage(os.environ["REEL_BUCKET"])
     transcriber = FasterWhisper(os.environ.get("REEL_WHISPER_MODEL", "small"))
-    brand_for, guard, ai = _production_hooks()
+    brand_for, guard, ai, settle = _production_hooks()
     idle_since, last_clean = time.monotonic(), 0.0
     while True:
         if time.monotonic() - last_clean > 3600:
             clean_expired(jobs, storage)
             last_clean = time.monotonic()
-        if process_one(jobs, storage, transcriber, ai=ai, guard=guard, brand_for=brand_for):
+        if process_one(jobs, storage, transcriber, ai=ai, guard=guard, brand_for=brand_for, settle=settle):
             idle_since = time.monotonic()
         elif time.monotonic() - idle_since > float(os.environ.get("REEL_IDLE_EXIT", "600")):
             return                     # as a Cloud Run job: exit when the queue has been empty a while

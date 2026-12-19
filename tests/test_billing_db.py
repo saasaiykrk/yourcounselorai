@@ -47,13 +47,26 @@ class BillingDbTests(unittest.TestCase):
         billing_db.set_provider_order(o["id"], "order_" + uuid.uuid4().hex[:14])
         return o
 
+    def test_complete_reels_give_a_script_and_an_edit_each_and_a_failed_edit_is_given_back(self):
+        o = billing_db.create_order(self.cid, billing.price_for(self.cfg, "reel_pack", None, quantity=3), 1)
+        billing_db.set_provider_order(o["id"], "order_" + uuid.uuid4().hex[:14])
+        self.assertEqual(o["quantity"], 3)
+        billing_db.fulfil(o["id"], pay(), self.cfg)
+        b = billing_db.balance(self.cid)
+        self.assertEqual((b["reel"], b["growth"]), (3, 3))
+        billing_db.reserve(self.cid, "reel", "job-1")
+        billing_db.release(self.cid, "job-1", "reel not delivered")
+        self.assertEqual(billing_db.balance(self.cid)["reel"], 3, "a failed edit is given back")
+        billing_db.admin_grant(self.cid, "reel_pack", self.admin, "goodwill", self.cfg, 2, None)
+        self.assertEqual(billing_db.balance(self.cid)["growth"], 5)
+
     def test_payment_grants_once_even_when_reported_twice(self):
         o = self.order("scale")
         p = pay()
         e1 = billing_db.fulfil(o["id"], p, self.cfg)
         e2 = billing_db.fulfil(o["id"], p, self.cfg)                # webhook after the checkout callback
         self.assertEqual(e1["id"], e2["id"])
-        self.assertEqual(billing_db.balance(self.cid), {"any": 0, "guided": 10, "direct": 0, "growth": 0},
+        self.assertEqual(billing_db.balance(self.cid), {"any": 0, "guided": 10, "direct": 0, "growth": 0, "reel": 0},
                          "Scale's reports are AI-Guided only")
         grants = [r for r in billing_db.ledger(self.cid) if r["kind"] == "grant"]
         self.assertEqual(len(grants), 1)
@@ -162,7 +175,7 @@ class BillingDbTests(unittest.TestCase):
 
     def test_learn_free_months_once_for_verified_clinicians(self):
         f = billing_db.plan_features(self.cid, self.cfg)
-        self.assertEqual(f["features"], {"library"})
+        self.assertEqual(f["features"], {"library", "reel_packs"})
         trial = f["plans"][0]
         self.assertEqual((trial["plan"], trial["period"]), ("learn", "trial"))
         self.assertAlmostEqual((trial["expires_at"] - trial["starts_at"]).days, 90)
@@ -182,7 +195,7 @@ class BillingDbTests(unittest.TestCase):
         billing_db.plan_features(self.cid, self.cfg)                  # the free months start
         billing_db.fulfil(self.order("practice")["id"], pay(), self.cfg)
         self.assertEqual(billing_db.plan_features(self.cid, self.cfg)["features"],
-                         {"library", "pdf", "booking", "appointments", "growth_packs"})
+                         {"library", "pdf", "booking", "appointments", "growth_packs", "reel_packs"})
         o = self.order("scale")
         billing_db.fulfil(o["id"], pay(), self.cfg)
         self.assertTrue(billing_db.scale_active(self.cid))

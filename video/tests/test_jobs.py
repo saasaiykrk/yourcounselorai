@@ -104,6 +104,16 @@ class WorkerTests(unittest.TestCase):
         process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp)
         self.assertEqual(self.j.get(job["id"])["status"], "done")
 
+    def test_delivery_uses_the_credit_and_a_final_failure_gives_it_back(self):
+        settled = []
+        ok = self.upload()
+        self.j._rows[ok["id"]]["options"]["funding"] = "credit"
+        process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp, settle=lambda j, d: settled.append(d))
+        bad = self.upload(clip=False)
+        process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp, settle=lambda j, d: settled.append(d))
+        self.assertEqual(settled, [True, False])
+        self.assertEqual(self.j.get(bad["id"])["status"], "failed")
+
     def test_expired_files_are_deleted(self):
         job = self.upload()
         process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp)
@@ -234,6 +244,58 @@ class ApiTests(unittest.TestCase):
         for _ in range(3):
             self.assertEqual(self.c.post("/v1/reels", json=self.body).status_code, 200)
         self.assertEqual(self.c.post("/v1/reels", json=self.body).status_code, 429)
+
+
+@unittest.skipUnless(all(importlib.util.find_spec(m) for m in ("fastapi", "httpx")), "app deps missing")
+class PaymentTests(unittest.TestCase):
+    """Start holds one credit (or answers 402 with the offer); delete before delivery gives it back."""
+
+    def setUp(self):
+        from fastapi import FastAPI, HTTPException
+        from fastapi.testclient import TestClient
+        from video.reel import api
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.j, self.s = MemoryJobs(), LocalStorage(self.tmp)
+        test = self
+
+        class FakeBilling:
+            credits, settled = 1, []
+
+            def reel_status(self, c):
+                return {"pricing": True, "credits": self.credits, "offer": {"price": 3900}}
+
+            def reel_authorize(self, c, key):
+                if self.credits < 1:
+                    raise HTTPException(402, {"error": "payment_required", "offer": {"price": 3900}})
+                self.credits -= 1
+                return "credit"
+
+            def reel_settle(self, cid, key, funding, delivered):
+                test.billing.settled.append((key, funding, delivered))
+        self.billing = FakeBilling()
+        app = FastAPI()
+        api.install(app, self.j, self.s, lambda: {"id": CID}, billing=self.billing)
+        self.c = TestClient(app)
+
+    def start(self):
+        jid = self.c.post("/v1/reels", json={"content_type": "video/mp4", "size_bytes": 10,
+                                              "no_client_confirmed": True}).json()["id"]
+        p = self.s.path(self.j.get(jid)["source_key"])
+        p.parent.mkdir(parents=True)
+        p.write_bytes(b"x")
+        return jid, self.c.post(f"/v1/reels/{jid}/start")
+
+    def test_credit_held_then_402_when_none_left_and_given_back_on_delete(self):
+        self.assertEqual(self.c.get("/v1/reels/credits").json()["credits"], 1)
+        jid, r = self.start()
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.j.get(jid)["options"]["funding"], "credit")
+        _, r2 = self.start()
+        self.assertEqual(r2.status_code, 402)
+        self.assertEqual(r2.json()["detail"]["offer"]["price"], 3900)
+        self.c.delete(f"/v1/reels/{jid}")
+        self.assertEqual(self.billing.settled, [(jid, "credit", False)])
 
 
 URL = os.environ.get("TEST_DATABASE_URL", "")

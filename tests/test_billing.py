@@ -70,7 +70,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual((p["print"]["price"], p["print"]["hours"]), (4900, 24), "single print unchanged")
 
     def test_what_each_plan_unlocks(self):
-        self.assertEqual(billing.FEATURES["learn"], ("library",))
+        self.assertEqual(billing.FEATURES["learn"], ("library", "reel_packs"))  # reels: every plan
         self.assertNotIn("guided_own_key", billing.FEATURES["practice"])
         self.assertIn("guided_own_key", billing.FEATURES["byok_scale"])
         self.assertIn("guided_included", billing.FEATURES["scale"])
@@ -90,6 +90,15 @@ class ConfigTests(unittest.TestCase):
 class PriceTests(unittest.TestCase):
     def setUp(self):
         self.c = billing.validate(cfg(enabled=True))
+
+    def test_complete_reels_are_bought_in_any_quantity(self):
+        p = billing.price_for(self.c, "reel_pack", None, quantity=10)
+        self.assertEqual((p.amount, p.credits, p.report_type, p.quantity), (39000, 10, "reel", 10))
+        with self.assertRaises(billing.NotPurchasable):
+            billing.price_for(self.c, "reel_pack", None, quantity=51)
+        with self.assertRaises(billing.NotPurchasable):
+            billing.price_for(self.c, "per_report", "guided", quantity=2)
+        self.assertTrue(all("reel_packs" in billing.FEATURES[t] for t in billing.TIERS), "every plan")
 
     def test_prices_come_from_the_configuration(self):
         p = billing.price_for(self.c, "per_report", "guided")

@@ -6,10 +6,10 @@
 
 const PLAN = { learn: "Learn", practice: "Practice", byok_scale: "BYOK Scale", scale: "Scale",
                scale_extra: "Scale · extra AI-Guided report", per_report: "Per report", manual: "Credits given by admin",
-               print: "Single print (education page)", growth_pack: "Growth Studio credits",
+               print: "Single print (education page)", growth_pack: "Growth Studio credits", reel_pack: "Complete reel (AI Reel Studio)",
                sub_30: "Monthly · 30 reports (retired)", sub_50: "Monthly · 50 reports (retired)", byok: "Own API key (retired)" };
 const TIERS = ["learn", "practice", "byok_scale", "scale"];
-const CARDS = [...TIERS, "per_report", "print", "growth_pack"];
+const CARDS = [...TIERS, "per_report", "print", "growth_pack", "reel_pack"];
 const UNLOCKS = { learn: "Full practice library",
                   practice: "Library · PDF downloads with your name · booking page · appointments",
                   byok_scale: "Everything in Practice · unlimited AI-Guided Case Taking with their own AI key",
@@ -227,6 +227,12 @@ function planCard(id, p, form) {
     body.push(el("div", { class: "form-grid" }, field("Price (₹)", price), field("Unlocked for (hours)", hours)),
       el("p", { class: "muted small", text: "Bought from an education page in the app: that one page can be printed or saved as a PDF as often as needed for these hours. Practice, BYOK Scale and Scale already include printing every page. While plans are off, printing is free for everyone." }));
     extra = () => ({ price: toPaise(price.value), hours: Number(hours.value) });
+  } else if (id === "reel_pack") {
+    const price = moneyInput(p.price), credits = numberInput(p.credits, 1, 10000), days = numberInput(p.days, 1, 400);
+    body.push(el("div", { class: "form-grid" }, field("Price per Complete reel (₹)", price),
+      field("Reels per purchase", credits), field("Valid for (days)", days)),
+      el("p", { class: "muted small", text: "Bought from the app on any plan, as many as the counsellor wants in one payment (up to 50). Each Complete reel = one reel script with its free guide + one AI-edited reel (any video up to 3 minutes). A failed edit is given back. Scale's free daily script and Growth packs stay as they are. While plans are off, editing is free for everyone." }));
+    extra = () => ({ price: toPaise(price.value), credits: Number(credits.value), days: Number(days.value) });
   } else if (id === "growth_pack") {
     const price = moneyInput(p.price), credits = numberInput(p.credits, 1, 10000), days = numberInput(p.days, 1, 400);
     body.push(el("div", { class: "form-grid" }, field("Price (₹)", price), field("Credits in a pack", credits),
@@ -264,7 +270,7 @@ function planCard(id, p, form) {
                      price_year: toPaise(py.value), was_year: toPaise(wy.value),
                      ...Object.fromEntries(Object.entries(more).map(([k, f]) => [k, f()])) });
   }
-  const listed = id !== "print" && id !== "growth_pack";   // offered on their own pages, not in the plans list
+  const listed = id !== "print" && id !== "growth_pack" && id !== "reel_pack";   // offered on their own pages, not in the plans list
   if (listed) body.push(field("Order in the app", order));
   form[id] = () => ({ enabled: enabled.box.checked, visible: visible.box.checked, order: Number(order.value),
                       name: name.value.trim(), description: desc.value.trim(),
@@ -292,6 +298,7 @@ async function savePricing(form, errors, confirmDisable) {
   money(config.plans.scale.extra_price, "Scale · extra report");
   money(config.plans.print.price, PLAN.print);
   money(config.plans.growth_pack.price, PLAN.growth_pack);
+  if (config.plans.reel_pack) money(config.plans.reel_pack.price, PLAN.reel_pack);
   if (bad.length) { errors.replaceChildren(el("ul", {}, ...bad.map((b) => el("li", { text: b })))); return; }
   try {
     const r = await api("PUT", "/v1/admin/pricing", { config, confirm_disable: confirmDisable });
@@ -395,7 +402,8 @@ function auditDetail(d) {
 function grantDialog(u, done) {
   const plan = el("select", {}, ...TIERS.map((t) => el("option", { value: t, text: PLAN[t] })),
     el("option", { value: "manual", text: "Report credits only (choose how many)" }),
-    el("option", { value: "growth_pack", text: "Growth Studio credits (choose how many)" }));
+    el("option", { value: "growth_pack", text: "Growth Studio credits (choose how many)" }),
+    el("option", { value: "reel_pack", text: "Complete reels (choose how many)" }));
   plan.value = "scale";
   const credits = el("input", { type: "number", min: "1", max: "10000", placeholder: "Only for report credits" });
   const days = el("input", { type: "number", min: "1", max: "400", placeholder: "Empty = a month" });
@@ -406,7 +414,7 @@ function grantDialog(u, done) {
            field("Reason", reason)],
     onSubmit: async () => {
       const r = needReason(reason);
-      if ((plan.value === "manual" || plan.value === "growth_pack") && !credits.value) throw new Error("Say how many credits to give.");
+      if (["manual", "growth_pack", "reel_pack"].includes(plan.value) && !credits.value) throw new Error("Say how many credits to give.");
       await api("POST", "/v1/admin/billing/users/" + encodeURIComponent(u.id) + "/grant", {
         plan: plan.value, credits: credits.value ? Number(credits.value) : null, days: days.value ? Number(days.value) : null, reason: r });
       toast("Plan given");
