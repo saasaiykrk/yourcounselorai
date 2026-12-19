@@ -18,7 +18,7 @@ class FakeReels implements ReelStudioRepository {
   final List<String> discarded = [];
   ReelOptions? created;
   bool uploaded = false;
-  Map<int, String>? fixes;
+  Map<String, String>? fixes;
   bool deleted = false;
   final List<ReelJob> script = [const ReelJob(id: 'j1', status: 'awaiting_review', step: 'review')];
 
@@ -58,11 +58,14 @@ class FakeReels implements ReelStudioRepository {
   Future<ReelJob> job(String id) async => script.isNotEmpty ? script.removeAt(0) : _done;
 
   @override
-  Future<List<ReelWord>> transcript(String id) async => const [ReelWord(0, 'Hi', 0.1), ReelWord(1, 'meera', 0.5)];
+  Future<List<ReelLine>> transcript(String id) async => const [
+    ReelLine(0, 1, 0.1, 'Hi meera.'),
+    ReelLine(2, 4, 65, 'Write with a pain.'),
+  ];
 
   @override
-  Future<ReelJob> fixTranscript(String id, Map<int, String> corrections) async {
-    fixes = corrections;
+  Future<ReelJob> fixTranscript(String id, Map<String, String> lines) async {
+    fixes = lines;
     return const ReelJob(id: 'j1', status: 'queued');
   }
 
@@ -124,14 +127,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 30));
     await tester.pump();
     expect(find.text('Quick spelling check'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('rs-word-1')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('rs-fix')), 'Meera');
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
+    expect(find.text('1:05'), findsOneWidget, reason: 'each sentence shows its time');
+    await tester.tap(find.byKey(const ValueKey('rs-line-2-4')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const ValueKey('rs-line-edit-2-4')), 'Write with a pen.');
     await tester.tap(find.byKey(const ValueKey('rs-words-ok')));
     await tester.pump();
-    expect(fake.fixes, {1: 'Meera'});
+    expect(fake.fixes, {'2-4': 'Write with a pen.'});
 
     await tester.pump(const Duration(milliseconds: 30));
     await tester.pump();
@@ -182,6 +184,43 @@ void main() {
     expect(fake.discarded, ['j1'], reason: 'the attempt stops counting as in progress');
   });
 
+  testWidgets('vibes are picture cards; caption style, language and extras reach the request', (tester) async {
+    _tall(tester);
+    final fake = FakeReels();
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(fake, path!));
+    await tester.pumpAndSettle();
+    expect(find.text('Suggested'), findsOneWidget);
+    final noor = find.byKey(const ValueKey('rs-vibe-noor'));
+    await tester.scrollUntilVisible(
+      noor,
+      200,
+      scrollable: find.descendant(of: find.byKey(const ValueKey('rs-vibes')), matching: find.byType(Scrollable)),
+    );
+    await tester.tap(noor);
+    await tester.tap(find.byKey(const ValueKey('rs-cap-one_word')));
+    await tester.tap(find.byKey(const ValueKey('rs-lang-hinglish')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-spellings')));
+    await tester.enterText(find.byKey(const ValueKey('rs-spellings')), 'Meera, pen');
+    await tester.enterText(find.byKey(const ValueKey('rs-notes')), 'Show a pen when I say write');
+    await tester.tap(find.byKey(const ValueKey('rs-voice')));
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-no-client')));
+    await tester.tap(find.byKey(const ValueKey('rs-no-client')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-make')));
+    await tester.tap(find.byKey(const ValueKey('rs-make')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    final j = fake.created!.toJson();
+    expect(j['preset'], 'noor');
+    expect(j['caption_style'], 'one_word');
+    expect(j['language'], 'hinglish');
+    expect(j['spellings'], ['Meera', 'pen']);
+    expect(j['notes'], 'Show a pen when I say write');
+    expect(j['studio_voice'], false);
+  });
+
   test('job JSON: downloads, caption and warnings', () {
     final j = ReelJob.fromJson({
       'id': 'a',
@@ -197,6 +236,9 @@ void main() {
     expect((j.downloads['reel_1080'], j.postCaption, j.toReview), ('u', 'c', 2));
     expect(j.warnings, ['w']);
     expect(const ReelOptions(script: 'Hi').toJson()['script'], 'Hi');
+    expect(const ReelOptions().toJson().containsKey('caption_style'), isFalse, reason: "the vibe's own style");
+    expect(reelSpellings('a, b\n${'x' * 41}, c'), ['a', 'b', 'c']);
+    expect(reelClock(65.4), '1:05');
     expect(reelContentType('A.MOV'), 'video/quicktime');
   });
 }

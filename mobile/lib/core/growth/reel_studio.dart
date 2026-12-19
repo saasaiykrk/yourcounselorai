@@ -45,18 +45,27 @@ class ReelOptions {
     this.mode = 'edited',
     this.shape = 'original',
     this.framing = 'auto',
-    this.preset = 'clean_expert',
+    this.preset = 'clean_explainer',
     this.intensity = 'dynamic',
     this.music = 'auto',
     this.endCard = 'follow',
     this.handle = '',
     this.review = true,
     this.script,
+    this.language,
+    this.captionStyle,
+    this.layout = 'auto',
+    this.customColours = false,
+    this.studioVoice = true,
+    this.notes = '',
+    this.spellings = const [],
   });
 
   final String mode;
   final String shape;
   final String framing;
+
+  /// The vibe (server: video/reel/vibes.py).
   final String preset;
   final String intensity;
   final String music;
@@ -64,6 +73,17 @@ class ReelOptions {
   final String handle;
   final bool review;
   final String? script;
+
+  /// 'en', 'hi', 'hinglish', or null (we detect it).
+  final String? language;
+
+  /// One of [reelCaptionStyles], or null for the vibe's own.
+  final String? captionStyle;
+  final String layout;
+  final bool customColours;
+  final bool studioVoice;
+  final String notes;
+  final List<String> spellings;
 
   ReelOptions copyWith({
     String? mode,
@@ -75,6 +95,13 @@ class ReelOptions {
     String? endCard,
     String? handle,
     bool? review,
+    String? Function()? language,
+    String? Function()? captionStyle,
+    String? layout,
+    bool? customColours,
+    bool? studioVoice,
+    String? notes,
+    List<String>? spellings,
   }) => ReelOptions(
     mode: mode ?? this.mode,
     shape: shape ?? this.shape,
@@ -86,6 +113,13 @@ class ReelOptions {
     handle: handle ?? this.handle,
     review: review ?? this.review,
     script: script,
+    language: language != null ? language() : this.language,
+    captionStyle: captionStyle != null ? captionStyle() : this.captionStyle,
+    layout: layout ?? this.layout,
+    customColours: customColours ?? this.customColours,
+    studioVoice: studioVoice ?? this.studioVoice,
+    notes: notes ?? this.notes,
+    spellings: spellings ?? this.spellings,
   );
 
   Map<String, dynamic> toJson() => {
@@ -98,8 +132,60 @@ class ReelOptions {
     if (handle.trim().isNotEmpty) 'handle': handle.trim(),
     'review': review,
     if (script != null && script!.trim().isNotEmpty) 'script': script!.trim(),
+    if (language != null) 'language': language,
+    if (captionStyle != null) 'caption_style': captionStyle,
+    'layout': layout,
+    'custom_colours': customColours,
+    'studio_voice': studioVoice,
+    if (notes.trim().isNotEmpty) 'notes': notes.trim(),
+    if (spellings.isNotEmpty) 'spellings': spellings,
   };
 }
+
+/// "Meera, CBT, pen" → up to 20 words or names of at most 40 characters.
+List<String> reelSpellings(String text) => [
+  for (final s in text.split(RegExp(r'[,\n]')))
+    if (s.trim().isNotEmpty && s.trim().length <= 40) s.trim(),
+].take(20).toList();
+
+class ReelVibe {
+  const ReelVibe(this.key, this.label, this.blurb, {this.suggested = false});
+
+  final String key;
+  final String label;
+  final String blurb;
+  final bool suggested;
+
+  String get picture => 'assets/reel_vibes/$key.jpg';
+}
+
+/// The 11 vibes (server: video/reel/vibes.py). Pictures are drawn by the editing engine (video/tools/vibe_cards.py).
+const reelVibes = [
+  ReelVibe('clean_explainer', 'Clean Explainer', 'You in a box, clean title, icon scenes', suggested: true),
+  ReelVibe('hype_punch', 'Hype Punch', 'Full screen, bold boxed words, fast'),
+  ReelVibe('calm_story', 'Calm Story', 'Soft sage, gentle serif, no sound effects'),
+  ReelVibe('noor', 'Noor', 'Deep teal and gold, calm and graceful'),
+  ReelVibe('news_desk', 'News Desk', 'Navy and red, subtitle style, crisp'),
+  ReelVibe('desi_masti', 'Desi Masti', 'Bright colours, one big word at a time'),
+  ReelVibe('midnight_premium', 'Midnight Premium', 'Black and gold, elegant'),
+  ReelVibe('explainer_doc', 'Explainer Doc', 'Light grid, documentary feel'),
+  ReelVibe('dark_cinematic', 'Dark Cinematic', 'Full screen, film look'),
+  ReelVibe('sketch_flow', 'Sketch Flow', 'Paper and handwriting'),
+  ReelVibe('layer_cut', 'Layer Cut', 'Purple-blue layers, bold boxes'),
+];
+
+/// Caption styles shown as tiles (server: captions.APP_STYLES).
+const reelCaptionStyles = {
+  'bold': 'Bold',
+  'clean': 'Clean',
+  'calm': 'Calm',
+  'highlight': 'Highlight',
+  'one_word': 'One word',
+  'subtitle': 'Subtitle',
+};
+const reelLanguages = {'hinglish': 'Hinglish', 'hi': 'Hindi', 'en': 'English'};
+const reelLanguageSamples = {'hinglish': 'Aap kaise ho', 'hi': 'आप कैसे हो', 'en': 'How are you'};
+const reelLayouts = {'auto': "The vibe's choice", 'stage': 'Me in a box on top', 'full': 'Me full screen'};
 
 const reelShapes = {
   'original': 'Keep as recorded',
@@ -109,16 +195,8 @@ const reelShapes = {
   '16:9': 'YouTube (16:9)',
 };
 const reelFramings = {'auto': 'Auto', 'zoom': 'Zoom in on me', 'fit': 'Show whole picture'};
-const reelPresets = {
-  'clean_expert': 'Clean Expert',
-  'calm_counsellor': 'Calm Counsellor',
-  'dynamic_viral': 'Dynamic',
-  'motion_graphics': 'Motion Graphics',
-  'minimal_luxury': 'Minimal Luxury',
-  'documentary': 'Documentary',
-};
 const reelIntensities = {'natural': 'Natural', 'dynamic': 'Dynamic', 'viral': 'Viral'};
-const reelMusic = {'auto': 'Soft music (from the style)', 'off': "No music (I'll add music on Instagram)"};
+const reelMusic = {'auto': 'Soft music (from the vibe)', 'off': "No music (I'll add music on Instagram)"};
 const reelEndCards = {
   'follow': 'Follow',
   'comment': 'Comment',
@@ -182,12 +260,22 @@ class ReelJob {
   bool get working => status == 'queued' || status == 'running';
 }
 
-class ReelWord {
-  const ReelWord(this.index, this.text, this.start);
+/// One sentence of what we heard (words [from]..[to]), for the spelling check.
+class ReelLine {
+  const ReelLine(this.from, this.to, this.start, this.text);
 
-  final int index;
-  final String text;
+  final int from;
+  final int to;
   final double start;
+  final String text;
+
+  String get span => '$from-$to';
+}
+
+/// "1:05" from seconds.
+String reelClock(double seconds) {
+  final s = seconds.round();
+  return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 }
 
 abstract interface class ReelStudioRepository {
@@ -196,8 +284,10 @@ abstract interface class ReelStudioRepository {
   Future<void> upload(ReelJob job, XFile file, {void Function(double progress)? onProgress});
   Future<ReelJob> start(String id);
   Future<ReelJob> job(String id);
-  Future<List<ReelWord>> transcript(String id);
-  Future<ReelJob> fixTranscript(String id, Map<int, String> corrections);
+  Future<List<ReelLine>> transcript(String id);
+
+  /// [lines]: corrected sentences by [ReelLine.span].
+  Future<ReelJob> fixTranscript(String id, Map<String, String> lines);
   Future<void> done(String id);
 
   /// Removes a reel that never got its video (a failed upload), so it stops counting as "in progress".
@@ -284,24 +374,17 @@ class ApiReelStudioRepository implements ReelStudioRepository {
   Future<ReelJob> job(String id) async => ReelJob.fromJson(await _api.reels('GET', '/$id'));
 
   @override
-  Future<List<ReelWord>> transcript(String id) async {
+  Future<List<ReelLine>> transcript(String id) async {
     final j = await _api.reels('GET', '/$id/transcript');
     return [
-      for (final w in (j['words'] as List? ?? const []))
-        ReelWord(_int((w as Map)['i']), '${w['text']}', (w['start'] as num?)?.toDouble() ?? 0),
+      for (final l in (j['lines'] as List? ?? const []))
+        ReelLine(_int((l as Map)['from']), _int(l['to']), (l['start'] as num?)?.toDouble() ?? 0, '${l['text']}'),
     ];
   }
 
   @override
-  Future<ReelJob> fixTranscript(String id, Map<int, String> corrections) async => ReelJob.fromJson(
-    await _api.reels(
-      'POST',
-      '/$id/transcript',
-      body: {
-        'corrections': {for (final e in corrections.entries) '${e.key}': e.value},
-      },
-    ),
-  );
+  Future<ReelJob> fixTranscript(String id, Map<String, String> lines) async =>
+      ReelJob.fromJson(await _api.reels('POST', '/$id/transcript', body: {'lines': lines}));
 
   @override
   Future<void> done(String id) => _api.reels('POST', '/$id/done');

@@ -53,13 +53,61 @@ def apply_spellings(words: list[Word], spellings: list[str]) -> tuple[list[Word]
     return out, n
 
 
+EMPTY = "\u2063"          # a line edit removed this word: its sound stays, nothing is shown
+
+
 def apply_corrections(words: list[Word], corrections: dict) -> list[Word]:
     """The counsellor's own fixes from the spelling-check screen: {word index: new text}. One word stays one word
     (its timing), so captions stay in sync."""
     out = list(words)
     for k, text in (corrections or {}).items():
         i = int(k)
-        if 0 <= i < len(out) and isinstance(text, str) and text.strip() and len(text) <= 40:
+        if 0 <= i < len(out) and isinstance(text, str) and len(text) <= 40 and (text.strip() or text == EMPTY):
             w = out[i]
-            out[i] = Word(text.strip(), w.start, w.end, w.prob)
+            out[i] = Word("" if text == EMPTY else text.strip(), w.start, w.end, w.prob)
     return out
+
+
+def transcript_lines(words: list[Word]) -> list[dict]:
+    """What we heard, one sentence per line with its time, for the spelling check."""
+    out, cur = [], []
+    for i, w in enumerate(words):
+        if cur and w.start - words[cur[-1]].end > 0.7:
+            out.append(cur)
+            cur = []
+        cur.append(i)
+        if w.text.rstrip()[-1:] in ".?!।" or len(cur) >= 18:
+            out.append(cur)
+            cur = []
+    if cur:
+        out.append(cur)
+    return [{"from": c[0], "to": c[-1], "start": words[c[0]].start, "end": words[c[-1]].end,
+             "text": " ".join(words[i].text for i in c if words[i].text)} for c in out]
+
+
+def line_corrections(words: list[Word], first: int, last: int, text: str) -> dict[str, str]:
+    """A corrected sentence → word fixes, keeping each word's timing. Changed words are matched up in order; when
+    the new sentence has more words, the extras join the nearest word ("pen drive"); when it has fewer, the
+    leftover words become empty (their sound stays, nothing is shown)."""
+    old = [words[i].text for i in range(first, last + 1)]
+    new = text.split()
+    out: dict[str, str] = {}
+    sm = difflib.SequenceMatcher(a=[norm(x) for x in old], b=[norm(x) for x in new], autojunk=False)
+    for tag, a0, a1, b0, b1 in sm.get_opcodes():
+        if tag == "equal":
+            for k in range(a1 - a0):
+                if old[a0 + k] != new[b0 + k]:                    # same word, new capitals or punctuation
+                    out[str(first + a0 + k)] = new[b0 + k]
+            continue
+        na, nb = a1 - a0, b1 - b0
+        if na == 0:                                               # inserted words join the word before
+            j = first + max(0, a0 - 1)
+            base = out.get(str(j), words[j].text)
+            extra = " ".join(new[b0:b1])
+            out[str(j)] = (f"{base} {extra}" if a0 else f"{extra} {base}")[:40]
+            continue
+        for k in range(na):                                       # share the new words over the old ones
+            lo, hi = b0 + k * nb // na, b0 + (k + 1) * nb // na
+            out[str(first + a0 + k)] = " ".join(new[lo:hi])[:40] or EMPTY
+    return out
+

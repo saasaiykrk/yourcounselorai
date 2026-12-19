@@ -6,16 +6,18 @@ import json
 import time
 from pathlib import Path
 
-from . import captions, finishing, render
+from dataclasses import replace
+
+from . import captions, finishing, render, scenes as scene_kit, vibes
 from .align import apply_corrections, apply_spellings, compare
 from .analyze import WARNING_TEXT, analyze
-from .brain import END_CARD_SECONDS, make_plan, timed_graphics, zooms
+from .brain import END_CARD_SECONDS, make_plan, preset_for, timed_graphics, timed_scenes, zooms
 from .edl import EDL, Settings, plan
 from .graphics import Brand, Place, render_events
 from .graphics import styles as gfx_styles
-from .layout import output_for, plan_frame, zones
+from .layout import output_for, plan_frame, plan_stage, zones
 from .media import Media, extract_audio, loudness, probe, validate
-from .transcribe import Transcriber, Word
+from .transcribe import Transcriber, Word, hints_for, listen
 
 STEPS = ["inspect", "transcribe", "plan", "render", "check"]
 MODES = ("edited", "full")
@@ -38,15 +40,38 @@ def quality_check(out: Path, edl: EDL, size: tuple[int, int] = (1080, 1920), ext
             "size": f"{m.width}x{m.height}"}
 
 
+def caption_look(name: str | captions.CaptionStyle, v: vibes.Vibe, on_stage: bool) -> captions.CaptionStyle:
+    """A caption style in the vibe's colours. On the stage the captions sit on the vibe's background; over the
+    video they are white with a dark outline."""
+    st = name if isinstance(name, captions.CaptionStyle) else captions.STYLES.get(name, captions.STYLES["highlight"])
+    st = replace(st, highlight=v.accent)
+    if v.font == "Kalam" and not st.box:
+        st = replace(st, font="Kalam")
+    if not on_stage:
+        return st
+    st = replace(st, size=round(st.size * 1.1))       # the stage has room: larger captions
+    light = vibes.luminance(v.bg[0]) > 0.6
+    if st.box:
+        return replace(st, colour="FFFFFF", box_colour=v.primary, box_alpha=0x10)
+    if light:
+        return replace(st, colour=v.text, outline_colour="FFFFFF", outline=max(2, st.outline // 2), shadow=0,
+                       highlight=v.accent if vibes.luminance(v.accent) < 0.75 else v.primary)
+    return replace(st, colour=v.text, outline_colour="000000")
+
+
 def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language: str | None = None,
         settings: Settings | None = None, style: captions.CaptionStyle | str | None = None,
         words: list[Word] | None = None, mode: str = "edited", on_step=None, shape: str | None = "9:16",
         preset: str = "clean_expert", intensity: str = "dynamic", end_card: dict | None = None,
         brand: Brand | None = None, script: str | None = None, spellings: list[str] | None = None,
         corrections: dict | None = None, ai=None, guard=None, analyse: bool = True, music: str | None = "auto",
-        logo: Path | None = None, keep_colour: bool = False, framing: str = "auto") -> dict:
+        logo: Path | None = None, keep_colour: bool = False, framing: str = "auto", layout: str = "auto",
+        custom_colours: bool = False, notes: str = "", studio_voice: bool = True) -> dict:
     """One reel. mode "edited" trims pauses, fillers and retakes; "full" keeps every second (captions and small
-    graphics only). `shape`: 9:16, 16:9, 1:1, 4:5 or "original"/None (keep the source's shape)."""
+    graphics only). `shape`: 9:16, 16:9, 1:1, 4:5 or "original"/None (keep the source's shape).
+    `preset`: a vibe (vibes.py) or an older style name. `layout`: auto (the vibe's), stage or full; stage needs a
+    vertical shape. `custom_colours`: the Brand Kit's colours instead of the vibe's. `style`: a caption style
+    (default: the vibe's). `notes`: the counsellor's notes for the AI editor."""
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
     src, job = Path(src), Path(job)
@@ -69,7 +94,16 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
     if src_audio["true_peak"] > -0.3:
         warnings.append("audio_clipping")
     out = output_for(shape, m)
-    frame = plan_frame(m, a, out, framing)
+    _, vibe = preset_for(preset)
+    b0 = brand or Brand()
+    if custom_colours and brand is not None:
+        vibe = replace(vibe, primary=b0.primary, accent=b0.accent)
+    use_stage = out.vertical and (layout == "stage" or (layout == "auto" and vibe.layout == "stage"))
+    stage = vibes.stage_geometry(out.w, out.h) if use_stage else None
+    if stage:
+        frame = plan_stage(m, a, out, (stage.box_x, stage.box_y, stage.box_w, stage.box_h, stage.radius))
+    else:
+        frame = plan_frame(m, a, out, framing)
     done("inspect", duration=round(m.duration, 2), size=f"{m.width}x{m.height}", fps=round(m.fps, 2),
          rotation=m.rotation, analysis=a.to_json() if a else None, warnings=warnings,
          warning_text=[WARNING_TEXT[w] for w in warnings if w in WARNING_TEXT], output=out.name,
@@ -77,7 +111,7 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
 
     if words is None:
         audio = extract_audio(src, job / "speech.wav")
-        words = transcriber.words(str(audio), language=language)
+        words = listen(transcriber, str(audio), language, hints_for(spellings, script, notes))
         audio.unlink(missing_ok=True)
     words, respelled = apply_spellings(words, spellings or [])
     words = apply_corrections(words, corrections or {})
@@ -93,48 +127,66 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
     kinds: dict[str, int] = {}
     for c in edl.cuts:
         kinds[c.kind] = kinds.get(c.kind, 0) + 1
-    editing = make_plan(edl, preset, intensity, ai=ai, guard=guard)
+    editing = make_plan(edl, preset, intensity, ai=ai, guard=guard, notes=notes, stage=bool(stage))
     items = timed_graphics(editing, edl, end_card)
-    (job / "plan.json").write_text(json.dumps({**editing.to_json(), "timed": items}, ensure_ascii=False))
+    shots = timed_scenes(editing, edl)
+    (job / "plan.json").write_text(json.dumps({**editing.to_json(), "timed": items, "timed_scenes": shots},
+                                              ensure_ascii=False))
     done("plan", cuts=kinds, to_review=sum(c.review for c in edl.cuts), output_duration=edl.output_duration(),
          editor=editing.source, graphics=[g["component"] for g in items], emphasis=len(editing.emphasis),
-         dropped=editing.dropped)
+         dropped=editing.dropped, scenes=len(shots), filled=editing.filled, vibe=vibe.key,
+         layout="stage" if stage else "full")
 
-    z = zones(out, frame)
-    b = brand or Brand()
+    z = zones(out, frame, stage)
+    b = Brand(primary=vibe.primary, accent=vibe.accent, text=vibe.text if stage else "FFFFFF", font=vibe.font,
+              body_font=vibe.body_font, name=b0.name, handle=b0.handle)
     place = Place(out.w, out.h, z.graphic_x, z.graphic_y, z.graphic_w)
+    cap = caption_look(style or vibe.caption, vibe, on_stage=bool(stage))
+    scale = min(out.w, out.h) / 1080
+    events = render_events(items, place, b) + scene_kit.scene_events(shots, out.w, out.h, vibe)
+    if stage:
+        events += scene_kit.title_events(editing.topic, edl.output_duration(), shots, stage, out.w, vibe)
     ass_path = job / "captions.ass"
     ass_path.write_text(captions.ass(
-        edl, style or editing.caption_style, size=(out.w, out.h), caption_y=z.caption_y,
+        edl, cap, size=(out.w, out.h), caption_y=z.caption_y,
         captions_top=z.captions_top, emphasis=editing.emphasis,
-        extra_styles=gfx_styles(b, min(out.w, out.h) / 1080), extra_events=render_events(items, place, b)),
+        extra_styles=gfx_styles(b, scale) + scene_kit.scene_styles(vibe, scale), extra_events=events),
         encoding="utf-8")
+    stage_bg = stage_mask = None
+    if stage:
+        box = (stage.box_x, stage.box_y, stage.box_w, stage.box_h, stage.radius)
+        stage_bg = vibes.background(vibe, out.w, out.h, job / "stage_bg.png", box=box)
+        stage_mask = vibes.rounded_mask(stage.box_w, stage.box_h, stage.radius, job / "stage_mask.png")
+    overlays = scene_kit.overlays(shots, vibe, out.w, out.h, job)
     final = job / "reel_1080.mp4"
     hold = END_CARD_SECONDS if end_card else 0.0
     total = edl.output_duration() + hold
-    mood = finishing.PRESET_MUSIC.get(preset) if music == "auto" else (music if music in finishing.MUSIC_MOODS
-                                                                        else None)
+    mood = (finishing.PRESET_MUSIC.get(preset, vibe.music) if music == "auto"
+            else (music if music in finishing.MUSIC_MOODS else None))
     if intensity == "natural" and music == "auto":
         mood = None                                   # natural: no music unless asked for
     bed = finishing.music(mood, total, job / "music.wav") if mood else None
     cues = []
-    for t, kind in finishing.sfx_cues(items, intensity, preset):
+    for t, kind in finishing.sfx_cues(items, intensity, preset, shots, quiet=not vibe.sfx):
         path = job / f"sfx_{kind}.wav"
         if not path.exists():
             finishing.sfx(kind, path)
         cues.append((t, path))
-    colour = finishing.colour_filter(a.brightness if a else None, keep_colour)
+    colour = ",".join(x for x in (finishing.colour_filter(a.brightness if a else None, keep_colour), vibe.grade)
+                      if x)
     plain = job / "reel_1080_nomusic.mp4" if bed else final
     info = render.render(src, m, edl, ass_path, plain, out, frame, zooms(editing, edl), hold=hold, colour=colour,
-                         logo=logo, sfx=cues)
+                         logo=logo, sfx=cues, stage_bg=stage_bg, stage_mask=stage_mask, scenes=overlays,
+                         studio_voice=studio_voice)
     if bed:                                           # with our music; the music-free copy is kept for Instagram
         finishing.add_music(plain, bed, final)
     info.update(music=mood, sound_effects=len(cues), colour=bool(colour), logo=logo is not None)
-    for f in [job / "music.wav", *job.glob("sfx_*.wav")]:
+    for f in [job / "music.wav", *job.glob("sfx_*.wav"), job / "stage_bg.png", job / "stage_mask.png",
+              job / "scene_bg.png"]:
         f.unlink(missing_ok=True)
     render.small_copy(final, job / "reel_720.mp4")
-    hook = next((g for g in items if g["component"] in ("title", "question")), None)
-    render.cover(final, (hook["start"] + 0.6) if hook else min(1.0, edl.output_duration() / 2), job / "cover.jpg")
+    hook = next((g for g in items if g["component"] in ("title", "question")), None)   # the cover shows the speaker
+    render.cover(final, (hook["start"] + 0.6) if hook else min(1.2, edl.output_duration() / 2), job / "cover.jpg")
     if editing.post_caption:
         (job / "post_caption.txt").write_text(editing.post_caption, encoding="utf-8")
     done("render", **info)

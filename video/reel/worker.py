@@ -13,7 +13,7 @@ from pathlib import Path
 from . import pipeline
 from .graphics import Brand
 from .media import MediaError, extract_audio, probe, validate
-from .transcribe import Word
+from .transcribe import Word, hints_for, listen
 
 LOG = logging.getLogger("reel.worker")
 OUTPUTS = {"reel_1080": ("reel_1080.mp4", "video/mp4"), "reel_720": ("reel_720.mp4", "video/mp4"),
@@ -43,7 +43,8 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
             m = probe(src)
             validate(m)
             audio = extract_audio(src, work / "speech.wav")
-            words = transcriber.words(str(audio), language=opts.get("language"))
+            words = listen(transcriber, str(audio), opts.get("language"),
+                           hints_for(opts.get("spellings"), opts.get("script"), opts.get("notes")))
             (work / "transcript.json").write_text(json.dumps([w.to_json() for w in words], ensure_ascii=False))
             storage.put(transcript_key, work / "transcript.json", "application/json")
             jobs.await_review(jid)
@@ -63,7 +64,10 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
                               end_card=end_card, brand=brand, script=opts.get("script"),
                               spellings=opts.get("spellings"), corrections=opts.get("corrections"), ai=ai,
                               guard=guard, music=opts.get("music", "auto"),
-                              framing=opts.get("framing", "auto"))
+                              framing=opts.get("framing", "auto"), layout=opts.get("layout", "auto"),
+                              style=opts.get("caption_style") or None,
+                              custom_colours=bool(opts.get("custom_colours")), notes=opts.get("notes") or "",
+                              studio_voice=opts.get("studio_voice", True))
         outputs = {}
         for name_, (fname, ctype) in OUTPUTS.items():
             if not (work / "job" / fname).exists():          # e.g. no music-free copy when there is no music

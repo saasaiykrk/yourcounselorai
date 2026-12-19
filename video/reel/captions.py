@@ -35,8 +35,8 @@ class CaptionStyle:
 
 
 STYLES: dict[str, CaptionStyle] = {
-    "clean": CaptionStyle("clean", "Inter", 70, outline=4, animation="line", max_words=6, max_chars=32),
-    "highlight": CaptionStyle(),
+    "clean": CaptionStyle("clean", "Inter", 80, outline=5, animation="line", max_words=5, max_chars=30),
+    "highlight": CaptionStyle(size=90),
     "karaoke": CaptionStyle("karaoke", highlight="5EE6A8", animation="karaoke"),
     "boxed": CaptionStyle("boxed", "Poppins", 72, box=True, box_alpha=0x30, outline=14, shadow=0,
                           highlight="FFD84D", animation="word"),
@@ -47,7 +47,17 @@ STYLES: dict[str, CaptionStyle] = {
                            highlight="E9C46A", animation="fade", max_words=5, max_chars=30),
     "documentary": CaptionStyle("documentary", "Inter", 54, bold=False, box=True, box_alpha=0x50, outline=10,
                                 shadow=0, animation="line", max_words=9, max_chars=44),
+    # The six styles offered in the app (picture tiles): Bold, Clean, Calm, Highlight, One word, Subtitle.
+    "bold": CaptionStyle("bold", "Poppins", 82, upper=True, box=True, box_colour="111111", box_alpha=0x10,
+                         outline=8, shadow=0, max_words=3, max_chars=20, animation="boxword"),
+    "calm": CaptionStyle("calm", "Fraunces", 80, bold=False, outline=0, shadow=2, spacing=1, highlight="E9C46A",
+                         animation="fade", max_words=5, max_chars=28),
+    "one_word": CaptionStyle("one_word", "Poppins", 150, upper=True, outline=9, max_words=1, max_chars=14,
+                             animation="pop"),
+    "subtitle": CaptionStyle("subtitle", "Inter", 66, bold=False, box=True, box_alpha=0x40, outline=12, shadow=0,
+                             animation="line", max_words=8, max_chars=40),
 }
+APP_STYLES = ("bold", "clean", "calm", "highlight", "one_word", "subtitle")
 
 
 def _bgr(rgb: str, alpha: int = 0) -> str:
@@ -72,6 +82,8 @@ def lines(edl: EDL, style: CaptionStyle) -> list[list[tuple[str, float, float]]]
     out: list[list[tuple[str, float, float]]] = []
     cur: list[tuple[str, float, float]] = []
     for w, s, e in edl.kept_words():
+        if not w.text:                                   # emptied in the spelling check: shown with its neighbour
+            continue
         if cur and (len(cur) >= style.max_words
                     or len(" ".join(x[0] for x in cur)) + 1 + len(w.text) > style.max_chars
                     or s - cur[-1][2] > 0.35):
@@ -124,7 +136,7 @@ def ass(edl: EDL, style: CaptionStyle | str | None = None, *, size: tuple[int, i
     def word_text(text: str) -> str:
         return escape(text.upper() if st.upper else text)
 
-    kept = edl.kept_words()
+    kept = [x for x in edl.kept_words() if x[0].text]
     groups, pos = [], 0
     for line in lines(edl, st):
         groups.append([(t, s, e, index[id(kept[pos + k][0])]) for k, (t, s, e) in enumerate(line)])
@@ -157,6 +169,14 @@ def ass(edl: EDL, style: CaptionStyle | str | None = None, *, size: tuple[int, i
                 hidden = " ".join(plain[k + 1:])
                 tail = f"{{\\alpha&HFF&}} {hidden}" if hidden else ""
                 events.append(f"Dialogue: 0,{_ts(s)},{_ts(max(nxt, s + 0.05))},Cap,,0,0,0,,{shown}{tail}")
+        elif st.animation == "boxword":                  # each line on a box; the word being said gets its own colour
+            for k, (_, s, _, _) in enumerate(line):
+                nxt = line[k + 1][1] if k + 1 < len(line) else end
+                on = f"{{\\3c{hi}\\c{_bgr(st.box_colour)}}}"
+                parts = [f"{on}\\h{word_text(line[j][0])}\\h{{\\r}}" if j == k else plain[j]
+                         for j in range(len(line))]
+                pop = "{\\fscx92\\fscy92\\t(0,80,\\fscx100\\fscy100)}" if k == 0 else ""
+                events.append(f"Dialogue: 0,{_ts(s)},{_ts(max(nxt, s + 0.05))},Cap,,0,0,0,,{pop}{' '.join(parts)}")
         else:                                            # "word": the word being spoken lights up
             for k, (_, s, _, _) in enumerate(line):
                 nxt = line[k + 1][1] if k + 1 < len(line) else end
