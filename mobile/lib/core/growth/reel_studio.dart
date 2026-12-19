@@ -3,6 +3,7 @@
 // the counsellor taps Done). Nothing here keeps a copy on our side.
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../api/api_client.dart';
 
@@ -198,6 +199,31 @@ abstract interface class ReelStudioRepository {
   Future<List<ReelWord>> transcript(String id);
   Future<ReelJob> fixTranscript(String id, Map<int, String> corrections);
   Future<void> done(String id);
+
+  /// Removes a reel that never got its video (a failed upload), so it stops counting as "in progress".
+  Future<void> discard(String id);
+}
+
+/// The largest video the server accepts (it checks again), and the longest.
+const reelMaxBytes = 600 * 1024 * 1024;
+const reelMaxMinutes = 3;
+
+String reelSize(int bytes) =>
+    bytes >= 1024 * 1024 ? '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB' : '${(bytes / 1024).ceil()} KB';
+
+/// Why an upload failed, in words a counsellor can act on (shown on screen; no technical detail logged).
+String reelUploadProblem(Object e) {
+  if (e is DioException) {
+    final code = e.response?.statusCode;
+    if (code == 400 || code == 403) return 'The upload link was refused ($code). Please try again in a minute.';
+    if (code == 413) return 'This video is too large (maximum ${reelSize(reelMaxBytes)}).';
+    if (code != null) return 'The upload failed ($code). Please try again.';
+    if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.sendTimeout) {
+      return 'The upload took too long. Check your connection and try again.';
+    }
+    return "Couldn't send the video (connection: ${e.type.name}). Check your connection and try again.";
+  }
+  return "Couldn't send the video. Check your connection and try again.";
 }
 
 class ApiReelStudioRepository implements ReelStudioRepository {
@@ -233,11 +259,20 @@ class ApiReelStudioRepository implements ReelStudioRepository {
 
   @override
   Future<void> upload(ReelJob job, XFile file, {void Function(double progress)? onProgress}) async {
-    final size = await file.length();
+    // Browsers send the file's bytes and set the length themselves (a script may not set it); phones stream
+    // the file from disk so a large video is never held in memory.
+    final Object data;
+    final headers = <String, Object>{...job.uploadHeaders};
+    if (kIsWeb) {
+      data = await file.readAsBytes();
+    } else {
+      data = file.openRead();
+      headers[Headers.contentLengthHeader] = await file.length();
+    }
     await _uploader.put<void>(
       job.uploadUrl!,
-      data: file.openRead(),
-      options: Options(headers: {...job.uploadHeaders, Headers.contentLengthHeader: size}),
+      data: data,
+      options: Options(headers: headers, sendTimeout: const Duration(minutes: 20)),
       onSendProgress: (sent, total) => onProgress?.call(total > 0 ? sent / total : 0),
     );
   }
@@ -270,6 +305,9 @@ class ApiReelStudioRepository implements ReelStudioRepository {
 
   @override
   Future<void> done(String id) => _api.reels('POST', '/$id/done');
+
+  @override
+  Future<void> discard(String id) => _api.reels('DELETE', '/$id');
 }
 
 /// The upload's content type from its name (the server checks the real streams again).
