@@ -49,7 +49,8 @@ def caption_look(name: str | captions.CaptionStyle, v: vibes.Vibe, on_stage: boo
         st = replace(st, font="Kalam")
     if not on_stage:
         return st
-    st = replace(st, size=round(st.size * 1.1))       # the stage has room: larger captions
+    # The stage has room (live, 1.1x left a third of the lower half empty): much larger words, fewer per line.
+    st = replace(st, size=round(st.size * 1.4), max_chars=max(10, round(st.max_chars / 1.3)))
     light = vibes.luminance(v.bg[0]) > 0.6
     if st.box:
         return replace(st, colour="FFFFFF", box_colour=v.primary, box_alpha=0x10)

@@ -161,7 +161,7 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
         if music is not None:
             mi = add_input(music)
             video += (f";[voice]asplit=2[vmain][vsc];[{mi}:a]aresample=48000[mus];"
-                      f"[mus][vsc]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=350[mduck]")
+                      f"[mus][vsc]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=350[mduck]")
             mix.append("[mduck]")
         else:
             video += ";[voice]anull[vmain]"

@@ -55,6 +55,27 @@ def _text(x: float, y: float, text: str, start: float, end: float, style: str = 
             f"\\c{_bgr(colour)}\\fad(150,150){extra}}}{escape(text)}")
 
 
+def _lum(rgb: str) -> float:
+    def ch(v: int) -> float:
+        c = v / 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (int(rgb[i:i + 2], 16) for i in (0, 2, 4))
+    return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
+
+
+def contrast(a: str, b: str) -> float:
+    """WCAG contrast ratio of two RRGGBB colours (1 to 21)."""
+    hi, lo = sorted((_lum(a), _lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def readable(want: str, bg: str, need: float = 4.5) -> str:
+    """`want` if it reads on `bg`, else white or near-black, whichever reads better."""
+    if contrast(want, bg) >= need:
+        return want
+    return max(("FFFFFF", "111111"), key=lambda c: contrast(c, bg))
+
+
 POP = "\\fscx80\\fscy80\\t(0,160,\\fscx100\\fscy100)"
 
 
@@ -187,12 +208,14 @@ def end_card(p: dict, s: float, e: float, pl: Place, b: Brand) -> list[str]:
     ask = CTA.get(p.get("ask", "follow"), "")
     out = [_rect(0, 0, pl.w, pl.h, b.primary, s, e, 0x00, 3)]
     if p.get("name"):
-        out.append(_text(pl.w / 2, pl.h * 0.42, p["name"], s, e, "GTitle", b.text, 4, POP))
+        out.append(_text(pl.w / 2, pl.h * 0.42, p["name"], s, e, "GTitle", readable(b.text, b.primary), 4, POP))
     if p.get("handle"):
-        out.append(_text(pl.w / 2, pl.h * 0.5, "@" + p["handle"].lstrip("@"), s + 0.2, e, "GBody", b.accent, 4))
-    if ask:
+        out.append(_text(pl.w / 2, pl.h * 0.5, "@" + p["handle"].lstrip("@"), s + 0.2, e, "GBody",
+                         readable(b.accent, b.primary), 4))
+    if ask:            # the button text must read on the accent (live: dark navy on blue)
         out += [_rect(pl.w / 2 - 260 * k, pl.h * 0.58, 520 * k, 100 * k, b.accent, s + 0.4, e, 0, 4),
-                _text(pl.w / 2, pl.h * 0.58 + 50 * k, ask, s + 0.4, e, "GBody", b.primary, 5, POP)]
+                _text(pl.w / 2, pl.h * 0.58 + 50 * k, ask, s + 0.4, e, "GBody", "FFFFFF" if contrast("FFFFFF", b.accent) >= 3 else "111111",
+                      5, POP)]
     return out
 
 
