@@ -1,0 +1,31 @@
+{
+ "hook_family": "retention",
+ "language": "en",
+ "title": "Why we overthink at night",
+ "label": "Overthinking at night",
+ "source": null,
+ "hooks": ["Why does your mind race the moment you lie down?", "Overthinking at night is not a flaw.", "Three small steps for a calmer night."],
+ "beats": [
+  {"beat": "H", "seconds": "0-4", "spoken": "Why does your mind race the moment you lie down?", "visual": "Speaker close up", "onscreen": "Why the racing mind?"},
+  {"beat": "P1", "seconds": "4-14", "spoken": "First, notice the thought without fighting it. Second, write it down for tomorrow.", "visual": "Speaker", "onscreen": "Notice. Write it down."},
+  {"beat": "P2", "seconds": "14-22", "spoken": "Third, breathe slowly. Breathe in for four, and out for six.", "visual": "Speaker", "onscreen": "In four, out six"},
+  {"beat": "C", "seconds": "22-28", "spoken": "Comment SLEEP and I will send you my free guide.", "visual": "Speaker", "onscreen": "Comment SLEEP"}
+ ],
+ "points": [
+  {"title": "Notice the thought", "spoken": "Notice the thought without fighting it."},
+  {"title": "Write it down", "spoken": "Write it down for tomorrow."},
+  {"title": "Breathe slowly", "spoken": "Breathe in for four, and out for six."},
+  {"title": "Most important", "spoken": "Be kind to yourself; a busy mind is common."}
+ ],
+ "retention_notes": "Open loop on the racing mind, closed by the three steps.",
+ "keyword": "SLEEP",
+ "guide_name": "Calmer nights",
+ "caption": {"first_line": "Comment SLEEP for my free guide", "body": "Three small steps for a calmer night.", "hashtags": ["#sleep", "#overthinking", "#mentalhealth"]},
+ "pinned_comment": "Comment SLEEP and I will send the guide.",
+ "dm_reply": "Here is your free guide.",
+ "filming_notes": "Calm tone, steady phone.",
+ "end_card": "Follow for calm tips",
+ "metric": "comments",
+ "honesty_notes": [],
+ "estimated_seconds": 28
+}
