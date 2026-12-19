@@ -80,6 +80,37 @@ class CoverMakeTests(unittest.TestCase):
         self.assertGreaterEqual(rows.min(), cover.SAFE[0])
         self.assertLessEqual(rows.max(), cover.SAFE[1], "inside the middle 4:5 the profile grid shows")
 
+    def test_the_handle_is_a_small_mark_in_the_safe_corner_only_on_a_designed_cover(self):
+        import cv2
+        import numpy as np
+        from video.reel.vibes import VIBES
+        pic = self.picture()
+        got = {}
+        for name, headline, handle in (("plain", "Small steps", ""), ("mark", "Small steps", "dr.meera"),
+                                       ("nohead", "", "dr.meera")):
+            d = self.tmp / name
+            d.mkdir()
+            got[name] = {k: cv2.imread(str(p)).astype(int) for k, p in
+                         cover.make(pic, headline, VIBES["noor"], d, handle).items()}
+        diff = np.abs(got["mark"]["cover"] - got["plain"]["cover"]).sum(axis=2) > 60
+        ys, xs = np.nonzero(diff)
+        self.assertTrue(len(ys), "the handle is drawn")
+        self.assertGreaterEqual(ys.min(), cover.SAFE[0], "inside the grid-safe area")
+        self.assertLess(ys.max(), cover.SAFE[0] + 140, "small, at the top")
+        self.assertLess(xs.max(), cover.IG[0] / 2, "in the left corner")
+        yt = np.abs(got["mark"]["cover_youtube"] - got["plain"]["cover_youtube"]).sum(axis=2) > 60
+        ys, xs = np.nonzero(yt)
+        self.assertGreaterEqual((ys.min(), xs.min()), (60, 60), "60 px from the edges")
+        plain = self.tmp / "p2"
+        plain.mkdir()
+        bare = cv2.imread(str(cover.make(pic, "", VIBES["noor"], plain)["cover"])).astype(int)
+        self.assertEqual(int(np.abs(got["nohead"]["cover"] - bare).max()), 0, "no mark on a plain picture")
+
+    def test_headlines_are_kept_short(self):
+        self.assertEqual(cover.short("  one two  three four five six seven eight nine ten eleven "),
+                         "one two three four five six seven eight nine")
+        self.assertLessEqual(len(cover.short("x" * 100)), cover.MAX_HEADLINE)
+
     def test_an_unreadable_upload_is_refused(self):
         from video.reel.vibes import VIBES
         bad = self.tmp / "bad.jpg"
@@ -272,6 +303,9 @@ class CoverApiTests(unittest.TestCase):
         self.assertEqual(r.status_code, 422)
         self.assertNotIn("9876543210", r.text)
         self.assertEqual(self.c.post(f"/v1/reels/{self.jid}/cover", json={"headline": "x" * 61}).status_code, 422)
+        r = self.c.post(f"/v1/reels/{self.jid}/cover", json={"headline": "a b c d e f g h i j"})
+        self.assertEqual(r.status_code, 422, "at most 9 words on a cover")
+        self.assertIn("9 words", r.json()["detail"]["message"])
 
     def test_a_new_cover_is_queued_and_the_worker_woken(self):
         self.finish()

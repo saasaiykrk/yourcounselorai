@@ -301,7 +301,17 @@ void main() {
 
     await tester.ensureVisible(find.byKey(const ValueKey('rs-moment-2')));
     await tester.tap(find.byKey(const ValueKey('rs-moment-2')));
+    await tester.enterText(
+      find.byKey(const ValueKey('rs-cover-headline')),
+      'one two three four five six seven eight nine ten',
+    );
+    await tester.pump();
+    expect(find.textContaining('Too long: 10 words'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-cover-make')));
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('rs-cover-make'))).onPressed, isNull);
     await tester.enterText(find.byKey(const ValueKey('rs-cover-headline')), 'Sleep better tonight');
+    await tester.pump();
+    expect(find.textContaining('3 words · 4 or 5 read best'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('rs-cover-first')));
     await tester.tap(find.byKey(const ValueKey('rs-cover-first')));
     await tester.pump();

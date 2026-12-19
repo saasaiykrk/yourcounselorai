@@ -24,7 +24,7 @@ from .captions import STYLES as CAPTION_STYLES
 from .vibes import VIBES
 from .layout import FRAMINGS, SHAPES
 from .pipeline import MODES, STEPS
-from .cover import MAX_HEADLINE
+from .cover import MAX_HEADLINE, MAX_WORDS
 from .storage import MAX_UPLOAD_BYTES, VIDEO_TYPES
 from .transcribe import Word
 
@@ -273,6 +273,9 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
     def reel_cover(job_id: uuid.UUID, body: CoverIn, c: dict = Depends(verified_clinician)):
         job = _done_job(job_id, c)
         headline = " ".join(body.headline.split())
+        if len(headline.split()) > MAX_WORDS:
+            raise HTTPException(422, {"error": "cover_headline", "message": f"Please keep the headline to {MAX_WORDS} "
+                                      "words or fewer (4 or 5 read best at thumbnail size)."})
         problem = headline_problem(headline)
         if problem:                    # {"error", "message"}: the app shows the message as it is
             raise HTTPException(422, {"error": "cover_headline", "message": problem})

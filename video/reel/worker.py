@@ -131,8 +131,8 @@ def process_cover(jobs, storage, work_root: str | Path | None = None, *, brand_f
     upload = bool(req.get("upload"))
     try:
         _, vibe = preset_for(opts.get("preset", "clean_expert"))
+        brand = brand_for(job["clinician_id"])[0] if brand_for else Brand()
         if opts.get("custom_colours") and brand_for:
-            brand, _ = brand_for(job["clinician_id"])
             vibe = replace(vibe, primary=brand.primary, accent=brand.accent)
         frame = None
         if upload:
@@ -145,7 +145,7 @@ def process_cover(jobs, storage, work_root: str | Path | None = None, *, brand_f
             src = storage.get(job["source_key"], work / "source")
             pic = cover_kit.grab(src, cands[frame]["src"] if frame is not None else 0.5, work / "pic.jpg")
         try:
-            made = cover_kit.make(pic, req.get("headline") or "", vibe, work)
+            made = cover_kit.make(pic, req.get("headline") or "", vibe, work, opts.get("handle") or brand.handle)
         except ValueError:
             if upload:
                 jobs.cover_failed(jid, req["rid"], UPLOAD_ERROR)
@@ -159,7 +159,7 @@ def process_cover(jobs, storage, work_root: str | Path | None = None, *, brand_f
             outputs[name] = key
         _first_frame(storage, job, prefix, made, work, bool(req.get("first_frame")))
         ok = jobs.cover_done(jid, req["rid"], outputs, {
-            "headline": " ".join((req.get("headline") or "").split())[:cover_kit.MAX_HEADLINE],
+            "headline": cover_kit.short(req.get("headline") or ""),
             "source": "upload" if upload else ("design" if req.get("headline") else "frame"), "frame": frame,
             "first_frame": bool(req.get("first_frame")), "version": int(info.get("version", 1)) + 1})
         if not ok:                     # saved or deleted meanwhile: leave no files behind

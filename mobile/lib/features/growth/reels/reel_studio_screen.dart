@@ -1260,6 +1260,8 @@ class _CoverCardState extends ConsumerState<_CoverCard> {
 
   ReelCover get _cover => widget.job.cover ?? const ReelCover();
 
+  static int _words(String t) => t.trim().isEmpty ? 0 : t.trim().split(RegExp(r'\s+')).length;
+
   @override
   void initState() {
     super.initState();
@@ -1349,7 +1351,7 @@ class _CoverCardState extends ConsumerState<_CoverCard> {
     final d = widget.job.downloads;
     final pending = c.pending;
     final error = _error ?? c.error;
-    final canMake = !_busy && !pending && (_picture == null || _noClient);
+    final canMake = !_busy && !pending && (_picture == null || _noClient) && _words(_headline.text) <= 9;
     return Container(
       key: const ValueKey('rs-cover-card'),
       margin: const EdgeInsets.only(top: 12),
@@ -1402,9 +1404,14 @@ class _CoverCardState extends ConsumerState<_CoverCard> {
                 controller: _headline,
                 maxLength: 60,
                 enabled: !pending,
-                decoration: const InputDecoration(
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
                   labelText: 'Headline on the cover',
-                  helperText: 'From your script. Leave it empty for just the picture.',
+                  helperMaxLines: 3,
+                  helperText: _words(_headline.text) > 9
+                      ? 'Too long: ${_words(_headline.text)} words (9 at most; 4 or 5 read best).'
+                      : '${_words(_headline.text)} words · 4 or 5 read best. Describe the situation, not the viewer '
+                            '("3 signs of burnout", not "Are you burnt out?"). Empty: just the picture.',
                 ),
               ),
               const SizedBox(height: 8),

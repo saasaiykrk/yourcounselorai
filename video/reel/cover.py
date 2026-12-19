@@ -24,6 +24,8 @@ SAFE = (285, 1635)                 # the middle 4:5 of a 1080×1920 cover: what 
 THUMB = (270, 480)
 FIRST_FRAME = 0.5                  # seconds the cover shows at the start of the reel (when chosen)
 MAX_HEADLINE = 60
+MAX_WORDS = 9                      # total words on a cover; 4-5 read best at thumbnail size
+HANDLE_SIZE = (44, 40)             # Instagram, YouTube: the smallest text on a cover
 HEAVY = {"Poppins": "Poppins ExtraBold"}   # cover headlines use the heaviest cut we ship
 
 
@@ -133,32 +135,46 @@ def _font(v: Vibe, text: str) -> str:
     return HEAVY.get(v.font, v.font)
 
 
-def _draw_text(img_path: Path, out: Path, size: tuple[int, int], style: str, text: str) -> Path:
-    """Draw one headline (an ASS style line) on a picture with libass."""
+def _draw_text(img_path: Path, out: Path, size: tuple[int, int], lines: list[tuple[str, str]]) -> Path:
+    """Draw text with libass: each line is (an ASS style line named after its own key, text)."""
     w, h = size
     ass = out.with_suffix(".ass")
     ass.write_text("\n".join([
-        "[Script Info]", "ScriptType: v4.00+", "YCbCr Matrix: None", f"PlayResX: {w}", f"PlayResY: {h}", "WrapStyle: 0", "",
-        "[V4+ Styles]",
+        "[Script Info]", "ScriptType: v4.00+", "YCbCr Matrix: None", f"PlayResX: {w}", f"PlayResY: {h}",
+        "WrapStyle: 0", "", "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "
         "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, "
         "MarginR, MarginV, Encoding",
-        style, "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-        f"Dialogue: 0,0:00:00.00,0:00:05.00,H,,0,0,0,,{_ass_text(text)}", ""]), encoding="utf-8")
+        *[st for st, _ in lines], "", "[Events]",
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+        *[f"Dialogue: 0,0:00:00.00,0:00:05.00,{st.split(',')[0].split(': ')[1]},,0,0,0,,{_ass_text(t)}"
+          for st, t in lines], ""]), encoding="utf-8")
     run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(img_path), "-vf",
-         f"format=rgb24,ass=filename='{_escape_filter_path(ass)}':fontsdir='{_escape_filter_path(FONTS)}'", "-frames:v", "1",
-         "-q:v", "2", str(out)])
+         f"format=rgb24,ass=filename='{_escape_filter_path(ass)}':fontsdir='{_escape_filter_path(FONTS)}'",
+         "-frames:v", "1", "-q:v", "2", str(out)])
     ass.unlink(missing_ok=True)
     return out
 
 
-def _size_for(text: str, sizes: tuple[int, int, int]) -> int:
+def _size_for(text: str, sizes: tuple[int, int, int, int]) -> int:
+    """Big type: shorter headlines get bigger (Instagram 130-200 px on 1080 wide, never smaller)."""
     n = len(text)
-    return sizes[0] if n <= 24 else sizes[1] if n <= 42 else sizes[2]
+    return sizes[0] if n <= 12 else sizes[1] if n <= 22 else sizes[2] if n <= 36 else sizes[3]
 
 
-def instagram(img, face, headline: str, v: Vibe, out: Path) -> Path:
-    """1080×1920: the picture full-bleed, a soft shade at the bottom, the headline in a label inside the 4:5 area."""
+def short(headline: str) -> str:
+    """At most MAX_WORDS words and MAX_HEADLINE characters, spaces tidied."""
+    return " ".join(" ".join((headline or "").split()[:MAX_WORDS])[:MAX_HEADLINE].split())
+
+
+def _handle(handle: str) -> str:
+    h = (handle or "").strip().lstrip("@")
+    return f"@{h}" if h else ""
+
+
+def instagram(img, face, headline: str, v: Vibe, out: Path, handle: str = "") -> Path:
+    """1080×1920: the picture full-bleed, a soft shade at the bottom, the headline in a label inside the 4:5 area,
+    the counsellor's handle small in the top corner of that area."""
     import cv2
     import numpy as np
     w, h = IG
@@ -174,16 +190,21 @@ def instagram(img, face, headline: str, v: Vibe, out: Path) -> Path:
         return out
     label = v.accent
     ink = max(("FFFFFF", "111111"), key=lambda c: contrast(c, label))
-    size = _size_for(headline, (132, 112, 94))
-    style = (f"Style: H,{_font(v, headline)},{size},{_bgr(ink)},{_bgr(ink)},{_bgr(label)},{_bgr(label)},1,0,0,0,"
-             f"100,100,0,0,3,{size // 4},0,2,90,90,{h - SAFE[1] + 70},1")
-    _draw_text(base, out, IG, style, headline)
+    size = _size_for(headline, (200, 168, 144, 130))
+    lines = [(f"Style: H,{_font(v, headline)},{size},{_bgr(ink)},{_bgr(ink)},{_bgr(label)},{_bgr(label)},1,0,0,0,"
+              f"100,100,0,0,3,{size // 9},0,2,90,90,{h - SAFE[1] + 70},1", headline)]
+    if _handle(handle):
+        lines.append((f"Style: M,{HEAVY.get(v.font, v.font)},{HANDLE_SIZE[0]},{_bgr('FFFFFF')},"
+                      f"{_bgr('FFFFFF')},{_bgr('000000', 0x40)},{_bgr('000000', 0x80)},1,0,0,0,100,100,0,0,1,3,2,7,"
+                      f"90,90,{SAFE[0] + 40},1", _handle(handle)))
+    _draw_text(base, out, IG, lines)
     base.unlink(missing_ok=True)
     return out
 
 
-def youtube(img, face, headline: str, v: Vibe, out: Path) -> Path:
-    """1280×720. With a headline: the vibe's background on the left with the headline, the picture on the right.
+def youtube(img, face, headline: str, v: Vibe, out: Path, handle: str = "") -> Path:
+    """1280×720. With a headline: the vibe's background on the left with the headline and handle, the picture on the
+    right (text stays 60 px from the edges and out of the bottom-right corner, where YouTube shows the time).
     Without: the picture over a blurred copy of itself, nothing cut off."""
     import cv2
     import numpy as np
@@ -197,13 +218,17 @@ def youtube(img, face, headline: str, v: Vibe, out: Path) -> Path:
         region = canvas[:, w - pw:]
         canvas[:, w - pw:] = region * (1 - feather) + pic * feather
         bar = np.array([int(v.accent[4:6], 16), int(v.accent[2:4], 16), int(v.accent[0:2], 16)], np.float32)
-        canvas[int(h * 0.22):int(h * 0.78), 34:44] = bar
+        canvas[int(h * 0.22):int(h * 0.78), 60:70] = bar
         cv2.imwrite(str(base), np.clip(canvas, 0, 255).astype(np.uint8))
         ink = max((v.text, "FFFFFF", "111111"), key=lambda c: contrast(c, v.bg[0]))
-        size = _size_for(headline, (104, 88, 72))
-        style = (f"Style: H,{_font(v, headline)},{size},{_bgr(ink)},{_bgr(ink)},{_bgr('000000', 0xC0)},"
-                 f"{_bgr('000000', 0xFF)},1,0,0,0,100,100,0,0,1,0,0,4,70,{pw - 20},0,1")
-        _draw_text(base, out, YT, style, headline)
+        size = _size_for(headline, (120, 100, 84, 72))
+        lines = [(f"Style: H,{_font(v, headline)},{size},{_bgr(ink)},{_bgr(ink)},{_bgr('000000', 0xC0)},"
+                  f"{_bgr('000000', 0xFF)},1,0,0,0,100,100,0,0,1,0,0,4,96,{pw - 20},0,1", headline)]
+        if _handle(handle):
+            lines.append((f"Style: M,{HEAVY.get(v.font, v.font)},{HANDLE_SIZE[1]},{_bgr(ink)},{_bgr(ink)},"
+                          f"{_bgr('000000', 0xFF)},{_bgr('000000', 0xFF)},1,0,0,0,100,100,0,0,1,0,0,7,96,{pw},60,1",
+                          _handle(handle)))
+        _draw_text(base, out, YT, lines)
     else:
         back = cv2.GaussianBlur(fill(img, w, h, face), (0, 0), 28).astype(np.float32) * 0.6
         ih, iw = img.shape[:2]
@@ -218,16 +243,17 @@ def youtube(img, face, headline: str, v: Vibe, out: Path) -> Path:
     return out
 
 
-def make(picture: Path, headline: str, v: Vibe, out_dir: Path) -> dict:
-    """Both covers from one picture (a frame or an upload). Returns {"cover": path, "cover_youtube": path}."""
+def make(picture: Path, headline: str, v: Vibe, out_dir: Path, handle: str = "") -> dict:
+    """Both covers from one picture (a frame or an upload). Returns {"cover": path, "cover_youtube": path}.
+    The handle is shown only on a designed cover (with a headline)."""
     import cv2
     img = cv2.imread(str(picture), cv2.IMREAD_COLOR)
     if img is None or min(img.shape[:2]) < 64:
         raise ValueError("unreadable picture")
-    headline = " ".join((headline or "").split())[:MAX_HEADLINE]
+    headline = short(headline)
     face = face_of(img)
-    return {"cover": instagram(img, face, headline, v, out_dir / "cover.jpg"),
-            "cover_youtube": youtube(img, face, headline, v, out_dir / "cover_youtube.jpg")}
+    return {"cover": instagram(img, face, headline, v, out_dir / "cover.jpg", handle),
+            "cover_youtube": youtube(img, face, headline, v, out_dir / "cover_youtube.jpg", handle)}
 
 
 def thumbs(src: Path, cands: list[dict], out_dir: Path) -> list[Path]:

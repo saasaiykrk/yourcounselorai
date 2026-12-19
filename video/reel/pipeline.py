@@ -62,16 +62,17 @@ def caption_look(name: str | captions.CaptionStyle, v: vibes.Vibe, on_stage: boo
     return replace(st, colour=v.text, outline_colour="000000")
 
 
-def default_cover(src: Path, keeps: list[tuple[float, float]], headline: str, vibe, job: Path) -> dict:
+def default_cover(src: Path, keeps: list[tuple[float, float]], headline: str, vibe, job: Path,
+                  handle: str = "") -> dict:
     """The designed cover (the best moment of the speaker + the headline, both sizes) and the moments to pick from
     (cand_XX.jpg). Returns report["cover"]: what the app shows and what a new cover is made from."""
     cands = cover_kit.candidates(src, keeps, job)
     i = cover_kit.best(cands)
     pic = cover_kit.grab(src, cands[i]["src"] if cands else 0.5, job / "cover_src.jpg")
-    cover_kit.make(pic, headline, vibe, job)
+    cover_kit.make(pic, headline, vibe, job, handle)
     pic.unlink(missing_ok=True)
     cover_kit.thumbs(src, cands, job)
-    return {"headline": headline, "source": "design", "frame": i, "best": i, "first_frame": False, "version": 1,
+    return {"headline": cover_kit.short(headline), "source": "design", "frame": i, "best": i, "first_frame": False, "version": 1,
             "candidates": [{"at": c["at"], "src": c["src"]} for c in cands]}
 
 
@@ -203,7 +204,8 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
     render.small_copy(final, job / "reel_720.mp4")
     headline = editing.topic if editing.topic and (guard is None or guard({"on_screen": editing.topic})) else ""
     try:
-        report["cover"] = default_cover(src, edl.keeps(), headline, vibe, job)
+        report["cover"] = default_cover(src, edl.keeps(), headline, vibe, job,
+                                        (end_card or {}).get("handle") or b0.handle)
     except Exception as e:                            # a cover problem never costs the reel: the old frame grab
         LOG.warning("designed cover skipped: %s", type(e).__name__)
         hook = next((g for g in items if g["component"] in ("title", "question")), None)
