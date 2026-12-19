@@ -18,6 +18,7 @@ class Me {
     this.mobile,
     this.unlocked,
     this.growth = false,
+    this.consentVersion,
   });
 
   factory Me.fromJson(Map<String, dynamic> json) => Me(
@@ -34,6 +35,7 @@ class Me {
     age: (json['age_at_registration'] as num?)?.toInt(),
     registrationNumber: json['registration_number'] as String?,
     mobile: json['mobile'] as String?,
+    consentVersion: json['consent_version'] as String?,
     unlocked: (json['features'] as Map?)?['unlocked'] is List
         ? {for (final f in (json['features'] as Map)['unlocked'] as List) '$f'}
         : null,
@@ -41,6 +43,9 @@ class Me {
 
   /// none (no profile yet) · pending · verified · rejected
   final String verificationStatus;
+
+  /// The version of the Clinician Terms and DPA last accepted (null in preview).
+  final String? consentVersion;
 
   /// L1 / L2 / L3, set only by an admin after checking the register.
   final String? level;

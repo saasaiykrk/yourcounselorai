@@ -68,7 +68,8 @@ class GrowthCreditsCard extends ConsumerWidget {
             if (!credits.locked && offer != null) ...[
               const SizedBox(height: 6),
               Text(
-                'One credit = one new script with its free guide, or one AI remake. Valid ${offer.validity}.',
+                'One credit = one new script with its free guide, or one AI remake. Valid ${offer.validity}. '
+                'Prices follow AI service costs and may change for new purchases (see Clinician Terms).',
                 style: AppText.caption,
               ),
             ],

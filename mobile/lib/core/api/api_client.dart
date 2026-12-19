@@ -35,6 +35,9 @@ class ApiClient {
 
   Future<Me> me() async => Me.fromJson(await _send('GET', '/v1/me'));
 
+  /// Updated terms accepted (asked once when [AppConfig.consentVersion] changes).
+  Future<void> acceptTerms(String version) => _send('POST', '/v1/me/consent', body: {'consent_version': version});
+
   Future<void> submitProfile(ProfileSubmission profile) => _send('POST', '/v1/profile', body: profile.toJson());
 
   /// Create account, before the email code (no sign-in yet): the server keeps the details and makes them

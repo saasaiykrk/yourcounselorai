@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config.dart';
 import '../../core/providers.dart';
 import '../history/history_screen.dart';
 
@@ -23,12 +24,53 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
+  bool _termsAsked = false;
+
   @override
   void initState() {
     super.initState();
+    // Updated terms (e.g. prices follow AI costs): asked once, recorded on the server.
+    ref.listenManual(meProvider, (_, next) {
+      final me = next.asData?.value;
+      if (_termsAsked || me == null || me.verificationStatus != 'verified') return;
+      if (me.consentVersion == null || me.consentVersion == AppConfig.consentVersion) return;
+      _termsAsked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _askTerms());
+    }, fireImmediately: true);
     // Load the calendar in the background as soon as the home screen opens (after the plan check), so
     // the Calendar tab is ready when tapped. Listening keeps it loaded; errors show on the tab itself.
     ref.listenManual(calendarHomeProvider, (_, _) {});
+  }
+
+  Future<void> _askTerms() async {
+    if (!mounted) return;
+    final agreed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        title: const Text("We've updated our terms"),
+        content: const Text(
+          'Prices and credits follow the cost of the AI and video services we use (they charge by usage). '
+          'If those providers change their prices, our prices, credits or what a credit covers may change for '
+          'new purchases. Credits you already bought keep their terms. The price is always shown before you pay.',
+        ),
+        actions: [
+          TextButton(onPressed: () => context.push('/terms'), child: const Text('Read the Clinician Terms')),
+          FilledButton(
+            key: const ValueKey('terms-agree'),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('I agree'),
+          ),
+        ],
+      ),
+    );
+    if (agreed != true) return;
+    try {
+      await ref.read(acceptTermsProvider)(AppConfig.consentVersion);
+      ref.invalidate(meProvider);
+    } on Object {
+      _termsAsked = false; // asked again next time
+    }
   }
 
   void _go(int i) {

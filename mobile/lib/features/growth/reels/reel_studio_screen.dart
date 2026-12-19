@@ -302,7 +302,8 @@ class _CreditsBoxState extends State<_CreditsBox> {
             const SizedBox(height: 4),
             Text(
               'Each Complete reel = one script with its free guide + one AI-edited reel. '
-              '${formatMoney(offer.price, offer.currency)} each, valid ${offer.days} days.',
+              '${formatMoney(offer.price, offer.currency)} each, valid ${offer.days} days. Prices follow AI '
+              'service costs and may change for new purchases (see Clinician Terms).',
               style: AppText.caption,
             ),
             const SizedBox(height: 8),
