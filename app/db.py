@@ -93,6 +93,13 @@ def delete_account(cid) -> str:
     return "deleted"
 
 
+def record_consent(cid, version: str) -> bool:
+    """The clinician accepted the current Clinician Terms and Data Processing Agreement (re-asked when they change)."""
+    with _conn() as c:
+        return c.execute("update clinicians set consent_version=%s, consent_at=now() where id=%s returning id",
+                         (version, str(cid))).fetchone() is not None
+
+
 def get_clinician(cid) -> dict | None:
     with _conn() as c:
         return c.execute("select * from clinicians where id=%s", (str(cid),)).fetchone()

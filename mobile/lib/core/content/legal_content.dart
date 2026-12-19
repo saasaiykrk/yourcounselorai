@@ -121,6 +121,15 @@ const kTermsDoc = InfoDoc(
       'There is a daily limit on consults per clinician.',
       'Features may change, and the service may be paused or withdrawn.',
     ]),
+    InfoSection('Prices and credits', [
+      'Plans, credits and Complete reels are priced from what the AI and video services behind them cost us: '
+          'the AI models (for example Google Gemini) charge by usage, and editing, storage and payments '
+          'add their own costs.',
+      'If those providers change their prices or terms, our prices, the number of credits, or what a credit '
+          'covers may change. Any change applies to new purchases; credits you already bought keep their terms '
+          'until they expire.',
+      'The current price is always shown before you pay.',
+    ]),
   ],
 );
 

@@ -404,6 +404,20 @@ def healthz(request: Request, format: str | None = Query(None, pattern="^(json|h
                         headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
 
 
+class ConsentIn(BaseModel):
+    consent_version: str = Field(min_length=1, max_length=20, pattern=r"^[A-Za-z0-9._-]+$")
+
+
+@app.post("/v1/me/consent")
+def me_consent(body: ConsentIn, user: dict = Depends(current_user)):
+    """Updated terms accepted in the app (the pricing clause and later changes): recorded with the time."""
+    if CFG.dev_mode and user["id"] == "dev-clinician":
+        return {"consent_version": body.consent_version}
+    if not db.record_consent(user["id"], body.consent_version):
+        raise HTTPException(404, "no registration yet")
+    return {"consent_version": body.consent_version}
+
+
 @app.get("/v1/me")
 def me(user: dict = Depends(current_user)):
     features = {"consultation": CFG.consultation_enabled, "billing": BILLING.enabled(), "growth": _growth_on()}

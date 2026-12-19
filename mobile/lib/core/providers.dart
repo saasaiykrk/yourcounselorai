@@ -70,6 +70,12 @@ final adminRepositoryProvider = Provider<AdminRepository>(
 /// The signed-in clinician's profile and verified level. Re-read with `ref.invalidate(meProvider)`.
 final meProvider = FutureProvider.autoDispose<Me>((ref) => ref.watch(profileRepositoryProvider).me());
 
+/// Records that the clinician accepted updated terms (POST /v1/me/consent).
+final acceptTermsProvider = Provider<Future<void> Function(String version)>(
+  (ref) =>
+      (version) => ref.read(apiClientProvider).acceptTerms(version),
+);
+
 // --- plans, payments and the own Anthropic key ------------------------------------------------
 
 final billingRepositoryProvider = Provider<BillingRepository>(
