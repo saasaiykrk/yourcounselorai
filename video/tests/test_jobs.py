@@ -113,6 +113,37 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(self.j.get(job["id"])["status"], "expired")
 
 
+    def test_spelling_check_then_edit_with_corrections(self):
+        job = self.j.create(CID, "edited", {"review": True})
+        p = self.s.path(job["source_key"])
+        p.parent.mkdir(parents=True)
+        make_clip(p.with_suffix(".mp4"), SPEECH, 8.0)
+        p.with_suffix(".mp4").rename(p)
+        self.j.queue(job["id"], CID)
+        process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp)
+        waiting = self.j.get(job["id"])
+        self.assertEqual((waiting["status"], waiting["step"]), ("awaiting_review", "review"))
+        self.assertIsNone(self.j.claim(), "waits for the counsellor (up to 10 minutes)")
+        self.assertTrue(self.j.approve(job["id"], CID, {"7": "personne"}))
+        process_one(self.j, self.s, FakeTranscriber([]), self.tmp)      # transcript reused, not re-heard
+        done = self.j.get(job["id"])
+        self.assertEqual(done["status"], "done", done["error"])
+        self.s.get(f"{job['source_key'].rsplit('/', 1)[0]}/transcript.json", self.tmp / "t.json")
+        texts = [w["text"] for w in __import__("json").loads((self.tmp / "t.json").read_text())]
+        self.assertIn("personne", texts, "the correction is used in captions")
+
+    def test_spelling_check_continues_by_itself(self):
+        job = self.j.create(CID, "edited", {"review": True})
+        self.j._rows[job["id"]].update(status="awaiting_review")
+        self.j._rows[job["id"]]["updated_at"] -= jobs_mod.REVIEW_TIMEOUT + timedelta(seconds=5)
+        got = self.j.claim()
+        self.assertEqual(got["id"], job["id"])
+        self.assertTrue(got["options"]["reviewed"])
+
+    def test_files_live_24_hours(self):
+        self.assertEqual(jobs_mod.RETENTION, timedelta(hours=24))
+
+
 class StorageTests(unittest.TestCase):
     def test_keys_cannot_escape_the_folder(self):
         s = LocalStorage("/tmp/x")
@@ -174,6 +205,31 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.c.get(f"/v1/reels/{jid}").status_code, 404)
         self.assertEqual(self.c.get("/v1/reels/not-a-uuid").status_code, 422)
 
+    def test_options_are_checked(self):
+        for bad in ({"shape": "2:1"}, {"preset": "nope"}, {"intensity": "max"}, {"spellings": ["x" * 41]},
+                    {"music": "rock"}, {"framing": "wide"}):
+            self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": bad}).status_code, 422, bad)
+        ok = {"shape": "9:16", "preset": "calm_counsellor", "intensity": "natural", "spellings": ["Meera"], "music": "off",
+              "script": "Hello"}
+        self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": ok}).status_code, 200)
+
+    def test_spelling_check_endpoints_and_done(self):
+        jid = self.c.post("/v1/reels", json=self.body).json()["id"]
+        self.assertEqual(self.c.get(f"/v1/reels/{jid}/transcript").status_code, 409, "not ready yet")
+        self.assertEqual(self.c.post(f"/v1/reels/{jid}/transcript", json={}).status_code, 409)
+        job = self.j.get(jid)
+        prefix = job["source_key"].rsplit("/", 1)[0]
+        (self.tmp / prefix).mkdir(parents=True)
+        (self.tmp / prefix / "transcript.json").write_text('[{"text": "Hi", "start": 0.1, "end": 0.3, "prob": 1}]')
+        self.j._rows[jid]["status"] = "awaiting_review"
+        self.assertEqual(self.c.get(f"/v1/reels/{jid}/transcript").json()["words"][0]["text"], "Hi")
+        r = self.c.post(f"/v1/reels/{jid}/transcript", json={"corrections": {"0": "Hello", "x": "bad"}})
+        self.assertEqual(r.json()["status"], "queued")
+        self.assertEqual(self.j.get(jid)["options"]["corrections"], {"0": "Hello"})
+        self.assertEqual(self.c.post(f"/v1/reels/{jid}/done").status_code, 200)
+        self.assertFalse((self.tmp / prefix).exists(), "files deleted on Done")
+        self.assertEqual(self.j.get(jid)["status"], "expired")
+
     def test_at_most_three_reels_in_progress(self):
         for _ in range(3):
             self.assertEqual(self.c.post("/v1/reels", json=self.body).status_code, 200)
@@ -206,6 +262,13 @@ class DbJobsTests(unittest.TestCase):
             j.fail(got["id"], "x", retry=False)
             got = j.claim()
         self.assertEqual(got["attempts"], 1)
+        j.await_review(job["id"])
+        self.assertTrue(j.approve(job["id"], cid, {"0": "Hello"}))
+        got = j.claim()
+        while got and str(got["id"]) != str(job["id"]):
+            j.fail(got["id"], "x", retry=False)
+            got = j.claim()
+        self.assertEqual(got["options"]["corrections"], {"0": "Hello"})
         j.step(job["id"], "render")
         j.finish(job["id"], {"seconds": 1}, {"cover": "k"})
         done = j.get(job["id"], cid)

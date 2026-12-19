@@ -3,3 +3,4 @@
 faster-whisper==1.2.1   # MIT; Whisper weights MIT
 requests>=2.31          # model download helper
 google-cloud-storage>=2.18,<4   # Apache-2.0; private bucket + signed URLs (not yet run against a real bucket)
+opencv-python-headless==4.10.0.84   # Apache-2.0; face position, sharpness, brightness (bundled face model, no download)

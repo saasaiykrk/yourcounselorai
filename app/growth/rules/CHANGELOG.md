@@ -1,5 +1,12 @@
 # growth-studio — change log
 
+## reel-editor 1.0 — 19 December 2026
+**Approved by:** the owner (Fabeminds): AI Reel Studio, "every video, recorded or uploaded, edited in a professional
+way", 9+ on every parameter, and never invented claims (Yebook audit, video/docs/YEEBOOK_WORKFLOW_AUDIT.md).
+**New:** `skills/reel-editor.md` and `schemas/reel-plan.schema.json`: the AI editor picks emphasis words, graphics
+and the post caption from the counsellor's own spoken words (validated in video/reel/brain.py; Ethics Guard on all
+text).
+
 ## guide-engine 3.0.1 — 14 December 2026
 **Fixed:** a guide in another language than its script (e.g. a Hindi guide for an English script) carries the same
 4 points translated; the server no longer requires the English titles word for word (found by the end-to-end check).

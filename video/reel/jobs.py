@@ -1,4 +1,5 @@
-"""The reel job queue (migration 028). A job moves: awaiting_upload → queued → running → done | failed.
+"""The reel job queue (migration 028). A job moves: awaiting_upload → queued → running → done | failed, with an
+optional spelling check: running → awaiting_review → (corrections, or 10 minutes) → queued → running → done.
 A worker that dies mid-job is noticed (running for longer than STALE) and the job is tried again, at most
 MAX_ATTEMPTS times. Errors stored here are short messages safe to show the counsellor; no identifiers, no text."""
 from __future__ import annotations
@@ -10,7 +11,8 @@ from datetime import datetime, timedelta, timezone
 
 MAX_ATTEMPTS = 3
 STALE = timedelta(minutes=30)
-RETENTION = timedelta(days=7)
+RETENTION = timedelta(hours=24)        # owner: files live at most 24 hours (or until "Done")
+REVIEW_TIMEOUT = timedelta(minutes=10)  # the spelling check continues by itself after this
 COLS = ("id, clinician_id, status, mode, options, source_key, step, attempts, error, report, outputs, "
         "created_at, updated_at, expires_at")
 
@@ -64,12 +66,29 @@ class MemoryJobs:
         with self._lock:
             ready = [r for r in self._rows.values()
                      if r["attempts"] < MAX_ATTEMPTS and (r["status"] == "queued" or (
-                         r["status"] == "running" and r["claimed_at"] and now - r["claimed_at"] > STALE))]
+                         r["status"] == "running" and r["claimed_at"] and now - r["claimed_at"] > STALE))
+                     or (r["status"] == "awaiting_review" and now - r["updated_at"] > REVIEW_TIMEOUT)]
             if not ready:
                 return None
             r = min(ready, key=lambda r: r["created_at"])
+            if r["status"] == "awaiting_review":           # no answer in time: continue as heard
+                r["options"] = {**r["options"], "reviewed": True}
+                r["attempts"] = 0
             r.update(status="running", attempts=r["attempts"] + 1, claimed_at=now, updated_at=now, error=None)
             return dict(r)
+
+    def await_review(self, jid) -> None:
+        with self._lock:
+            self._rows[str(jid)].update(status="awaiting_review", step="review", attempts=0, updated_at=_now())
+
+    def approve(self, jid, cid, corrections: dict) -> bool:
+        with self._lock:
+            r = self._rows.get(str(jid))
+            if not r or r["clinician_id"] != str(cid) or r["status"] != "awaiting_review":
+                return False
+            r.update(status="queued", options={**r["options"], "reviewed": True, "corrections": corrections},
+                     updated_at=_now())
+            return True
 
     def step(self, jid, step: str) -> None:
         with self._lock:
@@ -136,13 +155,31 @@ class DbJobs:
 
     def claim(self) -> dict | None:
         with self._conn() as c, c.transaction():
-            return c.execute(f"""update reel_jobs set status='running', attempts=attempts+1, claimed_at=now(),
+            return c.execute(f"""update reel_jobs set status='running', claimed_at=now(),
                                    updated_at=now(), error=null
+                                   , attempts = case when status='awaiting_review' then 1 else attempts + 1 end
+                                   , options = case when status='awaiting_review'
+                                                    then options || '{{"reviewed": true}}'::jsonb else options end
                                  where id = (select id from reel_jobs
-                                             where attempts < %s and (status='queued' or (status='running'
-                                                   and claimed_at < now() - make_interval(secs => %s)))
+                                             where (attempts < %s and (status='queued' or (status='running'
+                                                   and claimed_at < now() - make_interval(secs => %s))))
+                                                or (status='awaiting_review'
+                                                    and updated_at < now() - make_interval(secs => %s))
                                              order by created_at limit 1 for update skip locked)
-                                 returning {COLS}""", (MAX_ATTEMPTS, STALE.total_seconds())).fetchone()
+                                 returning {COLS}""", (MAX_ATTEMPTS, STALE.total_seconds(),
+                                                       REVIEW_TIMEOUT.total_seconds())).fetchone()
+
+    def await_review(self, jid) -> None:
+        with self._conn() as c:
+            c.execute("""update reel_jobs set status='awaiting_review', step='review', attempts=0, updated_at=now()
+                         where id=%s""", (str(jid),))
+
+    def approve(self, jid, cid, corrections: dict) -> bool:
+        with self._conn() as c:
+            return c.execute("""update reel_jobs set status='queued', updated_at=now(),
+                                  options = options || jsonb_build_object('reviewed', true, 'corrections', %s::jsonb)
+                                where id=%s and clinician_id=%s and status='awaiting_review' returning id""",
+                             (json.dumps(corrections), str(jid), str(cid))).fetchone() is not None
 
     def step(self, jid, step: str) -> None:
         with self._conn() as c:

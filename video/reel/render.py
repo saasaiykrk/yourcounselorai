@@ -1,13 +1,16 @@
-"""Render the EDL: join the kept parts (tiny audio fades at every join, no clicks), make it 1080×1920,
-burn in captions, clean and level the voice to −14 LUFS (two passes), then 720p and a cover photo."""
+"""Render the EDL: join the kept parts (tiny audio fades at every join, no clicks), frame it for the chosen shape
+(layout.py), add subtle punch-ins, burn in captions and graphics, clean and level the voice to −14 LUFS, then a
+smaller copy and a cover photo."""
 from __future__ import annotations
 
 from pathlib import Path
 
 from .edl import EDL
+from .finishing import VOICE_POLISH, logo_overlay
+from .layout import Frame, Output, frame_filter
 from .media import Media, loudness, run, tool
 
-W, H, FPS = 1080, 1920, 30
+FPS = 30
 FADE = 0.012
 FONTS = Path(__file__).resolve().parents[2] / "app" / "growth" / "fonts"
 TARGET_LUFS, TARGET_TP, TARGET_LRA = -14.0, -1.5, 11.0
@@ -17,12 +20,21 @@ def _escape_filter_path(p: Path) -> str:
     return str(p).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
 
 
-def _cut_graph(keeps: list[tuple[float, float]], video: bool = True) -> str:
+def _cut_graph(keeps: list[tuple[float, float]], video: bool = True, zooms: list[float] | None = None,
+               centre: tuple[float, float] = (0.5, 0.4), size: tuple[int, int] | None = None) -> str:
+    """Trim and join. `zooms[i]` > 1 punches in on segment i (a jump-cut zoom), centred on the face."""
     parts = []
+    cx, cy = centre
     for i, (s, e) in enumerate(keeps):
         d = e - s
         if video:
-            parts.append(f"[0:v]trim=start={s:.3f}:end={e:.3f},setpts=PTS-STARTPTS[v{i}]")
+            z = (zooms or [1.0] * len(keeps))[i]
+            zoom = ""
+            if z > 1.001:
+                zoom = (f",scale=iw*{z:.3f}:ih*{z:.3f},crop=iw/{z:.3f}:ih/{z:.3f}:"
+                        f"(iw-ow)*{cx:.3f}:(ih-oh)*{cy:.3f}")
+            fit = f"scale={size[0]}:{size[1]}" if size else "scale=trunc(iw/2)*2:trunc(ih/2)*2"
+            parts.append(f"[0:v]trim=start={s:.3f}:end={e:.3f},setpts=PTS-STARTPTS{zoom},{fit},setsar=1[v{i}]")
         parts.append(f"[0:a]atrim=start={s:.3f}:end={e:.3f},asetpts=PTS-STARTPTS,"
                      f"afade=t=in:d={FADE},afade=t=out:st={max(0.0, d - FADE):.3f}:d={FADE}[a{i}]")
     if video:
@@ -34,26 +46,29 @@ def _cut_graph(keeps: list[tuple[float, float]], video: bool = True) -> str:
     return ";".join(parts)
 
 
-def _frame(m: Media) -> str:
-    """Vertical sources fill the frame; landscape ones sit over a soft, blurred copy of themselves."""
-    if m.vertical:
-        return (f"[vc]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,"
-                f"fps={FPS}[vf]")
-    return (f"[vc]split[bg][fg];[bg]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
-            f"gblur=sigma=40,eq=brightness=-0.12[bgb];[fg]scale={W}:-2[fgs];"
-            f"[bgb][fgs]overlay=0:(H-h)/2-{H // 10},setsar=1,fps={FPS}[vf]")
-
-
 VOICE = ("aresample=48000,highpass=f=80,lowpass=f=12000,afftdn=nf=-25,"
          "acompressor=threshold=0.125:ratio=3:attack=5:release=120:makeup=2,"
-         "alimiter=limit=0.5:attack=3:release=60:level=false")  # gentle compression, peaks capped at -6 dBFS
+         "alimiter=limit=0.5:attack=3:release=60:level=false,"  # gentle compression, peaks capped at -6 dBFS
+         + VOICE_POLISH)                                          # presence and de-essing (finishing.py)
 
 
-def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: Path) -> dict:
+def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: Path, output: Output,
+           frame: Frame, zooms: list[float] | None = None, hold: float = 0.0, colour: str = "",
+           logo: Path | None = None, music: Path | None = None,
+           sfx: list[tuple[float, Path]] | None = None) -> dict:
+    """`hold`: seconds to hold the last frame (with silence) after the speech, for the end card.
+    `colour`: an FFmpeg eq filter (finishing.colour_filter). `logo`: an image shown top-right. `music`: a bed as
+    long as the reel, ducked under the voice. `sfx`: (time in the edited reel, sound file) cues."""
     keeps = edl.keeps()
     if not keeps:
         raise ValueError("Nothing left to render")
-    graph = _cut_graph(keeps)
+    # Zoom centre in source coordinates: the face (crop mode maps it back through the crop).
+    if frame.mode == "crop":
+        centre = ((frame.crop_x + frame.face_cx * frame.crop_w) / m.width,
+                  (frame.crop_y + frame.face_cy * frame.crop_h) / m.height)
+    else:
+        centre = (frame.face_cx, 0.4)
+    graph = _cut_graph(keeps, zooms=zooms, centre=centre, size=(m.width // 2 * 2, m.height // 2 * 2))
     ff = tool("ffmpeg")
 
     # Pass 1: measure the edited, cleaned voice.
@@ -79,14 +94,50 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
         gain += TARGET_LUFS - got
     norm = f"volume={gain:.2f}dB,{limiter}"
 
-    video = graph + ";" + _frame(m)
+    extra_inputs: list[str] = []
+
+    def add_input(path: Path, loop: bool = False) -> int:
+        extra_inputs.extend((["-loop", "1"] if loop else []) + ["-i", str(path)])
+        return 1 + sum(1 for x in extra_inputs if x == "-i") - 1
+
+    video = graph + ";" + frame_filter(m, output, frame, FPS)
+    last = "vf"
+    if colour:
+        video += f";[{last}]{colour}[vcol]"
+        last = "vcol"
+    if hold > 0:                                   # hold the last frame for the end card
+        video += f";[{last}]tpad=stop_mode=clone:stop_duration={hold:.2f}[vh]"
+        last = "vh"
+    if logo is not None:
+        li = add_input(logo, loop=True)
+        video += f";[{li}:v]" + logo_overlay(output.w, output.h).replace("[LOGOBASE]", f"[{last}]") + ":shortest=1[vl]"
+        last = "vl"
     if captions_ass is not None:
-        video += (f";[vf]ass=filename='{_escape_filter_path(captions_ass)}':"
+        video += (f";[{last}]ass=filename='{_escape_filter_path(captions_ass)}':"
                   f"fontsdir='{_escape_filter_path(FONTS)}'[vo]")
     else:
-        video += ";[vf]null[vo]"
-    video += f";[ac]{VOICE},{norm}[ao]"
-    run([ff, "-v", "error", "-y", "-i", str(src), "-filter_complex", video, "-map", "[vo]", "-map", "[ao]",
+        video += f";[{last}]null[vo]"
+    pad = f",apad=pad_dur={hold:.2f}" if hold > 0 else ""
+    if music is None and not sfx:
+        video += f";[ac]{VOICE},{norm}{pad}[ao]"
+    else:
+        video += f";[ac]{VOICE},{norm}{pad}[voice]"
+        mix = ["[vmain]"]
+        if music is not None:
+            mi = add_input(music)
+            video += (f";[voice]asplit=2[vmain][vsc];[{mi}:a]aresample=48000[mus];"
+                      f"[mus][vsc]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=350[mduck]")
+            mix.append("[mduck]")
+        else:
+            video += ";[voice]anull[vmain]"
+        for k, (t, path) in enumerate(sfx or []):
+            si = add_input(path)
+            ms = int(t * 1000)
+            video += f";[{si}:a]aresample=48000,adelay={ms}|{ms},volume=0.4[s{k}]"
+            mix.append(f"[s{k}]")
+        video += (f";{''.join(mix)}amix=inputs={len(mix)}:normalize=0:duration=first,"
+                  f"alimiter=limit=0.71:level=false[ao]")
+    run([ff, "-v", "error", "-y", "-i", str(src), *extra_inputs, "-filter_complex", video, "-map", "[vo]", "-map", "[ao]",
          "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-profile:v", "high",
          "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart",
          str(out)])
@@ -105,7 +156,9 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
 
 
 def small_copy(src: Path, out: Path) -> Path:
-    run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(src), "-vf", "scale=720:1280", "-c:v", "libx264",
+    """Short side 720 px, same shape."""
+    run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(src), "-vf",
+         "scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)'", "-c:v", "libx264",
          "-preset", "veryfast", "-crf", "23", "-c:a", "copy", "-movflags", "+faststart", str(out)])
     return out
 
