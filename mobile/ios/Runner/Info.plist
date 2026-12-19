@@ -12,6 +12,8 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>To save your finished reel and its covers to your Photos, ready to post.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>To choose the photo shown on your booking page.</string>
 	<key>CFBundleDisplayName</key>

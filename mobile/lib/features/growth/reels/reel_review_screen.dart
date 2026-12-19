@@ -148,7 +148,11 @@ class _ReelReviewScreenState extends ConsumerState<ReelReviewScreen> {
     if (_unsaved && !await _save()) return;
     final path = _saved?.path;
     if (path == null || !mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ReelStudioScreen(initialPath: path)));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReelStudioScreen(initialPath: path, script: widget.script),
+      ),
+    );
   }
 
   Future<void> _share() async {

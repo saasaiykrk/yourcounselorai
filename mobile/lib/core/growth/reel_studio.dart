@@ -225,6 +225,7 @@ class ReelJob {
     this.warnings = const [],
     this.wordCheck,
     this.cover,
+    this.outputSize,
     this.toReview = 0,
     this.uploadUrl,
     this.uploadHeaders = const {},
@@ -250,6 +251,7 @@ class ReelJob {
             ]
           : null,
       cover: result['cover'] is Map ? ReelCover.fromJson((result['cover'] as Map).cast<String, dynamic>()) : null,
+      outputSize: result['output'] as String?,
       toReview: _int(result['to_review']),
       uploadUrl: upload?['url'] as String?,
       uploadHeaders: {for (final e in ((upload?['headers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
@@ -276,11 +278,21 @@ class ReelJob {
 
   /// The cover and the moments to choose from; null for reels made before covers could be chosen.
   final ReelCover? cover;
+
+  /// "1080x1920" (width x height of the finished reel).
+  final String? outputSize;
   final int toReview;
   final String? uploadUrl;
   final Map<String, String> uploadHeaders;
 
   bool get working => status == 'queued' || status == 'running';
+
+  /// Taller than wide (a Short on YouTube); true when unknown, as most reels are.
+  bool get vertical {
+    final p = (outputSize ?? '').split('x');
+    final w = p.length == 2 ? int.tryParse(p[0]) : null, h = p.length == 2 ? int.tryParse(p[1]) : null;
+    return w == null || h == null || h > w;
+  }
 }
 
 /// One sentence of what we heard (words [from]..[to]), for the spelling check.

@@ -4,11 +4,15 @@
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <!-- AI Reel Studio's Post kit saves the finished reel and covers to the gallery (only needed on Android 10 and
+         older; newer phones need no permission to add to the gallery). -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
     <application
         android:label="YourCounselor"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:name="${applicationName}"
+        android:requestLegacyExternalStorage="true"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
