@@ -2,6 +2,7 @@
 Run as its own Cloud Run service/job: python -m video.reel.worker. Logs carry job ids and step names only."""
 from __future__ import annotations
 
+import json
 import logging
 import os
 import shutil
@@ -10,7 +11,9 @@ import time
 from pathlib import Path
 
 from . import pipeline
-from .media import MediaError
+from .graphics import Brand
+from .media import MediaError, extract_audio, probe, validate
+from .transcribe import Word
 
 LOG = logging.getLogger("reel.worker")
 OUTPUTS = {"reel_1080": ("reel_1080.mp4", "video/mp4"), "reel_720": ("reel_720.mp4", "video/mp4"),
@@ -18,25 +21,53 @@ OUTPUTS = {"reel_1080": ("reel_1080.mp4", "video/mp4"), "reel_720": ("reel_720.m
 GENERIC = "Something went wrong while editing. We'll try again; if it keeps failing, please upload again."
 
 
-def process_one(jobs, storage, transcriber, work_root: str | Path | None = None) -> str | None:
-    """Edit one queued job. Returns its id, or None when the queue is empty."""
+def process_one(jobs, storage, transcriber, work_root: str | Path | None = None, *, ai=None, guard=None,
+                brand_for=None) -> str | None:
+    """Edit one queued job. Returns its id, or None when the queue is empty.
+    With options.review (the spelling check), the first pass only transcribes and waits for the counsellor;
+    the second pass reuses that transcript with their corrections. `brand_for(clinician_id)` gives (Brand, end-card
+    name); `ai` and `guard` go to the editor brain."""
     job = jobs.claim()
     if not job:
         return None
     jid = str(job["id"])
     work = Path(tempfile.mkdtemp(prefix="reel-", dir=work_root))
+    prefix = job["source_key"].rsplit("/", 1)[0]
+    opts = job.get("options") or {}
     try:
         src = storage.get(job["source_key"], work / "source")
-        opts = job.get("options") or {}
+        transcript_key = f"{prefix}/transcript.json"
+        if opts.get("review") and not opts.get("reviewed"):
+            jobs.step(jid, "transcribe")
+            m = probe(src)
+            validate(m)
+            audio = extract_audio(src, work / "speech.wav")
+            words = transcriber.words(str(audio), language=opts.get("language"))
+            (work / "transcript.json").write_text(json.dumps([w.to_json() for w in words], ensure_ascii=False))
+            storage.put(transcript_key, work / "transcript.json", "application/json")
+            jobs.await_review(jid)
+            LOG.info("reel %s waiting for the spelling check (%s words)", jid, len(words))
+            return jid
+        words = None
+        if storage.exists(transcript_key):
+            storage.get(transcript_key, work / "transcript.json")
+            words = [Word(**w) for w in json.loads((work / "transcript.json").read_text())]
+        brand, name = brand_for(job["clinician_id"]) if brand_for else (Brand(), "")
+        ask = opts.get("end_card", "follow")
+        end_card = None if ask == "none" else {"ask": ask, "handle": opts.get("handle") or brand.handle,
+                                                 "name": name or brand.name}
         report = pipeline.run(src, work / "job", transcriber, mode=job["mode"], language=opts.get("language"),
-                              on_step=lambda s: jobs.step(jid, s))
-        prefix = job["source_key"].rsplit("/", 1)[0]
+                              on_step=lambda s: jobs.step(jid, s), words=words, shape=opts.get("shape", "original"),
+                              preset=opts.get("preset", "clean_expert"), intensity=opts.get("intensity", "dynamic"),
+                              end_card=end_card, brand=brand, script=opts.get("script"),
+                              spellings=opts.get("spellings"), corrections=opts.get("corrections"), ai=ai,
+                              guard=guard)
         outputs = {}
-        for name, (fname, ctype) in OUTPUTS.items():
+        for name_, (fname, ctype) in OUTPUTS.items():
             key = f"{prefix}/{fname}"
             storage.put(key, work / "job" / fname, ctype)
-            outputs[name] = key
-        for extra in ("edl.json", "transcript.json"):
+            outputs[name_] = key
+        for extra in ("edl.json", "transcript.json", "plan.json"):
             storage.put(f"{prefix}/{extra}", work / "job" / extra, "application/json")
         jobs.finish(jid, report, outputs)
         LOG.info("reel %s done in %ss, quality passed=%s", jid, report.get("seconds"),
@@ -61,6 +92,33 @@ def clean_expired(jobs, storage) -> int:
     return n
 
 
+def _production_hooks():                # pragma: no cover - needs the real app config
+    """Brand Kit, the admin's AI model (Gemini) and the Ethics Guard from the main app. If the AI cannot be set
+    up, the free rule-based editor is used."""
+    from app import db
+    from app.growth import guard as ethics
+    from app.growth.store import DbStore
+    growth = DbStore(db._conn)
+
+    def brand_for(cid):
+        kit = growth.get_kit(cid).get("kit", {}) or {}
+        b = Brand(primary=(kit.get("colour_primary") or "#2E2A6B").lstrip("#"),
+                  accent=(kit.get("colour_accent") or "#FFD84D").lstrip("#"),
+                  name=kit.get("display_name", ""), handle=kit.get("instagram_handle", ""))
+        return b, kit.get("display_name", "")
+
+    def guard(fields):
+        return not ethics.check("caption", fields).block
+
+    ai = None
+    try:
+        from app.main import GROWTH_AI
+        ai = lambda inputs: GROWTH_AI.generate("reel-editor", inputs, "reel-plan", brand={})   # noqa: E731
+    except Exception as e:
+        LOG.warning("AI editor unavailable, using the rule-based editor: %s", type(e).__name__)
+    return brand_for, guard, ai
+
+
 def main() -> None:                    # pragma: no cover - deployment entry point
     logging.basicConfig(level=logging.INFO)
     from app import db
@@ -69,12 +127,13 @@ def main() -> None:                    # pragma: no cover - deployment entry poi
     from .transcribe import FasterWhisper
     jobs, storage = DbJobs(db._conn), GcsStorage(os.environ["REEL_BUCKET"])
     transcriber = FasterWhisper(os.environ.get("REEL_WHISPER_MODEL", "small"))
+    brand_for, guard, ai = _production_hooks()
     idle_since, last_clean = time.monotonic(), 0.0
     while True:
         if time.monotonic() - last_clean > 3600:
             clean_expired(jobs, storage)
             last_clean = time.monotonic()
-        if process_one(jobs, storage, transcriber):
+        if process_one(jobs, storage, transcriber, ai=ai, guard=guard, brand_for=brand_for):
             idle_since = time.monotonic()
         elif time.monotonic() - idle_since > float(os.environ.get("REEL_IDLE_EXIT", "600")):
             return                     # as a Cloud Run job: exit when the queue has been empty a while

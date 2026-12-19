@@ -3,6 +3,9 @@
 POST   /v1/reels               start a reel: checks the file type/size and the "no client" tick, returns an upload URL
 POST   /v1/reels/{id}/start    after the upload: queue it for editing
 GET    /v1/reels/{id}          progress, then download links (short-lived)
+GET    /v1/reels/{id}/transcript   the spelling check: what we heard, line by line
+POST   /v1/reels/{id}/transcript   corrections → editing continues (or by itself after 10 minutes)
+POST   /v1/reels/{id}/done     the counsellor saved their reel: delete the files now (else after 24 hours)
 GET    /v1/reels               my reels
 DELETE /v1/reels/{id}          delete the reel and its files now
 
@@ -12,15 +15,17 @@ Payment (₹25 per reel) is added in Phase 6; until then the switch stays off in
 import re
 import uuid
 
+from .brain import INTENSITIES, PRESETS
+from .layout import SHAPES
 from .pipeline import MODES, STEPS
 from .storage import MAX_UPLOAD_BYTES, VIDEO_TYPES
 
-ACTIVE = ("awaiting_upload", "queued", "running")
+ACTIVE = ("awaiting_upload", "queued", "running", "awaiting_review")
 MAX_ACTIVE = 3
 END_CARDS = ("follow", "comment", "share", "save", "none")
 LANGUAGES = ("en", "hi")
 HANDLE = re.compile(r"^@?[A-Za-z0-9._]{1,30}$")
-STEP_LABELS = {"inspect": "Checking your video", "transcribe": "Writing down every word",
+STEP_LABELS = {"review": "Your spelling check", "inspect": "Checking your video", "transcribe": "Writing down every word",
                "plan": "Trimming pauses and retakes", "render": "Making your reel in full HD",
                "check": "Checking sound and picture", "ready": "Your reel is ready"}
 
@@ -35,7 +40,9 @@ def _view(job: dict, storage=None) -> dict:
         q = rep.get("quality") or {}
         out["result"] = {"duration": q.get("duration"), "source_duration": rep.get("steps", {}).get(
             "inspect", {}).get("duration"), "to_review": rep.get("steps", {}).get("plan", {}).get("to_review", 0),
-            "quality_passed": q.get("passed")}
+            "quality_passed": q.get("passed"), "post_caption": rep.get("post_caption", ""),
+            "warnings": rep.get("steps", {}).get("inspect", {}).get("warning_text", []),
+            "output": rep.get("steps", {}).get("inspect", {}).get("output_size")}
     if storage is not None and job["status"] == "done" and job.get("outputs"):
         names = {"reel_1080": "reel-1080p.mp4", "reel_720": "reel-720p.mp4", "cover": "cover.jpg"}
         out["downloads"] = {k: storage.download_url(v, names.get(k, k)) for k, v in job["outputs"].items()}
@@ -50,6 +57,15 @@ def install(app, jobs, storage, verified_clinician):
         language: str | None = None
         end_card: str = "follow"
         handle: str | None = None
+        shape: str = "original"                      # keep the recording's shape unless asked
+        preset: str = "clean_expert"
+        intensity: str = "dynamic"
+        review: bool = True                          # the spelling check before editing
+        script: str | None = Field(default=None, max_length=6000)
+        spellings: list[str] = Field(default_factory=list, max_length=20)
+
+    class TranscriptFix(BaseModel):
+        corrections: dict[str, str] = Field(default_factory=dict, max_length=300)
 
     class ReelIn(BaseModel):
         mode: str = "edited"
@@ -70,7 +86,9 @@ def install(app, jobs, storage, verified_clinician):
             raise HTTPException(413, "This video file is too large.")
         o = body.options
         if o.language not in (None, *LANGUAGES) or o.end_card not in END_CARDS or (
-                o.handle and not HANDLE.match(o.handle)):
+                o.handle and not HANDLE.match(o.handle)) or o.shape not in ("original", *SHAPES) or (
+                o.preset not in PRESETS) or o.intensity not in INTENSITIES or any(
+                len(x) > 40 for x in o.spellings):
             raise HTTPException(422, "Please check the reel options.")
         if sum(j["status"] in ACTIVE for j in jobs.mine(c["id"])) >= MAX_ACTIVE:
             raise HTTPException(429, "You already have reels being made. Please wait for them to finish.")
@@ -99,6 +117,39 @@ def install(app, jobs, storage, verified_clinician):
         if not job:
             raise HTTPException(404, "not found")
         return _view(job, storage)
+
+    @app.get("/v1/reels/{job_id}/transcript")
+    def reel_transcript(job_id: uuid.UUID, c: dict = Depends(verified_clinician)):
+        job = jobs.get(job_id, c["id"])
+        if not job:
+            raise HTTPException(404, "not found")
+        key = job["source_key"].rsplit("/", 1)[0] + "/transcript.json"
+        if job["status"] not in ("awaiting_review", "done") or not storage.exists(key):
+            raise HTTPException(409, "The words are not ready yet.")
+        import json
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            words = json.loads(storage.get(key, Path(d) / "t.json").read_text())
+        return {"status": job["status"], "words": [{"i": i, "text": w["text"], "start": w["start"]}
+                                                   for i, w in enumerate(words)]}
+
+    @app.post("/v1/reels/{job_id}/transcript")
+    def reel_transcript_fix(job_id: uuid.UUID, body: TranscriptFix, c: dict = Depends(verified_clinician)):
+        clean = {k: v.strip() for k, v in body.corrections.items()
+                 if k.isdigit() and isinstance(v, str) and 0 < len(v.strip()) <= 40}
+        if not jobs.approve(job_id, c["id"], clean):
+            raise HTTPException(409, "This reel is not waiting for a spelling check.")
+        return _view(jobs.get(job_id, c["id"]))
+
+    @app.post("/v1/reels/{job_id}/done")
+    def reel_done(job_id: uuid.UUID, c: dict = Depends(verified_clinician)):
+        job = jobs.get(job_id, c["id"])
+        if not job:
+            raise HTTPException(404, "not found")
+        storage.delete_prefix(job["source_key"].rsplit("/", 1)[0])
+        jobs.mark_expired(job["id"])
+        return {"deleted_files": True}
 
     @app.get("/v1/reels")
     def reel_list(c: dict = Depends(verified_clinician)):

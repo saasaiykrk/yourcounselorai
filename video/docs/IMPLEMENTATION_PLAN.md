@@ -60,3 +60,16 @@ on every piece of text; no client information; identifier values never logged.
 3. Hindi/Hinglish captions in the first release, or English first?
 
 **Approval needed to start Phase 1.**
+
+## Status (19 Dec 2026)
+
+| Phase | Status |
+|---|---|
+| 0 Research and plan | Done |
+| 1 Engine foundation: transcribe, reversible cuts, captions, audio, jobs, API | Done (merged) |
+| 2 Footage understanding: source type (with confidence), quality warnings, face position and shot size, output shapes 9:16 / 16:9 / 1:1 / 4:5 / original (default), face-aware crop or blur fill, punch-ins, script comparison, listed spellings, spelling-check step, 24-hour retention, Done | Done |
+| 3 Graphics: 8 caption styles; 12 components (title, keyword, counter, steps, comparison, quote, question, definition, progress, callout, lower third, end card) | Done (first set; more later) |
+| 4 AI editor brain: Gemini plan by word index, validated (spoken words only, said numbers only, preset components, intensity density), Ethics Guard, rule-based fallback; 6 presets × 3 intensities; post caption | Done (real Gemini not yet run; tested with fakes) |
+| 5 Finishing: voice enhancement, music + ducking, sound effects, colour, thumbnails | Next |
+| 6 App + payment (₹25) and switch-on | |
+| 7 Advanced (podcast, screen, multi-camera), 9+ benchmark, SaaS hardening | |

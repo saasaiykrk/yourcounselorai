@@ -1,0 +1,24 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "Reel editing plan",
+ "type": "object",
+ "required": ["emphasis", "graphics", "post_caption"],
+ "properties": {
+  "emphasis": {"type": "array", "items": {"type": "integer", "minimum": 0}, "maxItems": 200},
+  "graphics": {
+   "type": "array", "maxItems": 40,
+   "items": {
+    "type": "object",
+    "required": ["component", "from_word", "to_word", "props"],
+    "properties": {
+     "component": {"type": "string", "enum": ["title", "keyword", "question", "steps", "comparison", "definition",
+                                              "counter", "progress", "quote", "callout"]},
+     "from_word": {"type": "integer", "minimum": 0},
+     "to_word": {"type": "integer", "minimum": 0},
+     "props": {"type": "object"}
+    }
+   }
+  },
+  "post_caption": {"type": "string", "maxLength": 600}
+ }
+}
