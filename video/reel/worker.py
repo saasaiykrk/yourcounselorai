@@ -17,6 +17,7 @@ from .transcribe import Word
 
 LOG = logging.getLogger("reel.worker")
 OUTPUTS = {"reel_1080": ("reel_1080.mp4", "video/mp4"), "reel_720": ("reel_720.mp4", "video/mp4"),
+           "reel_1080_nomusic": ("reel_1080_nomusic.mp4", "video/mp4"),
            "cover": ("cover.jpg", "image/jpeg")}
 GENERIC = "Something went wrong while editing. We'll try again; if it keeps failing, please upload again."
 
@@ -61,9 +62,11 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
                               preset=opts.get("preset", "clean_expert"), intensity=opts.get("intensity", "dynamic"),
                               end_card=end_card, brand=brand, script=opts.get("script"),
                               spellings=opts.get("spellings"), corrections=opts.get("corrections"), ai=ai,
-                              guard=guard)
+                              guard=guard, music=opts.get("music", "auto"))
         outputs = {}
         for name_, (fname, ctype) in OUTPUTS.items():
+            if not (work / "job" / fname).exists():          # e.g. no music-free copy when there is no music
+                continue
             key = f"{prefix}/{fname}"
             storage.put(key, work / "job" / fname, ctype)
             outputs[name_] = key

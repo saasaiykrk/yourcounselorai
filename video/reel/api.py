@@ -24,6 +24,7 @@ ACTIVE = ("awaiting_upload", "queued", "running", "awaiting_review")
 MAX_ACTIVE = 3
 END_CARDS = ("follow", "comment", "share", "save", "none")
 LANGUAGES = ("en", "hi")
+MUSIC_CHOICES = ("auto", "off", "calm", "uplifting", "focus")
 HANDLE = re.compile(r"^@?[A-Za-z0-9._]{1,30}$")
 STEP_LABELS = {"review": "Your spelling check", "inspect": "Checking your video", "transcribe": "Writing down every word",
                "plan": "Trimming pauses and retakes", "render": "Making your reel in full HD",
@@ -44,7 +45,8 @@ def _view(job: dict, storage=None) -> dict:
             "warnings": rep.get("steps", {}).get("inspect", {}).get("warning_text", []),
             "output": rep.get("steps", {}).get("inspect", {}).get("output_size")}
     if storage is not None and job["status"] == "done" and job.get("outputs"):
-        names = {"reel_1080": "reel-1080p.mp4", "reel_720": "reel-720p.mp4", "cover": "cover.jpg"}
+        names = {"reel_1080": "reel-1080p.mp4", "reel_720": "reel-720p.mp4", "cover": "cover.jpg",
+                 "reel_1080_nomusic": "reel-1080p-no-music.mp4"}
         out["downloads"] = {k: storage.download_url(v, names.get(k, k)) for k, v in job["outputs"].items()}
     return out
 
@@ -61,6 +63,7 @@ def install(app, jobs, storage, verified_clinician):
         preset: str = "clean_expert"
         intensity: str = "dynamic"
         review: bool = True                          # the spelling check before editing
+        music: str = "auto"              # auto (from the style) | off (they add music on Instagram) | a mood
         script: str | None = Field(default=None, max_length=6000)
         spellings: list[str] = Field(default_factory=list, max_length=20)
 
@@ -87,7 +90,7 @@ def install(app, jobs, storage, verified_clinician):
         o = body.options
         if o.language not in (None, *LANGUAGES) or o.end_card not in END_CARDS or (
                 o.handle and not HANDLE.match(o.handle)) or o.shape not in ("original", *SHAPES) or (
-                o.preset not in PRESETS) or o.intensity not in INTENSITIES or any(
+                o.preset not in PRESETS) or o.intensity not in INTENSITIES or o.music not in MUSIC_CHOICES or any(
                 len(x) > 40 for x in o.spellings):
             raise HTTPException(422, "Please check the reel options.")
         if sum(j["status"] in ACTIVE for j in jobs.mine(c["id"])) >= MAX_ACTIVE:

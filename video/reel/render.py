@@ -6,6 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .edl import EDL
+from .finishing import VOICE_POLISH, logo_overlay
 from .layout import Frame, Output, frame_filter
 from .media import Media, loudness, run, tool
 
@@ -47,12 +48,17 @@ def _cut_graph(keeps: list[tuple[float, float]], video: bool = True, zooms: list
 
 VOICE = ("aresample=48000,highpass=f=80,lowpass=f=12000,afftdn=nf=-25,"
          "acompressor=threshold=0.125:ratio=3:attack=5:release=120:makeup=2,"
-         "alimiter=limit=0.5:attack=3:release=60:level=false")  # gentle compression, peaks capped at -6 dBFS
+         "alimiter=limit=0.5:attack=3:release=60:level=false,"  # gentle compression, peaks capped at -6 dBFS
+         + VOICE_POLISH)                                          # presence and de-essing (finishing.py)
 
 
 def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: Path, output: Output,
-           frame: Frame, zooms: list[float] | None = None, hold: float = 0.0) -> dict:
-    """`hold`: seconds to hold the last frame (with silence) after the speech, for the end card."""
+           frame: Frame, zooms: list[float] | None = None, hold: float = 0.0, colour: str = "",
+           logo: Path | None = None, music: Path | None = None,
+           sfx: list[tuple[float, Path]] | None = None) -> dict:
+    """`hold`: seconds to hold the last frame (with silence) after the speech, for the end card.
+    `colour`: an FFmpeg eq filter (finishing.colour_filter). `logo`: an image shown top-right. `music`: a bed as
+    long as the reel, ducked under the voice. `sfx`: (time in the edited reel, sound file) cues."""
     keeps = edl.keeps()
     if not keeps:
         raise ValueError("Nothing left to render")
@@ -88,19 +94,50 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
         gain += TARGET_LUFS - got
     norm = f"volume={gain:.2f}dB,{limiter}"
 
+    extra_inputs: list[str] = []
+
+    def add_input(path: Path, loop: bool = False) -> int:
+        extra_inputs.extend((["-loop", "1"] if loop else []) + ["-i", str(path)])
+        return 1 + sum(1 for x in extra_inputs if x == "-i") - 1
+
     video = graph + ";" + frame_filter(m, output, frame, FPS)
     last = "vf"
+    if colour:
+        video += f";[{last}]{colour}[vcol]"
+        last = "vcol"
     if hold > 0:                                   # hold the last frame for the end card
-        video += f";[vf]tpad=stop_mode=clone:stop_duration={hold:.2f}[vh]"
+        video += f";[{last}]tpad=stop_mode=clone:stop_duration={hold:.2f}[vh]"
         last = "vh"
+    if logo is not None:
+        li = add_input(logo, loop=True)
+        video += f";[{li}:v]" + logo_overlay(output.w, output.h).replace("[LOGOBASE]", f"[{last}]") + ":shortest=1[vl]"
+        last = "vl"
     if captions_ass is not None:
         video += (f";[{last}]ass=filename='{_escape_filter_path(captions_ass)}':"
                   f"fontsdir='{_escape_filter_path(FONTS)}'[vo]")
     else:
         video += f";[{last}]null[vo]"
     pad = f",apad=pad_dur={hold:.2f}" if hold > 0 else ""
-    video += f";[ac]{VOICE},{norm}{pad}[ao]"
-    run([ff, "-v", "error", "-y", "-i", str(src), "-filter_complex", video, "-map", "[vo]", "-map", "[ao]",
+    if music is None and not sfx:
+        video += f";[ac]{VOICE},{norm}{pad}[ao]"
+    else:
+        video += f";[ac]{VOICE},{norm}{pad}[voice]"
+        mix = ["[vmain]"]
+        if music is not None:
+            mi = add_input(music)
+            video += (f";[voice]asplit=2[vmain][vsc];[{mi}:a]aresample=48000[mus];"
+                      f"[mus][vsc]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=350[mduck]")
+            mix.append("[mduck]")
+        else:
+            video += ";[voice]anull[vmain]"
+        for k, (t, path) in enumerate(sfx or []):
+            si = add_input(path)
+            ms = int(t * 1000)
+            video += f";[{si}:a]aresample=48000,adelay={ms}|{ms},volume=0.4[s{k}]"
+            mix.append(f"[s{k}]")
+        video += (f";{''.join(mix)}amix=inputs={len(mix)}:normalize=0:duration=first,"
+                  f"alimiter=limit=0.71:level=false[ao]")
+    run([ff, "-v", "error", "-y", "-i", str(src), *extra_inputs, "-filter_complex", video, "-map", "[vo]", "-map", "[ao]",
          "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-profile:v", "high",
          "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart",
          str(out)])

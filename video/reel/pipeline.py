@@ -6,7 +6,7 @@ import json
 import time
 from pathlib import Path
 
-from . import captions, render
+from . import captions, finishing, render
 from .align import apply_corrections, apply_spellings, compare
 from .analyze import WARNING_TEXT, analyze
 from .brain import END_CARD_SECONDS, make_plan, timed_graphics, zooms
@@ -43,7 +43,8 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
         words: list[Word] | None = None, mode: str = "edited", on_step=None, shape: str | None = "9:16",
         preset: str = "clean_expert", intensity: str = "dynamic", end_card: dict | None = None,
         brand: Brand | None = None, script: str | None = None, spellings: list[str] | None = None,
-        corrections: dict | None = None, ai=None, guard=None, analyse: bool = True) -> dict:
+        corrections: dict | None = None, ai=None, guard=None, analyse: bool = True, music: str | None = "auto",
+        logo: Path | None = None, keep_colour: bool = False) -> dict:
     """One reel. mode "edited" trims pauses, fillers and retakes; "full" keeps every second (captions and small
     graphics only). `shape`: 9:16, 16:9, 1:1, 4:5 or "original"/None (keep the source's shape)."""
     if mode not in MODES:
@@ -110,9 +111,30 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
         encoding="utf-8")
     final = job / "reel_1080.mp4"
     hold = END_CARD_SECONDS if end_card else 0.0
-    info = render.render(src, m, edl, ass_path, final, out, frame, zooms(editing, edl), hold=hold)
+    total = edl.output_duration() + hold
+    mood = finishing.PRESET_MUSIC.get(preset) if music == "auto" else (music if music in finishing.MUSIC_MOODS
+                                                                        else None)
+    if intensity == "natural" and music == "auto":
+        mood = None                                   # natural: no music unless asked for
+    bed = finishing.music(mood, total, job / "music.wav") if mood else None
+    cues = []
+    for t, kind in finishing.sfx_cues(items, intensity, preset):
+        path = job / f"sfx_{kind}.wav"
+        if not path.exists():
+            finishing.sfx(kind, path)
+        cues.append((t, path))
+    colour = finishing.colour_filter(a.brightness if a else None, keep_colour)
+    plain = job / "reel_1080_nomusic.mp4" if bed else final
+    info = render.render(src, m, edl, ass_path, plain, out, frame, zooms(editing, edl), hold=hold, colour=colour,
+                         logo=logo, sfx=cues)
+    if bed:                                           # with our music; the music-free copy is kept for Instagram
+        finishing.add_music(plain, bed, final)
+    info.update(music=mood, sound_effects=len(cues), colour=bool(colour), logo=logo is not None)
+    for f in [job / "music.wav", *job.glob("sfx_*.wav")]:
+        f.unlink(missing_ok=True)
     render.small_copy(final, job / "reel_720.mp4")
-    render.cover(final, min(1.0, edl.output_duration() / 2), job / "cover.jpg")
+    hook = next((g for g in items if g["component"] in ("title", "question")), None)
+    render.cover(final, (hook["start"] + 0.6) if hook else min(1.0, edl.output_duration() / 2), job / "cover.jpg")
     if editing.post_caption:
         (job / "post_caption.txt").write_text(editing.post_caption, encoding="utf-8")
     done("render", **info)
