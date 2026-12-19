@@ -11,7 +11,9 @@ import 'package:your_counselor/core/growth/brand_kit.dart';
 import 'package:your_counselor/core/growth/reels.dart';
 import 'package:your_counselor/core/growth/scripts.dart';
 import 'package:your_counselor/core/providers.dart';
+import 'package:your_counselor/core/growth/reel_studio.dart';
 import 'package:your_counselor/features/growth/reels/reel_review_screen.dart';
+import 'package:your_counselor/features/growth/reels/reel_studio_screen.dart';
 import 'package:your_counselor/features/growth/reels/reel_workspace.dart';
 import 'package:your_counselor/features/growth/reels/teleprompter_screen.dart';
 
@@ -158,8 +160,10 @@ class Fakes {
   final sharer = FakeSharer();
   final awake = FakeAwake();
   final repo = PreviewGrowthRepository();
+  List<Override> extra = const [];
 
   List<Override> get overrides => [
+    ...extra,
     reelVideoStoreProvider.overrideWithValue(store),
     reelPermissionsProvider.overrideWithValue(permissions),
     reelRecorderFactoryProvider.overrideWithValue(() => recorder),
@@ -413,8 +417,9 @@ void main() {
   });
 
   group('Review', () {
-    Future<Fakes> openTake(WidgetTester tester) async {
+    Future<Fakes> openTake(WidgetTester tester, {bool aiEditor = false}) async {
       final f = Fakes();
+      if (aiEditor) f.extra = [reelCreditsProvider.overrideWith((ref) async => const ReelCredits())];
       await _pump(
         tester,
         f,
@@ -460,6 +465,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(f.store.discarded, ['/cache/R.mp4']);
       expect(find.text('result: backToReel'), findsOneWidget);
+    });
+
+    testWidgets('Edit with AI hands the video and its approved script to the AI editor', (tester) async {
+      final f = await openTake(tester, aiEditor: true);
+      await tester.ensureVisible(find.byKey(const ValueKey('rv-ai-edit')));
+      await tester.tap(find.byKey(const ValueKey('rv-ai-edit')));
+      await tester.pumpAndSettle();
+      expect(f.store.videos['s1'], isNotNull, reason: 'saved first');
+      final studio = tester.widget<ReelStudioScreen>(find.byType(ReelStudioScreen));
+      expect(studio.initialPath, '/private/reels/s1.mp4');
+      expect(studio.script?.id, 's1', reason: 'caption, pinned comment and keyword reply reach the Post kit');
+      expect(studio.script?.captionText, contains('Comment LISTEN'));
     });
 
     testWidgets('share saves first; cancelled or failed sharing keeps the video', (tester) async {

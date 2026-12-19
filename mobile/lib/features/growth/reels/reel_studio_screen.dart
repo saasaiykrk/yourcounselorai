@@ -17,20 +17,33 @@ import 'package:video_player/video_player.dart';
 import '../../../core/api/api_exceptions.dart';
 import '../../../core/api/billing_models.dart';
 import '../../../core/billing/purchase.dart';
+import '../../../core/growth/post_kit.dart';
 import '../../../core/growth/reel_studio.dart';
+import '../../../core/growth/reels.dart' show ShareOutcome, teleprompterText;
+import '../../../core/growth/scripts.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/surfaces.dart';
 
 class ReelStudioScreen extends ConsumerStatefulWidget {
-  const ReelStudioScreen({super.key, this.initialPath, this.scriptText, this.pollEvery = const Duration(seconds: 3)});
+  const ReelStudioScreen({
+    super.key,
+    this.initialPath,
+    this.scriptText,
+    this.script,
+    this.pollEvery = const Duration(seconds: 3),
+  });
 
   /// A teleprompter recording to edit (otherwise the counsellor picks a video).
   final String? initialPath;
 
   /// The approved script, to compare with what was said (differences are reported, never applied).
   final String? scriptText;
+
+  /// The approved script this reel was recorded from: its caption, pinned comment and keyword reply go into the
+  /// Post kit, and its words are compared with what was said.
+  final GrowthScript? script;
   final Duration pollEvery;
 
   @override
@@ -40,7 +53,9 @@ class ReelStudioScreen extends ConsumerStatefulWidget {
 class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
   XFile? _file;
   int? _size;
-  late ReelOptions _o = ReelOptions(script: widget.scriptText);
+  late ReelOptions _o = ReelOptions(
+    script: widget.scriptText ?? (widget.script == null ? null : teleprompterText(widget.script!)),
+  );
   bool _noClient = false;
   bool _busy = false;
   double? _upload;
@@ -193,6 +208,7 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
                 refresh: () => _repo.job(job.id),
                 onJob: (j) => mounted ? setState(() => _job = j) : null,
                 pollEvery: widget.pollEvery,
+                script: widget.script,
               )
             : _Progress(job: job),
       ),
@@ -954,9 +970,11 @@ class _Result extends StatefulWidget {
     required this.refresh,
     required this.onJob,
     required this.pollEvery,
+    this.script,
   });
 
   final ReelJob job;
+  final GrowthScript? script;
   final Future<void> Function() onDone;
 
   /// A newer copy of the job (after a new cover).
@@ -1210,17 +1228,7 @@ class _ResultState extends State<_Result> {
             onPressed: _saving != null ? null : () => _save('cover_youtube', 'cover-youtube.jpg'),
             label: const Text('YouTube thumbnail (16:9)'),
           ),
-        if (widget.job.postCaption.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          const Text('Caption for your post', style: AppText.label),
-          const SizedBox(height: 4),
-          SelectableText(widget.job.postCaption, style: AppText.small),
-          TextButton.icon(
-            icon: const Icon(Icons.copy_rounded),
-            onPressed: () => Clipboard.setData(ClipboardData(text: widget.job.postCaption)),
-            label: const Text('Copy caption'),
-          ),
-        ],
+        _PostKitCard(job: widget.job, script: widget.script, fresh: _fresh),
         const SizedBox(height: 16),
         OutlinedButton(
           key: const ValueKey('rs-done'),
@@ -1492,6 +1500,197 @@ class _CoverCardState extends ConsumerState<_CoverCard> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The Post kit: the approved script's words (or the editor's caption) ready to copy, and one button per platform
+/// that saves the video and covers to the gallery, copies the text and opens the share menu.
+class _PostKitCard extends ConsumerStatefulWidget {
+  const _PostKitCard({required this.job, required this.script, required this.fresh});
+
+  final ReelJob job;
+  final GrowthScript? script;
+
+  /// A fresh download link for an output (links last 30 minutes).
+  final Future<String?> Function(String key) fresh;
+
+  @override
+  ConsumerState<_PostKitCard> createState() => _PostKitCardState();
+}
+
+class _PostKitCardState extends ConsumerState<_PostKitCard> {
+  String? _busy;
+  String? _note;
+
+  PostKit get _kit => PostKit.of(widget.job, widget.script);
+
+  Future<void> _copy(String text, String what) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$what copied')));
+    }
+  }
+
+  List<String> _steps(String where, PostKit k, {required bool saved}) => [
+    if (where == 'instagram') ...[
+      saved
+          ? 'Caption copied. The reel and both covers are in your gallery (album "YourCounselor").'
+          : 'Caption copied. The reel and the cover are downloading.',
+      saved
+          ? '1. In the share menu, choose Instagram, then Reels.'
+          : '1. Open Instagram and start a new Reel with the video.',
+      '2. Long-press the caption box and tap Paste.',
+      '3. Tap Edit cover, then Add from camera roll, and choose the cover.',
+      if (k.pinnedComment.isNotEmpty) '4. After posting, add and pin this comment: "${k.pinnedComment}"',
+      if (k.keyword.isNotEmpty && k.dmReply.isNotEmpty)
+        'When someone comments ${k.keyword}, send them the keyword reply below in their DMs (add your guide link).',
+    ] else ...[
+      saved
+          ? 'Description copied. The reel and the YouTube thumbnail are in your gallery.'
+          : 'Description copied. The reel and the thumbnail are downloading.',
+      saved ? '1. In the share menu, choose YouTube.' : '1. Open YouTube Studio and upload the video.',
+      if (k.title.isNotEmpty) '2. Title: copy it with the button below.',
+      '3. Paste the description.',
+      k.vertical
+          ? '4. Shorts use a moment from the video as the cover: turn on "Also show the cover at the start" above, so '
+                'that moment is your cover.'
+          : '4. In YouTube Studio, set the thumbnail to the YouTube cover.',
+    ],
+  ];
+
+  Future<void> _post(String where) async {
+    final k = _kit;
+    final poster = ref.read(reelPosterProvider);
+    final yt = where == 'youtube';
+    final text = yt ? k.youtubeDescription : k.caption;
+    final coverKey = yt ? 'cover_youtube' : 'cover';
+    setState(() {
+      _busy = where;
+      _note = null;
+    });
+    try {
+      if (text.isNotEmpty) await Clipboard.setData(ClipboardData(text: text));
+      if (!poster.canSave) {
+        for (final key in ['reel_1080', coverKey]) {
+          final url = await widget.fresh(key);
+          if (url != null) await launchUrl(Uri.parse(url), webOnlyWindowName: '_blank');
+        }
+        await launchUrl(
+          Uri.parse(yt ? 'https://studio.youtube.com' : 'https://www.instagram.com'),
+          webOnlyWindowName: '_blank',
+        );
+        if (mounted) setState(() => _note = _steps(where, k, saved: false).join('\n'));
+        return;
+      }
+      final video = await widget.fresh('reel_1080');
+      if (video == null) throw StateError('no video');
+      final path = await poster.fetch(video, 'reel-1080p.mp4');
+      await poster.save(path, video: true);
+      for (final (key, name) in [('cover', 'cover-instagram.jpg'), ('cover_youtube', 'cover-youtube.jpg')]) {
+        final url = await widget.fresh(key);
+        if (url != null) await poster.save(await poster.fetch(url, name), video: false);
+      }
+      if (mounted) setState(() => _note = _steps(where, k, saved: true).join('\n'));
+      final r = await poster.share(path, text: text);
+      if (r == ShareOutcome.unavailable && mounted) {
+        setState(
+          () => _note =
+              '${_note ?? ''}\nThe share menu did not open: open the app and pick the video from your '
+              'gallery.',
+        );
+      }
+    } on Object {
+      if (mounted) {
+        setState(
+          () => _note =
+              "Couldn't save the reel to your gallery. Check your connection and that the app may save "
+              'photos, then try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  Widget _piece(String key, String label, String text, {String? hint}) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(label, style: AppText.label)),
+            TextButton.icon(
+              key: ValueKey('rs-copy-$key'),
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              onPressed: () => _copy(text, label),
+              label: const Text('Copy'),
+            ),
+          ],
+        ),
+        SelectableText(text, style: AppText.small),
+        if (hint != null) Text(hint, style: AppText.caption),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final k = _kit;
+    final d = widget.job.downloads;
+    return Container(
+      key: const ValueKey('rs-post-kit'),
+      margin: const EdgeInsets.only(top: 16),
+      child: AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Post kit', style: AppText.sectionTitle),
+            const SizedBox(height: 4),
+            Text(
+              k.fromScript
+                  ? 'From your approved script.'
+                  : 'Caption written from your own words. Record from a script to use its approved caption.',
+              style: AppText.caption,
+            ),
+            if (k.caption.isNotEmpty) _piece('caption', 'Caption', k.caption),
+            if (k.pinnedComment.isNotEmpty) _piece('pinned', 'Pinned comment', k.pinnedComment),
+            if (k.dmReply.isNotEmpty)
+              _piece(
+                'dm',
+                k.keyword.isNotEmpty ? 'Reply to people who comment ${k.keyword}' : 'Keyword reply',
+                k.dmReply,
+                hint: 'Send it in their DMs. Replace {GUIDE_LINK} and {BOOKING_LINK} with your links.',
+              ),
+            if (k.title.isNotEmpty) _piece('title', 'YouTube title', k.title),
+            const SizedBox(height: 14),
+            if (d.containsKey('reel_1080')) ...[
+              FilledButton.icon(
+                key: const ValueKey('rs-post-ig'),
+                icon: const Icon(Icons.send_rounded),
+                onPressed: _busy != null ? null : () => _post('instagram'),
+                label: Text(_busy == 'instagram' ? 'Getting it ready…' : 'Post to Instagram'),
+              ),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                key: const ValueKey('rs-post-yt'),
+                icon: const Icon(Icons.smart_display_outlined),
+                onPressed: _busy != null ? null : () => _post('youtube'),
+                label: Text(_busy == 'youtube' ? 'Getting it ready…' : 'Post to YouTube'),
+              ),
+            ],
+            if (_note != null)
+              Container(
+                key: const ValueKey('rs-post-steps'),
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: AppColors.lavender, borderRadius: BorderRadius.circular(12)),
+                child: Text(_note!, style: AppText.small),
+              ),
+          ],
         ),
       ),
     );

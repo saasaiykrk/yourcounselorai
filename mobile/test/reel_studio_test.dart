@@ -6,7 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:your_counselor/core/api/api_exceptions.dart';
+import 'package:your_counselor/core/growth/post_kit.dart';
 import 'package:your_counselor/core/growth/reel_studio.dart';
+import 'package:your_counselor/core/growth/reels.dart' show ShareOutcome;
+import 'package:your_counselor/core/growth/scripts.dart';
 import 'package:your_counselor/core/providers.dart';
 import 'package:your_counselor/features/growth/reels/reel_studio_screen.dart';
 
@@ -139,15 +142,48 @@ void _tall(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-Widget _app(FakeReels fake, String path) => ProviderScope(
+class FakePoster implements ReelPoster {
+  FakePoster({this.canSave = true});
+
+  @override
+  final bool canSave;
+  final List<(String, bool)> saved = [];
+  final List<(String, String)> shared = [];
+
+  @override
+  Future<String> fetch(String url, String name) async => '/tmp/$name';
+
+  @override
+  Future<void> save(String path, {required bool video}) async => saved.add((path, video));
+
+  @override
+  Future<ShareOutcome> share(String path, {required String text}) async {
+    shared.add((path, text));
+    return ShareOutcome.chosen;
+  }
+}
+
+Widget _app(FakeReels fake, String path, {GrowthScript? script, FakePoster? poster}) => ProviderScope(
   overrides: [
     reelStudioRepositoryProvider.overrideWithValue(fake),
     reelCreditsProvider.overrideWith((ref) => fake.credits()),
+    reelPosterProvider.overrideWithValue(poster ?? FakePoster()),
   ],
   child: MaterialApp(
-    home: ReelStudioScreen(initialPath: path, pollEvery: const Duration(milliseconds: 20)),
+    home: ReelStudioScreen(initialPath: path, script: script, pollEvery: const Duration(milliseconds: 20)),
   ),
 );
+
+/// From the setup screen straight to a finished reel (no spelling check).
+Future<void> _toResult(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('rs-no-client')));
+  await tester.pump();
+  await tester.ensureVisible(find.byKey(const ValueKey('rs-make')));
+  await tester.tap(find.byKey(const ValueKey('rs-make')));
+  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+  await tester.pump(const Duration(milliseconds: 30));
+  await tester.pump();
+}
 
 void main() {
   testWidgets('no-client tick required; words checked; both downloads offered; Done deletes', (tester) async {
@@ -346,6 +382,50 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rs-cover-make')));
     await tester.pump();
     expect(find.text('No guarantees or cure claims. Describe what you offer.'), findsOneWidget);
+  });
+
+  testWidgets("post kit: the approved script's caption, pinned comment and keyword reply; one tap saves and shares", (
+    tester,
+  ) async {
+    _tall(tester);
+    final fake = FakeReels();
+    fake.script
+      ..clear()
+      ..add(FakeReels.withCover());
+    final poster = FakePoster();
+    final script = GrowthScript.fromJson(previewScriptJson('s1', 'REL-001', status: 'approved'));
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(fake, path!, script: script, poster: poster));
+    await tester.pumpAndSettle();
+    expect(fake.created, isNull);
+    await _toResult(tester);
+    expect(fake.created!.script, contains('Never argue again'), reason: "the script's words are compared");
+    expect(find.text('From your approved script.'), findsOneWidget);
+    expect(find.text(script.captionText), findsOneWidget);
+    expect(find.text("Comment LISTEN and I'll send you the checklist."), findsOneWidget);
+    expect(find.text('Reply to people who comment LISTEN'), findsOneWidget);
+    expect(find.text('Why your partner stops listening mid-fight'), findsOneWidget, reason: 'YouTube title');
+
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-post-ig')));
+    await tester.tap(find.byKey(const ValueKey('rs-post-ig')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(poster.saved, [
+      ('/tmp/reel-1080p.mp4', true),
+      ('/tmp/cover-instagram.jpg', false),
+    ], reason: 'the reel and cover go to the gallery');
+    expect(poster.shared.single, ('/tmp/reel-1080p.mp4', script.captionText));
+    expect(find.textContaining('Edit cover'), findsOneWidget);
+    expect(find.textContaining('pin this comment'), findsOneWidget);
+  });
+
+  test('post kit: without a script, the editor caption; YouTube adds #Shorts to vertical reels', () {
+    const job = ReelJob(id: 'a', status: 'done', postCaption: 'Notice the thought.', outputSize: '1080x1920');
+    final k = PostKit.of(job, null);
+    expect((k.caption, k.fromScript, k.pinnedComment), ('Notice the thought.', false, ''));
+    expect(k.youtubeDescription, 'Notice the thought.\n\n#Shorts');
+    const wide = ReelJob(id: 'b', status: 'done', postCaption: 'Hi', outputSize: '1920x1080');
+    expect(PostKit.of(wide, null).youtubeDescription, 'Hi', reason: 'a wide video is not a Short');
   });
 
   test('job JSON: the cover', () {
