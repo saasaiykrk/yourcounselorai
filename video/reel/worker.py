@@ -8,11 +8,12 @@ import os
 import shutil
 import tempfile
 import time
+import traceback
 from pathlib import Path
 
 from . import pipeline
 from .graphics import Brand
-from .media import MediaError, extract_audio, probe, validate
+from .media import MediaError, ToolError, extract_audio, probe, validate
 from .transcribe import Word, hints_for, listen
 
 LOG = logging.getLogger("reel.worker")
@@ -89,10 +90,19 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
     except Exception as e:             # our side: retry (up to jobs.MAX_ATTEMPTS)
         if jobs.fail(jid, GENERIC, retry=True) == "failed" and settle:
             settle(job, False)
-        LOG.warning("reel %s failed at attempt %s: %s", jid, job.get("attempts"), type(e).__name__)
+        LOG.warning("reel %s failed at attempt %s, step %s: %s at %s", jid, job.get("attempts"),
+                    (jobs.get(jid) or {}).get("step"), type(e).__name__, _where(e))
+        if isinstance(e, ToolError):   # FFmpeg's own error line: tool output (filters, codecs), never words said
+            LOG.warning("reel %s %s: %s", jid, e.tool, e.last)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return jid
+
+
+def _where(e: BaseException) -> str:
+    """Where it broke, as file:line for the last frames (newest last). Never the message: it can hold words."""
+    frames = traceback.extract_tb(e.__traceback__)[-3:]
+    return " < ".join(f"{Path(f.filename).name}:{f.lineno}" for f in reversed(frames))
 
 
 def clean_expired(jobs, storage) -> int:

@@ -404,7 +404,7 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
           const SizedBox(height: 6),
           Text(
             (_upload ?? 0) >= 1
-                ? 'Video sent. Starting the edit…'
+                ? 'Video uploaded ✓ Starting the edit…'
                 : 'Sending your video… ${((_upload ?? 0) * 100).round()}%'
                       '${_size != null ? ' of ${reelSize(_size!)}' : ''} (keep this screen open)',
             key: const ValueKey('rs-upload'),
@@ -638,27 +638,43 @@ class _CaptionTile extends StatelessWidget {
     child: Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: selected ? AppColors.deepPurple : Colors.transparent, width: 3),
+        // The tiles are dark, so the chosen one gets a bright pink frame and a tick (purple did not show).
+        border: Border.all(color: selected ? AppColors.brandPink : Colors.transparent, width: 3),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(9),
-        child: Container(
-          color: const Color(0xFF2E2A3F),
-          padding: const EdgeInsets.all(6),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Center(child: FittedBox(child: _sample())),
+        child: Stack(
+          children: [
+            Container(
+              color: const Color(0xFF2E2A3F),
+              padding: const EdgeInsets.all(6),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Center(child: FittedBox(child: _sample())),
+                  ),
+                  Text(
+                    selected ? '$label · Selected' : label,
+                    style: AppText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+                  ),
+                  if (note != null)
+                    Text(note!, style: AppText.caption.copyWith(color: Colors.white70, fontSize: 9), maxLines: 1),
+                ],
               ),
-              Text(
-                label,
-                style: AppText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+            ),
+            if (selected)
+              const Positioned(
+                right: 6,
+                top: 6,
+                child: CircleAvatar(
+                  key: ValueKey('rs-caption-picked'),
+                  radius: 11,
+                  backgroundColor: AppColors.brandPink,
+                  child: Icon(Icons.check, size: 15, color: Colors.white),
+                ),
               ),
-              if (note != null)
-                Text(note!, style: AppText.caption.copyWith(color: Colors.white70, fontSize: 9), maxLines: 1),
-            ],
-          ),
+          ],
         ),
       ),
     ),
@@ -754,6 +770,13 @@ class _Progress extends StatelessWidget {
         const SizedBox(height: 6),
         const Text('You can leave this screen; editing continues on our side.', style: AppText.smallMuted),
         const SizedBox(height: 16),
+        // The job exists only after the upload finished, so this is always true here.
+        const ListTile(
+          key: ValueKey('rs-uploaded'),
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.check_circle, color: AppColors.deepPurple),
+          title: Text('Video uploaded', style: AppText.small),
+        ),
         for (var i = 0; i < job.steps.length; i++)
           ListTile(
             contentPadding: EdgeInsets.zero,

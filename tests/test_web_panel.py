@@ -52,6 +52,7 @@ class WebPanelRouteTests(unittest.TestCase):
         (root / "secret.txt").write_text("outside the build")
         app = FastAPI()
         web_panel.install(app, lambda: "https://abc.supabase.co", web_dir=build)
+        app.state.web_root = str(build)
         self.client = TestClient(app)
 
     def tearDown(self):
@@ -66,6 +67,15 @@ class WebPanelRouteTests(unittest.TestCase):
         js = self.client.get("/yc-app/main.dart.js")
         self.assertEqual(js.status_code, 200)
         self.assertTrue(js.headers["content-type"].startswith("text/javascript"))
+
+    def test_app_pictures_are_served(self):
+        # Reel Studio's vibe cards are JPEGs (mobile/assets/reel_vibes/*.jpg); they were answered 404.
+        pics = pathlib.Path(self.client.app.state.web_root) / "assets" / "assets" / "reel_vibes"
+        pics.mkdir(parents=True)
+        for name, kind in (("clean.jpg", "image/jpeg"), ("hype.jpeg", "image/jpeg"), ("noor.webp", "image/webp")):
+            (pics / name).write_bytes(b"\xff\xd8pic")
+            r = self.client.get(f"/yc-app/assets/assets/reel_vibes/{name}")
+            self.assertEqual((r.status_code, r.headers.get("content-type")), (200, kind), name)
 
     def test_bare_path_redirects(self):
         r = self.client.get("/yc-app", follow_redirects=False)
