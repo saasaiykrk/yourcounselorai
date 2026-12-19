@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/surfaces.dart';
 import '../guide_pdf.dart';
 import 'reel_review_screen.dart';
+import 'reel_studio_screen.dart';
 import 'teleprompter_screen.dart';
 
 /// The free guide made for a script, if any. Re-read with `ref.invalidate(scriptGuideProvider(id))` (the free guide
@@ -41,12 +42,15 @@ class ReelWorkspaceCard extends ConsumerWidget {
     final pdfReady = guide != null;
     final dmReady = script.keyword.isNotEmpty && dmReply(script).isNotEmpty;
     final canRecord = script.approved && store.supported && hasText;
+    final aiEditor = ref.watch(reelCreditsProvider).asData?.value.available ?? false;
 
     String? recordHint;
     if (!script.approved) {
       recordHint = 'Approve the script below to record it with the teleprompter.';
     } else if (!store.supported) {
-      recordHint = 'Recording is in the YourCounselor Android app.';
+      recordHint =
+          'Recording with the teleprompter is in the YourCounselor Android app. Recorded it another way? '
+          'Use "Edit a video with AI" to send any video with this script.';
     } else if (!hasText) {
       recordHint = 'This script has no spoken words to read.';
     }
@@ -90,6 +94,16 @@ class ReelWorkspaceCard extends ConsumerWidget {
           const SnackBar(content: Text("Couldn't share the video. It stays saved here; please try again.")),
         );
       }
+    }
+
+    // Any video (the teleprompter's, or one recorded another way) goes to the AI editor with this script: its
+    // words are compared with what was said, and its caption, pinned comment and keyword reply fill the Post kit.
+    Future<void> aiEdit() async {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => ReelStudioScreen(initialPath: video?.path, script: script),
+        ),
+      );
     }
 
     void editScript() {
@@ -229,6 +243,13 @@ class ReelWorkspaceCard extends ConsumerWidget {
                   onPressed: canRecord ? record : null,
                   label: Text(video == null ? 'Record with teleprompter' : 'Record again'),
                 ),
+                if (aiEditor)
+                  FilledButton.tonalIcon(
+                    key: const ValueKey('rw-ai-edit'),
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                    onPressed: aiEdit,
+                    label: Text(video == null ? 'Edit a video with AI' : 'Edit this video with AI'),
+                  ),
                 OutlinedButton.icon(
                   key: const ValueKey('rw-pdf'),
                   icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
