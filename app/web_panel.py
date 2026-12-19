@@ -24,11 +24,14 @@ _TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs":
 RAZORPAY = ("https://checkout.razorpay.com", "https://api.razorpay.com", "https://lumberjack.razorpay.com")
 # Flutter draws text itself; for a character our bundled fonts lack it fetches a Noto fallback from here.
 GOOGLE_FONTS = "https://fonts.gstatic.com"
+# AI Reel Studio: the picked video is read from a blob: URL, uploaded to and previewed from the private bucket
+# with short-lived signed links (video/reel/storage.py).
+REEL_STORAGE = "https://storage.googleapis.com"
 
 
 def headers(supabase_url: str) -> dict:
     supabase = [supabase_url, supabase_url.replace("https://", "wss://", 1)] if supabase_url else []
-    connect = " ".join(["'self'", *supabase, *RAZORPAY, GOOGLE_FONTS])
+    connect = " ".join(["'self'", "blob:", *supabase, *RAZORPAY, GOOGLE_FONTS, REEL_STORAGE])
     return {
         "Content-Security-Policy": (
             "default-src 'self'; "
@@ -36,7 +39,7 @@ def headers(supabase_url: str) -> dict:
             f"script-src 'self' 'wasm-unsafe-eval' {RAZORPAY[0]}; "
             "style-src 'self' 'unsafe-inline'; "     # Flutter sets element styles at runtime
             f"font-src 'self' data: {GOOGLE_FONTS}; img-src 'self' data: blob:; "
-            f"connect-src {connect}; worker-src 'self' blob:; "
+            f"connect-src {connect}; worker-src 'self' blob:; media-src 'self' blob: {REEL_STORAGE}; "
             # Education pages (/learn/, this origin) and Razorpay's checkout open in frames.
             f"frame-src 'self' {RAZORPAY[0]} {RAZORPAY[1]}; "
             f"object-src 'none'; base-uri 'self'; form-action 'self' {RAZORPAY[1]}; frame-ancestors 'none'"),
