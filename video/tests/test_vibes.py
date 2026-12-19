@@ -198,3 +198,18 @@ class LanguageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SceneFilterTests(unittest.TestCase):
+    """Live (FFmpeg 7.1, Debian 13) every reel with a scene failed: "[Parsed_fade_49] Frame size or format changed".
+    The icon was resized every frame (scale eval=frame) and a fade came after it; 7.1 refuses frames whose size
+    changes. The scene graph must keep every frame one size."""
+
+    def test_icon_keeps_one_size_every_frame(self):
+        from video.reel.layout import Output
+        from video.reel.render import scene_filter
+        g = scene_filter(0, "vh", 2, 3, {"start": 1.0, "end": 3.5, "icon": "x.png"}, Output("9:16", 1080, 1920))
+        self.assertNotIn("eval=frame", g.split("overlay")[0], "no per-frame resize before the overlays")
+        self.assertRegex(g, r"\[3:v\]format=rgba,scale=432:432")
+        self.assertIn("fade=t=in:st=1.000", g)
+        self.assertTrue(g.endswith("[si0]"))

@@ -54,6 +54,26 @@ NATURAL_VOICE = ("aresample=48000,highpass=f=70,"            # "Studio voice" of
                  "alimiter=limit=0.5:attack=3:release=60:level=false")
 
 
+def scene_filter(k: int, last: str, bi: int, ii: int | None, sc: dict, output: Output) -> str:
+    """One full-screen scene over [last]: its background, then the icon popping in. Every frame keeps one size:
+    FFmpeg 7.1 refuses frames whose size changes ("Frame size or format changed"), so the icon is scaled once and
+    the pop is a fade with a springy drop and a gentle bob (position only)."""
+    s0, s1 = float(sc["start"]), float(sc["end"])
+    on = f"enable='between(t,{s0:.3f},{s1:.3f})'"
+    g = (f"[{bi}:v]scale={output.w}:{output.h},setsar=1,format=yuv420p[sb{k}];"
+         f"[{last}][sb{k}]overlay=0:0:shortest=1:{on}[sc{k}]")
+    if ii is None:
+        return g
+    size = int(output.w * sc.get("icon_size", 0.40)) // 2 * 2
+    cy = sc.get("icon_y", 0.47)
+    tau = f"max(t-{s0:.3f},0)"
+    # drop in with a springy overshoot, then bob gently while the scene lasts
+    bob = (f"H*0.05*pow(max(0,1-{tau}/0.3),2)-H*0.012*sin(min({tau},1.2)*9)*exp(-4*{tau})"
+           f"+H*0.004*sin({tau}*2.2)")
+    return g + (f";[{ii}:v]format=rgba,scale={size}:{size}:flags=bicubic,fade=t=in:st={s0:.3f}:d=0.15:alpha=1[ic{k}];"
+                f"[sc{k}][ic{k}]overlay=x=(W-w)/2:y='H*{cy:.3f}-h/2+{bob}':shortest=1:eval=frame:{on}[si{k}]")
+
+
 def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: Path, output: Output,
            frame: Frame, zooms: list[float] | None = None, hold: float = 0.0, colour: str = "",
            logo: Path | None = None, music: Path | None = None,
@@ -119,25 +139,10 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
         video += f";[{last}]tpad=stop_mode=clone:stop_duration={hold:.2f}[vh]"
         last = "vh"
     for k, sc in enumerate(scenes or []):
-        s0, s1 = float(sc["start"]), float(sc["end"])
-        on = f"enable='between(t,{s0:.3f},{s1:.3f})'"
         bi = add_input(sc["bg"], loop=True)
-        video += (f";[{bi}:v]scale={output.w}:{output.h},setsar=1,format=yuv420p[sb{k}];"
-                  f"[{last}][sb{k}]overlay=0:0:shortest=1:{on}[sc{k}]")
-        last = f"sc{k}"
-        if sc.get("icon"):
-            ii = add_input(sc["icon"], loop=True)
-            size = int(output.w * sc.get("icon_size", 0.40)) // 2 * 2
-            cy = sc.get("icon_y", 0.47)
-            tau = f"max(t-{s0:.3f},0)"
-            # pop in with a springy overshoot, then breathe gently while the scene lasts
-            grow = (f"min(1,{tau}/0.18+0.3)*(1+0.18*sin(min({tau},1.2)*9)*exp(-4*{tau})"
-                    f"+0.025*sin({tau}*2.2))")
-            video += (f";[{ii}:v]format=rgba,scale=w='max(2,trunc({size}*{grow}/2)*2)':h=-1:eval=frame:"
-                      f"flags=bicubic,fade=t=in:st={s0:.3f}:d=0.12:alpha=1[ic{k}];"
-                      f"[{last}][ic{k}]overlay=x=(W-w)/2:y='H*{cy:.3f}-h/2+H*0.03*pow(max(0,1-{tau}/0.3),2)'"
-                      f":shortest=1:eval=frame:{on}[si{k}]")
-            last = f"si{k}"
+        ii = add_input(sc["icon"], loop=True) if sc.get("icon") else None
+        video += ";" + scene_filter(k, last, bi, ii, sc, output)
+        last = f"si{k}" if ii is not None else f"sc{k}"
     if logo is not None:
         li = add_input(logo, loop=True)
         video += f";[{li}:v]" + logo_overlay(output.w, output.h).replace("[LOGOBASE]", f"[{last}]") + ":shortest=1[vl]"
