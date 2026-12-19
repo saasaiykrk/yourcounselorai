@@ -36,7 +36,7 @@ def music(mood: str, seconds: float, dest: Path) -> Path:
     graph = ";".join(mix) + ";" + "".join(f"[t{i}]" for i in range(len(tones))) + \
         f"amix=inputs={len(tones)}:normalize=0,lowpass=f=1800,aecho=0.8:0.7:120|240:0.25|0.15," \
         f"afade=t=in:d=2,afade=t=out:st={max(0.0, seconds - 2.5):.2f}:d=2.5,atrim=0:{seconds:.2f}," \
-        f"loudnorm=I=-34:TP=-8,aformat=channel_layouts=stereo[m]"      # about 20 dB under the voice
+        f"loudnorm=I=-28:TP=-8,aformat=channel_layouts=stereo[m]"      # ~14 dB under the voice (-34 was too faint)
     run([tool("ffmpeg"), "-v", "error", "-y", *inputs, "-filter_complex", graph, "-map", "[m]", "-ar", "48000",
          str(dest)])
     return dest
@@ -100,7 +100,7 @@ def add_music(video: Path, bed: Path, dest: Path) -> Path:
     re-render). The music-free file stays as it is, for counsellors who pick a track inside Instagram."""
     run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(video), "-i", str(bed), "-filter_complex",
          "[0:a]asplit=2[v][sc];[1:a]aresample=48000[m];"
-         "[m][sc]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=350[duck];"
+         "[m][sc]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=350[duck];"
          "[v][duck]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.71:level=false[a]",
          "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
          "-movflags", "+faststart", str(dest)])

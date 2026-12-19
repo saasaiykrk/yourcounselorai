@@ -213,3 +213,44 @@ class SceneFilterTests(unittest.TestCase):
         self.assertRegex(g, r"\[3:v\]format=rgba,scale=432:432")
         self.assertIn("fade=t=in:st=1.000", g)
         self.assertTrue(g.endswith("[si0]"))
+
+
+class PolishTests(unittest.TestCase):
+    """From the first live reel (19 Dec 2026): the end card's name was navy on navy and the button text dark on
+    blue; captions were small with room to spare; the music bed was ~30 dB under the voice."""
+
+    @staticmethod
+    def _colours(lines):
+        import re
+        return [(m.group(2), m.group(1)) for ln in lines for m in [re.search(r"\\c&H00([0-9A-F]{6})\\.*\}([^}]*)$", ln)] if m]
+
+    def test_end_card_text_is_readable_on_its_background(self):
+        from video.reel.graphics import Brand, Place, contrast, end_card
+        b = Brand(primary="1F2A44", accent="2F80ED", text="1F2A44")      # Clean Explainer's colours
+        out = end_card({"name": "Saas Test Growth", "handle": "saas.test", "ask": "follow"}, 0, 3,
+                       Place(1080, 1920, 540, 900, 900), b)
+
+        def bgr(rgb):
+            return rgb[4:6] + rgb[2:4] + rgb[0:2]
+        texts = dict(self._colours(out))
+        self.assertGreaterEqual(contrast(bgr(texts["Saas Test Growth"]), "1F2A44"), 4.5, "name on the card")
+        self.assertGreaterEqual(contrast(bgr(texts["@saas.test"]), "1F2A44"), 4.5, "handle on the card")
+        self.assertEqual(bgr(texts["Follow for more"]), "FFFFFF", "white on a saturated button (live: navy on blue)")
+        yellow = end_card({"ask": "follow"}, 0, 3, Place(1080, 1920, 540, 900, 900),
+                          Brand(primary="141414", accent="FFD60A", text="FFFFFF"))
+        self.assertEqual(bgr(dict(self._colours(yellow))["Follow for more"]), "111111", "dark on a light button")
+
+    def test_stage_captions_are_larger_and_shorter(self):
+        from video.reel.pipeline import caption_look
+        v = vibes.VIBES["clean_explainer"]
+        base = captions.STYLES["clean"]
+        st = caption_look("clean", v, on_stage=True)
+        self.assertGreaterEqual(st.size, round(base.size * 1.4))
+        self.assertLess(st.max_chars, base.max_chars, "bigger words, fewer per line: still one line")
+
+    def test_music_bed_sits_about_14_db_under_the_voice(self):
+        import inspect
+        from video.reel import finishing
+        src = inspect.getsource(finishing.music)
+        self.assertIn("loudnorm=I=-28", src)
+        self.assertIn("ratio=6", inspect.getsource(finishing.add_music))
