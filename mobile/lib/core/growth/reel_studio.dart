@@ -223,7 +223,7 @@ String reelUploadProblem(Object e) {
     }
     return "Couldn't send the video (connection: ${e.type.name}). Check your connection and try again.";
   }
-  return "Couldn't send the video. Check your connection and try again.";
+  return "Couldn't read or send the video (${e.runtimeType}). Please try again or choose the video again.";
 }
 
 class ApiReelStudioRepository implements ReelStudioRepository {

@@ -17,6 +17,13 @@ class WebPanelHeaderTests(unittest.TestCase):
         self.assertIn("frame-ancestors 'none'", csp)
         self.assertIn("object-src 'none'", csp)
 
+    def test_csp_lets_reel_studio_read_upload_and_preview_the_video(self):
+        csp = web_panel.headers("https://abc.supabase.co")["Content-Security-Policy"]
+        connect = next(p for p in csp.split(";") if p.strip().startswith("connect-src"))
+        self.assertIn("blob:", connect, "reading the picked video")
+        self.assertIn("https://storage.googleapis.com", connect, "uploading it with the signed link")
+        self.assertIn("media-src 'self' blob: https://storage.googleapis.com", csp, "previewing the reel")
+
     def test_web_is_not_a_booking_link_name(self):
         self.assertIn("web", booking.RESERVED_SLUGS)
         self.assertIn("yc-app", booking.RESERVED_SLUGS)
