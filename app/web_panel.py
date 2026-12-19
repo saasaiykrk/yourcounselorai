@@ -17,7 +17,8 @@ OLD_PREFIX = "/web"         # the first address, kept as a redirect
 
 _TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript",
           ".wasm": "application/wasm", ".json": "application/json", ".css": "text/css", ".png": "image/png",
-          ".ico": "image/x-icon", ".svg": "image/svg+xml", ".ttf": "font/ttf", ".otf": "font/otf",
+          ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+          ".webp": "image/webp", ".ico": "image/x-icon", ".svg": "image/svg+xml", ".ttf": "font/ttf", ".otf": "font/otf",
           ".woff2": "font/woff2", ".frag": "application/octet-stream", ".bin": "application/octet-stream",
           ".txt": "text/plain; charset=utf-8"}
 

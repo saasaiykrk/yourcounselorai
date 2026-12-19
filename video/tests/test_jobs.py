@@ -86,6 +86,23 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(list(self.tmp.glob("reel-*")), [], "work folder cleaned up")
         self.assertIsNone(process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp), "queue empty")
 
+    def test_a_crash_logs_the_step_and_code_place_but_no_text(self):
+        # The live log said only "failed: KeyError"; it should also say which step and which line of our code.
+        job = self.upload()
+        boom = lambda *a, **k: {}["secret words"]   # noqa: E731
+        from video.reel import pipeline
+        orig, pipeline.run = pipeline.run, boom
+        try:
+            with self.assertLogs("reel.worker", "WARNING") as logs:
+                process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp)
+        finally:
+            pipeline.run = orig
+        line = " ".join(logs.output)
+        self.assertIn("KeyError", line)
+        self.assertIn("test_jobs.py:", line)
+        self.assertNotIn("secret words", line, "no message text in the log")
+        self.assertEqual(self.j.get(job["id"])["error"], GENERIC)
+
     def test_an_unusable_file_fails_with_a_clear_message_and_no_retry(self):
         job = self.upload(clip=False)
         process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp)
