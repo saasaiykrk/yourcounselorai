@@ -57,6 +57,7 @@ class ReelOptions {
     this.layout = 'auto',
     this.customColours = false,
     this.studioVoice = true,
+    this.checkWords = false,
     this.notes = '',
     this.spellings = const [],
   });
@@ -82,6 +83,9 @@ class ReelOptions {
   final String layout;
   final bool customColours;
   final bool studioVoice;
+
+  /// The counsellor's choice: the Ethics Guard also reads their spoken words (notes only, never blocks).
+  final bool checkWords;
   final String notes;
   final List<String> spellings;
 
@@ -100,6 +104,7 @@ class ReelOptions {
     String? layout,
     bool? customColours,
     bool? studioVoice,
+    bool? checkWords,
     String? notes,
     List<String>? spellings,
   }) => ReelOptions(
@@ -118,6 +123,7 @@ class ReelOptions {
     layout: layout ?? this.layout,
     customColours: customColours ?? this.customColours,
     studioVoice: studioVoice ?? this.studioVoice,
+    checkWords: checkWords ?? this.checkWords,
     notes: notes ?? this.notes,
     spellings: spellings ?? this.spellings,
   );
@@ -137,6 +143,7 @@ class ReelOptions {
     'layout': layout,
     'custom_colours': customColours,
     'studio_voice': studioVoice,
+    'check_words': checkWords,
     if (notes.trim().isNotEmpty) 'notes': notes.trim(),
     if (spellings.isNotEmpty) 'spellings': spellings,
   };
@@ -216,6 +223,7 @@ class ReelJob {
     this.downloads = const {},
     this.postCaption = '',
     this.warnings = const [],
+    this.wordCheck,
     this.toReview = 0,
     this.uploadUrl,
     this.uploadHeaders = const {},
@@ -234,6 +242,12 @@ class ReelJob {
       downloads: {for (final e in ((j['downloads'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
       postCaption: result['post_caption'] as String? ?? '',
       warnings: [for (final w in (result['warnings'] as List? ?? const [])) '$w'],
+      wordCheck: result['word_check'] is List
+          ? [
+              for (final f in result['word_check'] as List)
+                if (f is Map) ReelWordFlag.fromJson(f.cast<String, dynamic>()),
+            ]
+          : null,
       toReview: _int(result['to_review']),
       uploadUrl: upload?['url'] as String?,
       uploadHeaders: {for (final e in ((upload?['headers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
@@ -253,6 +267,9 @@ class ReelJob {
   final Map<String, String> downloads;
   final String postCaption;
   final List<String> warnings;
+
+  /// The Ethics Guard's notes on the spoken words; null when the counsellor did not ask for the check.
+  final List<ReelWordFlag>? wordCheck;
   final int toReview;
   final String? uploadUrl;
   final Map<String, String> uploadHeaders;
@@ -401,4 +418,19 @@ String reelContentType(String name) {
   if (n.endsWith('.mkv')) return 'video/x-matroska';
   if (n.endsWith('.3gp')) return 'video/3gpp';
   return 'video/mp4';
+}
+
+/// One Ethics Guard note on the counsellor's own words: what it is, how to fix it, and the phrase they said.
+class ReelWordFlag {
+  const ReelWordFlag({required this.message, required this.fix, this.phrase});
+
+  factory ReelWordFlag.fromJson(Map<String, dynamic> j) => ReelWordFlag(
+    message: j['message'] as String? ?? '',
+    fix: j['fix'] as String? ?? '',
+    phrase: j['phrase'] as String?,
+  );
+
+  final String message;
+  final String fix;
+  final String? phrase;
 }

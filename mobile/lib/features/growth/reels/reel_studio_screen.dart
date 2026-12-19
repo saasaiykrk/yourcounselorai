@@ -351,6 +351,18 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
           onChanged: _busy ? null : (v) => setState(() => _o = _o.copyWith(studioVoice: v)),
         ),
         SwitchListTile(
+          key: const ValueKey('rs-check-words'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Check my spoken words'),
+          subtitle: const Text(
+            'The Ethics Guard reads what you said and notes claims like "cure" or "guaranteed". '
+            'Your reel is still made; you decide.',
+            style: AppText.caption,
+          ),
+          value: _o.checkWords,
+          onChanged: _busy ? null : (v) => setState(() => _o = _o.copyWith(checkWords: v)),
+        ),
+        SwitchListTile(
           key: const ValueKey('rs-colours'),
           contentPadding: EdgeInsets.zero,
           title: const Text('Custom colours'),
@@ -1117,6 +1129,39 @@ class _ResultState extends State<_Result> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text('Tip: $w', style: AppText.caption),
+          ),
+        if (widget.job.wordCheck case final flags?)
+          Container(
+            key: const ValueKey('rs-word-check'),
+            margin: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: flags.isEmpty ? AppColors.lavender : AppColors.pinkTint,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  flags.isEmpty
+                      ? 'Ethics Guard: nothing to note in your spoken words.'
+                      : 'Ethics Guard: ${flags.length} note${flags.length == 1 ? '' : 's'} on your spoken words',
+                  style: AppText.label,
+                ),
+                for (final f in flags) ...[
+                  const SizedBox(height: 6),
+                  Text('${f.phrase != null ? '"${f.phrase}": ' : ''}${f.message}', style: AppText.small),
+                  Text(f.fix, style: AppText.caption),
+                ],
+                if (flags.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  const Text(
+                    'The reel is ready. You can post it as it is, or record again without these words.',
+                    style: AppText.caption,
+                  ),
+                ],
+              ],
+            ),
           ),
         const SizedBox(height: 16),
         if (d.containsKey('reel_1080'))
