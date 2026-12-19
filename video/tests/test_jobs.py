@@ -110,14 +110,21 @@ class WorkerTests(unittest.TestCase):
         job = self.upload()
 
         def boom(*a, **k):
-            raise ToolError("ffmpeg", "[Parsed_overlay_3] Error\nError reinitializing filters: Invalid argument\n")
+            raise ToolError("ffmpeg", "[Parsed_crop_2 @ 0x1] Invalid too big or non positive size for width '1094'\n"
+                                      "[Parsed_crop_2 @ 0x1] Failed to configure input pad on Parsed_crop_2\n"
+                                      "[fc#0 @ 0x2] Error reinitializing filters!\n"
+                                      "[fc#0 @ 0x2] Terminating thread with return code -22 (Invalid argument)\n")
         orig, pipeline.run = pipeline.run, boom
         try:
             with self.assertLogs("reel.worker", "WARNING") as logs:
                 process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp)
         finally:
             pipeline.run = orig
-        self.assertIn("ffmpeg: Error reinitializing filters: Invalid argument", " ".join(logs.output))
+        line = " ".join(logs.output)
+        # Live it logged only the last line ("Terminating thread"); the cause is the lines above it.
+        self.assertIn("Invalid too big or non positive size for width '1094'", line)
+        self.assertNotIn("Terminating thread", line)
+        self.assertRegex(line, r"source \d+x\d+ rot -?\d+ \d+(\.\d+)?fps", "the video's shape, to rebuild it")
         self.assertEqual(self.j.get(job["id"])["error"], GENERIC)
 
     def test_an_unusable_file_fails_with_a_clear_message_and_no_retry(self):

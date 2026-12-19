@@ -40,9 +40,10 @@ class ToolError(RuntimeError):
     """FFmpeg/ffprobe exited with an error. `last` is the tool's own last error line, for the worker log."""
 
     def __init__(self, tool_name: str, stderr: str):
-        lines = [ln.strip() for ln in (stderr or "").splitlines() if ln.strip()]
+        noise = ("Terminating thread", "Conversion failed", "Error while filtering", "Nothing was written")
+        lines = [ln.strip() for ln in (stderr or "").splitlines() if ln.strip() and not any(n in ln for n in noise)]
         self.tool = tool_name
-        self.last = (lines[-1] if lines else "")[:200]
+        self.last = " | ".join(lines[-3:])[-400:]       # the cause sits above FFmpeg's "Terminating thread"
         super().__init__(f"{tool_name} failed: {(stderr or '')[-600:]}")
 
 
