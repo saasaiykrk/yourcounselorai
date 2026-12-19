@@ -10,7 +10,13 @@ abstract interface class BillingRepository {
   Future<BillingStatus> status();
 
   /// [item]: a single print's education page (slug). [period]: a plan's month · year.
-  Future<OrderStart> createOrder({required String plan, String? reportType, String? item, String? period});
+  Future<OrderStart> createOrder({
+    required String plan,
+    String? reportType,
+    String? item,
+    String? period,
+    int quantity = 1,
+  });
 
   Future<BillingOrder> verify(String orderId, CheckoutCompleted payment);
 
@@ -41,8 +47,13 @@ class ApiBillingRepository implements BillingRepository {
   Future<BillingStatus> status() => _api.billingStatus();
 
   @override
-  Future<OrderStart> createOrder({required String plan, String? reportType, String? item, String? period}) =>
-      _api.createOrder(plan: plan, reportType: reportType, item: item, period: period);
+  Future<OrderStart> createOrder({
+    required String plan,
+    String? reportType,
+    String? item,
+    String? period,
+    int quantity = 1,
+  }) => _api.createOrder(plan: plan, reportType: reportType, item: item, period: period, quantity: quantity);
 
   @override
   Future<BillingOrder> verify(String orderId, CheckoutCompleted p) =>
@@ -81,8 +92,13 @@ class PreviewBillingRepository implements BillingRepository {
   Future<BillingStatus> status() async => const BillingStatus(enabled: false);
 
   @override
-  Future<OrderStart> createOrder({required String plan, String? reportType, String? item, String? period}) async =>
-      throw _off;
+  Future<OrderStart> createOrder({
+    required String plan,
+    String? reportType,
+    String? item,
+    String? period,
+    int quantity = 1,
+  }) async => throw _off;
 
   @override
   Future<BillingOrder> verify(String orderId, CheckoutCompleted payment) async => throw _off;

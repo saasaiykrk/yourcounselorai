@@ -42,10 +42,22 @@ class PurchaseFlow {
   final Duration pollEvery;
   final int pollTimes;
 
-  Future<PurchaseOutcome> buy({required String plan, String? reportType, String? item, String? period}) async {
+  Future<PurchaseOutcome> buy({
+    required String plan,
+    String? reportType,
+    String? item,
+    String? period,
+    int quantity = 1,
+  }) async {
     final OrderStart start;
     try {
-      start = await _repo.createOrder(plan: plan, reportType: reportType, item: item, period: period);
+      start = await _repo.createOrder(
+        plan: plan,
+        reportType: reportType,
+        item: item,
+        period: period,
+        quantity: quantity,
+      );
     } on BillingRefused catch (e) {
       return PurchaseFailed(e.message);
     } on NetworkProblem {

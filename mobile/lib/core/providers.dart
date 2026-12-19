@@ -13,6 +13,7 @@ import 'auth/auth_service.dart';
 import 'billing/billing_repository.dart';
 import 'calendar/calendar_repository.dart';
 import 'education/education_repository.dart';
+import 'growth/reel_studio.dart';
 import 'growth/brand_kit.dart';
 import 'growth/credits.dart';
 import 'growth/topics.dart';
@@ -116,6 +117,17 @@ final brandKitProvider = FutureProvider.autoDispose<BrandKit>((ref) => ref.watch
 /// Growth credits: today's free script, credits left, the pack on sale.
 final growthCreditsProvider = FutureProvider.autoDispose<GrowthCredits>(
   (ref) => ref.watch(growthRepositoryProvider).credits(),
+);
+
+/// AI Reel Studio (/v1/reels). Unavailable (server switch off or preview) → the entry card stays hidden.
+final reelStudioRepositoryProvider = Provider<ReelStudioRepository>(
+  (ref) => ApiReelStudioRepository(ref.watch(apiClientProvider)),
+);
+
+final reelCreditsProvider = FutureProvider.autoDispose<ReelCredits>(
+  (ref) => AppConfig.previewMode
+      ? Future.value(const ReelCredits(available: false))
+      : ref.watch(reelStudioRepositoryProvider).credits(),
 );
 
 /// "Today's 5" topic suggestions.

@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/growth/reels.dart';
 import '../../../core/growth/scripts.dart';
+import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import 'reel_studio_screen.dart';
 
 /// What the review screen hands back to the teleprompter.
 enum ReviewResult { retake, saved, backToReel }
@@ -142,6 +144,13 @@ class _ReelReviewScreenState extends ConsumerState<ReelReviewScreen> {
     }
   }
 
+  Future<void> _aiEdit() async {
+    if (_unsaved && !await _save()) return;
+    final path = _saved?.path;
+    if (path == null || !mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ReelStudioScreen(initialPath: path)));
+  }
+
   Future<void> _share() async {
     if (_unsaved && !await _save()) return;
     final v = _saved!;
@@ -277,6 +286,15 @@ class _ReelReviewScreenState extends ConsumerState<ReelReviewScreen> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (ref.watch(reelCreditsProvider).asData?.value.available ?? false) ...[
+              FilledButton.icon(
+                key: const ValueKey('rv-ai-edit'),
+                icon: const Icon(Icons.auto_awesome_rounded),
+                onPressed: _busy ? null : _aiEdit,
+                label: const Text('Edit with AI (captions, graphics, music)'),
               ),
               const SizedBox(height: 10),
             ],

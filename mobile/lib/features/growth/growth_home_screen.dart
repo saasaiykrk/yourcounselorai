@@ -9,6 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
 import 'growth_credits_card.dart';
+import 'reels/reel_studio_screen.dart';
 
 /// Growth Studio's home (the Growth tab). Step 1 is the Brand Kit; the other tools follow
 /// (growth-studio-kit/02-BUILD-ORDER.md) and stay locked until the kit is complete. With plans on, the credits
@@ -31,6 +32,7 @@ class GrowthHomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           const GrowthCreditsCard(),
+          const _ReelStudioCard(),
           kit.when(
             data: (k) => _BrandKitCard(kit: k),
             loading: () => const AppCard(
@@ -93,6 +95,42 @@ class GrowthHomeScreen extends ConsumerWidget {
               trailing: const Icon(Icons.lock_outline, size: 18, color: AppColors.muted),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// AI Reel Studio: shown once the server offers it.
+class _ReelStudioCard extends ConsumerWidget {
+  const _ReelStudioCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ref.watch(reelCreditsProvider).asData?.value;
+    if (c == null || !c.available) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('AI Reel Studio', style: AppText.sectionTitle),
+            const SizedBox(height: 4),
+            const Text(
+              'Turn any video into a professional reel: trimmed pauses, captions, graphics and music, '
+              'from your own words.',
+              style: AppText.smallMuted,
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              key: const ValueKey('growth-reel-studio'),
+              icon: const Icon(Icons.auto_awesome_rounded),
+              onPressed: () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReelStudioScreen())),
+              label: const Text('Edit a video'),
+            ),
+          ],
+        ),
       ),
     );
   }

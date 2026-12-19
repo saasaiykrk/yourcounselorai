@@ -10,3 +10,4 @@ cryptography>=42,<47      # AES-GCM sealing of clinicians' own API keys (BYOK)
 weasyprint>=62,<69        # Growth Studio free-guide PDFs from HTML (app/growth/guide_render.py; needs Pango, see Dockerfile)
 jinja2>=3.1,<4            # the free-guide templates (app/growth/guide_templates/)
 segno>=1.6,<2             # QR codes on the free guides
+google-cloud-storage>=2.18,<4   # AI Reel Studio: private bucket + signed upload links (used only when REELS_ENABLED=1)
