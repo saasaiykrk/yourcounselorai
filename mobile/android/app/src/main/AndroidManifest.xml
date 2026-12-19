@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Reel recording with the teleprompter: asked only when the user taps Record with teleprompter. -->
     <uses-permission android:name="android.permission.CAMERA"/>
@@ -6,7 +7,8 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- AI Reel Studio's Post kit saves the finished reel and covers to the gallery (only needed on Android 10 and
          older; newer phones need no permission to add to the gallery). -->
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"
+        tools:replace="android:maxSdkVersion"/>
     <application
         android:label="YourCounselor"
         android:allowBackup="false"
