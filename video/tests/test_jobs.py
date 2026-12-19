@@ -1,0 +1,219 @@
+"""Reel jobs: queue, retries, worker, storage keys, API. Run: python -m unittest discover -s video/tests -t . -v"""
+import importlib.util
+import os
+import shutil
+import tempfile
+import unittest
+import uuid
+from datetime import timedelta
+from pathlib import Path
+
+from video.reel import jobs as jobs_mod
+from video.reel.jobs import MemoryJobs
+from video.reel.storage import LocalStorage
+from video.reel.worker import GENERIC, clean_expired, process_one
+from video.tests.test_reel import SPEECH, FakeTranscriber, make_clip
+
+CID = "11111111-1111-1111-1111-111111111111"
+
+
+class QueueTests(unittest.TestCase):
+    def setUp(self):
+        self.j = MemoryJobs()
+
+    def test_lifecycle_and_ownership(self):
+        job = self.j.create(CID, "edited", {"end_card": "follow"})
+        self.assertEqual(job["status"], "awaiting_upload")
+        self.assertTrue(job["source_key"].startswith(f"reels/{CID}/"))
+        self.assertIsNone(self.j.claim(), "not uploaded yet")
+        self.assertFalse(self.j.queue(job["id"], "someone-else"))
+        self.assertIsNone(self.j.get(job["id"], "someone-else"))
+        self.assertTrue(self.j.queue(job["id"], CID))
+        got = self.j.claim()
+        self.assertEqual((got["id"], got["status"], got["attempts"]), (job["id"], "running", 1))
+        self.assertIsNone(self.j.claim(), "one worker per job")
+
+    def test_retries_stop_after_three_attempts(self):
+        job = self.j.create(CID, "edited", {})
+        self.j.queue(job["id"], CID)
+        for attempt in range(1, 4):
+            self.assertEqual(self.j.claim()["attempts"], attempt)
+            self.j.fail(job["id"], "boom", retry=True)
+        self.assertEqual(self.j.get(job["id"])["status"], "failed")
+        self.assertIsNone(self.j.claim())
+
+    def test_a_stuck_job_is_picked_up_again(self):
+        job = self.j.create(CID, "edited", {})
+        self.j.queue(job["id"], CID)
+        self.j.claim()
+        self.j._rows[job["id"]]["claimed_at"] -= jobs_mod.STALE + timedelta(minutes=1)
+        self.assertEqual(self.j.claim()["attempts"], 2)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
+class WorkerTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.j, self.s = MemoryJobs(), LocalStorage(self.tmp / "store")
+
+    def upload(self, mode="edited", clip=True):
+        job = self.j.create(CID, mode, {})
+        p = self.s.path(job["source_key"])
+        p.parent.mkdir(parents=True)
+        if clip:
+            make_clip(p.with_suffix(".mp4"), SPEECH, 8.0)
+            p.with_suffix(".mp4").rename(p)            # stored keys have no extension
+        else:
+            p.write_bytes(b"this is not a video")
+        self.j.queue(job["id"], CID)
+        return job
+
+    def test_worker_edits_and_stores_the_results(self):
+        job = self.upload()
+        steps = []
+        orig = self.j.step
+        self.j.step = lambda jid, s: (steps.append(s), orig(jid, s))
+        self.assertEqual(process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp), job["id"])
+        done = self.j.get(job["id"])
+        self.assertEqual(done["status"], "done", done["error"])
+        self.assertEqual(steps, ["inspect", "transcribe", "plan", "render", "check"])
+        for key in done["outputs"].values():
+            self.assertTrue(self.s.exists(key), key)
+        self.assertTrue(self.s.exists(job["source_key"]), "the original is kept")
+        self.assertTrue(done["report"]["quality"]["passed"])
+        self.assertEqual(list(self.tmp.glob("reel-*")), [], "work folder cleaned up")
+        self.assertIsNone(process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp), "queue empty")
+
+    def test_an_unusable_file_fails_with_a_clear_message_and_no_retry(self):
+        job = self.upload(clip=False)
+        process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp)
+        failed = self.j.get(job["id"])
+        self.assertEqual(failed["status"], "failed", "a bad file is not retried")
+        self.assertIn("couldn't read this video", failed["error"])
+        self.assertNotEqual(failed["error"], GENERIC)
+
+    def test_a_crash_is_retried(self):
+        job = self.upload()
+
+        class Broken:
+            def words(self, *a, **k):
+                raise RuntimeError("model crashed")
+        process_one(self.j, self.s, Broken(), self.tmp)
+        self.assertEqual(self.j.get(job["id"])["status"], "queued")
+        process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp)
+        self.assertEqual(self.j.get(job["id"])["status"], "done")
+
+    def test_expired_files_are_deleted(self):
+        job = self.upload()
+        process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp)
+        self.j._rows[job["id"]]["expires_at"] -= jobs_mod.RETENTION
+        self.assertEqual(clean_expired(self.j, self.s), 1)
+        self.assertFalse(self.s.exists(job["source_key"]))
+        self.assertEqual(self.j.get(job["id"])["status"], "expired")
+
+
+class StorageTests(unittest.TestCase):
+    def test_keys_cannot_escape_the_folder(self):
+        s = LocalStorage("/tmp/x")
+        for bad in ("../etc/passwd", "/abs", "a/../../b", "a//b", ""):
+            with self.assertRaises(ValueError):
+                s.path(bad)
+
+
+@unittest.skipUnless(all(importlib.util.find_spec(m) for m in ("fastapi", "httpx")), "app deps missing")
+class ApiTests(unittest.TestCase):
+    def setUp(self):
+        from fastapi import FastAPI, HTTPException
+        from fastapi.testclient import TestClient
+        from video.reel import api
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.j, self.s = MemoryJobs(), LocalStorage(self.tmp)
+        app = FastAPI()
+
+        def clinician(x_who: str = CID):
+            if x_who == "nobody":
+                raise HTTPException(403, "registration not yet verified")
+            return {"id": x_who}
+        api.install(app, self.j, self.s, clinician)
+        self.c = TestClient(app)
+        self.body = {"content_type": "video/mp4", "size_bytes": 1000, "no_client_confirmed": True}
+
+    def test_create_upload_start_and_progress(self):
+        r = self.c.post("/v1/reels", json=self.body)
+        self.assertEqual(r.status_code, 200, r.text)
+        job = r.json()
+        self.assertEqual(job["upload"]["method"], "PUT")
+        self.assertEqual(self.c.post(f"/v1/reels/{job['id']}/start").status_code, 409, "not uploaded yet")
+        p = self.s.path(self.j.get(job["id"])["source_key"])
+        p.parent.mkdir(parents=True)
+        p.write_bytes(b"x")
+        started = self.c.post(f"/v1/reels/{job['id']}/start").json()
+        self.assertEqual(started["status"], "queued")
+        got = self.c.get(f"/v1/reels/{job['id']}").json()
+        self.assertEqual(got["steps"][0], "Checking your video")
+        self.assertNotIn("downloads", got)
+        self.assertEqual(len(self.c.get("/v1/reels").json()["reels"]), 1)
+
+    def test_checks(self):
+        cases = [({**self.body, "no_client_confirmed": False}, 422), ({**self.body, "content_type": "text/html"}, 415),
+                 ({**self.body, "size_bytes": 10**10}, 413), ({**self.body, "mode": "weird"}, 422),
+                 ({**self.body, "options": {"handle": "bad handle!"}}, 422),
+                 ({**self.body, "options": {"end_card": "buy"}}, 422)]
+        for body, code in cases:
+            self.assertEqual(self.c.post("/v1/reels", json=body).status_code, code, body)
+        self.assertEqual(self.c.post("/v1/reels", json=self.body, params={"x_who": "nobody"}).status_code, 403)
+
+    def test_others_cannot_see_or_delete_my_reel(self):
+        jid = self.c.post("/v1/reels", json=self.body).json()["id"]
+        other = {"x_who": "22222222-2222-2222-2222-222222222222"}
+        self.assertEqual(self.c.get(f"/v1/reels/{jid}", params=other).status_code, 404)
+        self.assertEqual(self.c.delete(f"/v1/reels/{jid}", params=other).status_code, 404)
+        self.assertEqual(self.c.delete(f"/v1/reels/{jid}").status_code, 200)
+        self.assertEqual(self.c.get(f"/v1/reels/{jid}").status_code, 404)
+        self.assertEqual(self.c.get("/v1/reels/not-a-uuid").status_code, 422)
+
+    def test_at_most_three_reels_in_progress(self):
+        for _ in range(3):
+            self.assertEqual(self.c.post("/v1/reels", json=self.body).status_code, 200)
+        self.assertEqual(self.c.post("/v1/reels", json=self.body).status_code, 429)
+
+
+URL = os.environ.get("TEST_DATABASE_URL", "")
+
+
+@unittest.skipUnless(URL and importlib.util.find_spec("psycopg"), "set TEST_DATABASE_URL")
+class DbJobsTests(unittest.TestCase):
+    def test_db_queue(self):
+        import psycopg
+        from psycopg.rows import dict_row
+        from video.reel.jobs import DbJobs
+        cid = str(uuid.uuid4())
+        with psycopg.connect(URL, autocommit=True) as c:
+            c.execute("insert into auth.users (id, email) values (%s,%s)", (cid, f"r-{cid[:6]}@test"))
+            c.execute("""insert into clinicians (id, role, registration_body, level, verification_status,
+                           consent_version) values (%s,'psychologist','RCI','L2','verified','v1')""", (cid,))
+
+        def conn():
+            return psycopg.connect(URL, autocommit=True, row_factory=dict_row)
+        j = DbJobs(conn)
+        job = j.create(cid, "full", {"end_card": "none"})
+        self.assertEqual(job["status"], "awaiting_upload")
+        self.assertTrue(j.queue(job["id"], cid))
+        got = j.claim()
+        while got and str(got["id"]) != str(job["id"]):     # other tests' leftovers
+            j.fail(got["id"], "x", retry=False)
+            got = j.claim()
+        self.assertEqual(got["attempts"], 1)
+        j.step(job["id"], "render")
+        j.finish(job["id"], {"seconds": 1}, {"cover": "k"})
+        done = j.get(job["id"], cid)
+        self.assertEqual((done["status"], done["outputs"], done["mode"]), ("done", {"cover": "k"}, "full"))
+        self.assertIsNone(j.get(job["id"], str(uuid.uuid4())))
+        self.assertEqual(len(j.mine(cid)), 1)
+        self.assertIsNotNone(j.delete(job["id"], cid))
+
+
+if __name__ == "__main__":
+    unittest.main()

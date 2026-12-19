@@ -45,8 +45,11 @@ def run(args: list[str], timeout: float = 1800) -> subprocess.CompletedProcess:
 
 
 def probe(path: str | Path) -> Media:
-    out = run([tool("ffprobe"), "-v", "error", "-print_format", "json", "-show_format", "-show_streams",
-               str(path)], timeout=60).stdout
+    try:
+        out = run([tool("ffprobe"), "-v", "error", "-print_format", "json", "-show_format", "-show_streams",
+                   str(path)], timeout=60).stdout
+    except RuntimeError:
+        raise MediaError("We couldn't read this video file. Please try another one.") from None
     info = json.loads(out or "{}")
     streams = info.get("streams", [])
     video = next((s for s in streams if s.get("codec_type") == "video"

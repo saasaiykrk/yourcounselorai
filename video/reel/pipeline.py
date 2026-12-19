@@ -33,7 +33,7 @@ def quality_check(out: Path, edl: EDL) -> dict:
 
 def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language: str | None = None,
         settings: Settings | None = None, style: captions.CaptionStyle | None = None,
-        words: list[Word] | None = None, mode: str = "edited") -> dict:
+        words: list[Word] | None = None, mode: str = "edited", on_step=None) -> dict:
     """mode "edited": trim pauses, fillers and retakes. mode "full": the counsellor's video exactly as recorded,
     nothing cut, only captions (and, from Phase 3, small graphics that never replace the speaker)."""
     if mode not in MODES:
@@ -45,7 +45,11 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
 
     def done(step: str, **info):
         report["steps"][step] = {"seconds": round(time.monotonic() - t0, 1), **info}
+        if on_step and step != STEPS[-1]:
+            on_step(STEPS[STEPS.index(step) + 1])     # the step now starting, for the progress screen
 
+    if on_step:
+        on_step(STEPS[0])
     m: Media = probe(src)
     validate(m)
     done("inspect", duration=round(m.duration, 2), size=f"{m.width}x{m.height}", fps=round(m.fps, 2),

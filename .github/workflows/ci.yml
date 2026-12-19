@@ -78,7 +78,7 @@ jobs:
         run: |
           psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -q \
             -c "create schema auth; create table auth.users (id uuid primary key, email text);" \
-            -f db/schema.sql -f db/migrations/006_billing.sql -f db/migrations/007_booking.sql -f db/migrations/008_ai_settings.sql -f db/migrations/009_turn_request_id.sql -f db/migrations/010_print_pass.sql -f db/migrations/011_account_deletion.sql -f db/migrations/012_plan_tiers.sql -f db/migrations/013_appointment_tags.sql -f db/migrations/014_booking_profile.sql -f db/migrations/015_external_purchases.sql -f db/migrations/016_proven_email.sql -f db/migrations/017_clinician_mobile.sql -f db/migrations/018_auto_approve.sql -f db/migrations/019_signup_leads.sql -f db/migrations/020_google_calendar.sql -f db/migrations/021_growth_brand_kit.sql -f db/migrations/022_growth_guard_log.sql -f db/migrations/023_growth_ai_calls.sql -f db/migrations/024_growth_topics.sql -f db/migrations/025_growth_scripts.sql -f db/migrations/026_growth_handouts.sql -f db/migrations/027_growth_credits.sql
+            -f db/schema.sql -f db/migrations/006_billing.sql -f db/migrations/007_booking.sql -f db/migrations/008_ai_settings.sql -f db/migrations/009_turn_request_id.sql -f db/migrations/010_print_pass.sql -f db/migrations/011_account_deletion.sql -f db/migrations/012_plan_tiers.sql -f db/migrations/013_appointment_tags.sql -f db/migrations/014_booking_profile.sql -f db/migrations/015_external_purchases.sql -f db/migrations/016_proven_email.sql -f db/migrations/017_clinician_mobile.sql -f db/migrations/018_auto_approve.sql -f db/migrations/019_signup_leads.sql -f db/migrations/020_google_calendar.sql -f db/migrations/021_growth_brand_kit.sql -f db/migrations/022_growth_guard_log.sql -f db/migrations/023_growth_ai_calls.sql -f db/migrations/024_growth_topics.sql -f db/migrations/025_growth_scripts.sql -f db/migrations/026_growth_handouts.sql -f db/migrations/027_growth_credits.sql -f db/migrations/028_reel_jobs.sql
           # A hang stops after 15 minutes and prints every thread's stack (faulthandler on SIGABRT), so the log shows where.
           timeout -s ABRT 900 python -X faulthandler -m unittest tests.test_billing_db tests.test_billing_api tests.test_booking_api tests.test_ai_settings tests.test_turn_request_db tests.test_growth_brand tests.test_growth_guard tests.test_growth_core tests.test_growth_topics tests.test_growth_scripts tests.test_growth_handouts -v
       # The app's port of the cleaner must match app/deid.py (a CLAUDE.md safety file). This is a
@@ -105,8 +105,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg espeak-ng
-      - run: pip install -r video/requirements.txt
-      - name: Engine tests incl. real transcription
+      - run: pip install -r requirements.txt -r video/requirements.txt
+      - name: Engine, jobs and API tests incl. real transcription
         env: { REEL_REAL_WHISPER: "1" }
         run: python -m unittest discover -s video/tests -t . -v
 
