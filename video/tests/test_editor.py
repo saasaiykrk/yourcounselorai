@@ -83,6 +83,14 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(plan_frame(m(1920, 1080), None, Output("9:16", 1080, 1920)).mode, "blur_fill")
         self.assertEqual(plan_frame(m(1920, 1080), FACE_LEFT, Output("16:9", 1920, 1080)).mode, "fit")
 
+    def test_zoom_in_on_me_crops_even_low_resolution(self):
+        f = plan_frame(m(640, 360), FACE_LEFT, Output("9:16", 1080, 1920), "zoom")
+        self.assertEqual(f.mode, "crop")
+        self.assertLess(f.crop_x, 640 * 0.3)
+        self.assertEqual(plan_frame(m(640, 360), None, Output("9:16", 1080, 1920), "zoom").mode, "crop",
+                         "no face: centre crop")
+        self.assertEqual(plan_frame(m(3840, 2160), FACE_LEFT, Output("9:16", 1080, 1920), "fit").mode, "blur_fill")
+
     def test_graphics_go_opposite_the_speaker(self):
         out = Output("16:9", 1920, 1080)
         z = zones(out, plan_frame(m(1920, 1080), FACE_LEFT, out))

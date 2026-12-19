@@ -62,7 +62,8 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
                               preset=opts.get("preset", "clean_expert"), intensity=opts.get("intensity", "dynamic"),
                               end_card=end_card, brand=brand, script=opts.get("script"),
                               spellings=opts.get("spellings"), corrections=opts.get("corrections"), ai=ai,
-                              guard=guard, music=opts.get("music", "auto"))
+                              guard=guard, music=opts.get("music", "auto"),
+                              framing=opts.get("framing", "auto"))
         outputs = {}
         for name_, (fname, ctype) in OUTPUTS.items():
             if not (work / "job" / fname).exists():          # e.g. no music-free copy when there is no music

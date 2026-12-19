@@ -44,7 +44,7 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
         preset: str = "clean_expert", intensity: str = "dynamic", end_card: dict | None = None,
         brand: Brand | None = None, script: str | None = None, spellings: list[str] | None = None,
         corrections: dict | None = None, ai=None, guard=None, analyse: bool = True, music: str | None = "auto",
-        logo: Path | None = None, keep_colour: bool = False) -> dict:
+        logo: Path | None = None, keep_colour: bool = False, framing: str = "auto") -> dict:
     """One reel. mode "edited" trims pauses, fillers and retakes; "full" keeps every second (captions and small
     graphics only). `shape`: 9:16, 16:9, 1:1, 4:5 or "original"/None (keep the source's shape)."""
     if mode not in MODES:
@@ -69,7 +69,7 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
     if src_audio["true_peak"] > -0.3:
         warnings.append("audio_clipping")
     out = output_for(shape, m)
-    frame = plan_frame(m, a, out)
+    frame = plan_frame(m, a, out, framing)
     done("inspect", duration=round(m.duration, 2), size=f"{m.width}x{m.height}", fps=round(m.fps, 2),
          rotation=m.rotation, analysis=a.to_json() if a else None, warnings=warnings,
          warning_text=[WARNING_TEXT[w] for w in warnings if w in WARNING_TEXT], output=out.name,

@@ -16,7 +16,7 @@ import re
 import uuid
 
 from .brain import INTENSITIES, PRESETS
-from .layout import SHAPES
+from .layout import FRAMINGS, SHAPES
 from .pipeline import MODES, STEPS
 from .storage import MAX_UPLOAD_BYTES, VIDEO_TYPES
 
@@ -63,6 +63,7 @@ def install(app, jobs, storage, verified_clinician):
         preset: str = "clean_expert"
         intensity: str = "dynamic"
         review: bool = True                          # the spelling check before editing
+        framing: str = "auto"            # auto | zoom ("zoom in on me") | fit (whole picture)
         music: str = "auto"              # auto (from the style) | off (they add music on Instagram) | a mood
         script: str | None = Field(default=None, max_length=6000)
         spellings: list[str] = Field(default_factory=list, max_length=20)
@@ -90,7 +91,7 @@ def install(app, jobs, storage, verified_clinician):
         o = body.options
         if o.language not in (None, *LANGUAGES) or o.end_card not in END_CARDS or (
                 o.handle and not HANDLE.match(o.handle)) or o.shape not in ("original", *SHAPES) or (
-                o.preset not in PRESETS) or o.intensity not in INTENSITIES or o.music not in MUSIC_CHOICES or any(
+                o.preset not in PRESETS) or o.intensity not in INTENSITIES or o.music not in MUSIC_CHOICES or o.framing not in FRAMINGS or any(
                 len(x) > 40 for x in o.spellings):
             raise HTTPException(422, "Please check the reel options.")
         if sum(j["status"] in ACTIVE for j in jobs.mine(c["id"])) >= MAX_ACTIVE:

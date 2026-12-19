@@ -207,7 +207,7 @@ class ApiTests(unittest.TestCase):
 
     def test_options_are_checked(self):
         for bad in ({"shape": "2:1"}, {"preset": "nope"}, {"intensity": "max"}, {"spellings": ["x" * 41]},
-                    {"music": "rock"}):
+                    {"music": "rock"}, {"framing": "wide"}):
             self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": bad}).status_code, 422, bad)
         ok = {"shape": "9:16", "preset": "calm_counsellor", "intensity": "natural", "spellings": ["Meera"], "music": "off",
               "script": "Hello"}

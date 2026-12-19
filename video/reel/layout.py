@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .analyze import Analysis
+from .analyze import Analysis, Face
 from .media import Media
 
 SHAPES = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080), "4:5": (1080, 1350)}
@@ -52,13 +52,21 @@ class Frame:
     content_bottom: float = 1.0
 
 
-def plan_frame(m: Media, a: Analysis | None, out: Output) -> Frame:
+FRAMINGS = ("auto", "zoom", "fit")
+
+
+def plan_frame(m: Media, a: Analysis | None, out: Output, framing: str = "auto") -> Frame:
+    """framing: auto (crop around the face when it stays sharp, else blurred fill), zoom ("zoom in on me": always
+    crop around the face, even from a low-resolution video; centre crop if no face is found), fit (always the
+    whole picture on a blurred fill)."""
     src_aspect = m.width / m.height
     face = a.face if a else None
+    if framing == "zoom" and face is None and abs(src_aspect - out.aspect) / out.aspect >= 0.03:
+        face = Face(0.5, 0.4, 0.0)                 # no face found: crop the centre
     if abs(src_aspect - out.aspect) / out.aspect < 0.03:
         return Frame("fit", face_cx=face.cx if face else 0.5, face_cy=face.cy if face else 0.4,
                      face_h=face.h if face else 0.0)
-    if face is not None:
+    if face is not None and framing != "fit":
         if src_aspect > out.aspect:            # source wider: crop the sides, keep full height
             cw, ch = int(m.height * out.aspect) // 2 * 2, m.height
         else:                                  # source taller: crop top/bottom, keep full width
@@ -69,7 +77,7 @@ def plan_frame(m: Media, a: Analysis | None, out: Output) -> Frame:
         y = min(max(face.cy * m.height - ch * 0.38, 0), m.height - ch)   # eyes about 38% from the top
         face_fits = (face.cx * m.width - fw / 2 >= x - 1 and face.cx * m.width + fw / 2 <= x + cw + 1
                      and face.h * m.height <= ch * 0.7)
-        if sharp_enough and face_fits:
+        if (sharp_enough and face_fits) or framing == "zoom":
             return Frame("crop", cw, ch, int(x) // 2 * 2, int(y) // 2 * 2,
                          face_cx=(face.cx * m.width - x) / cw, face_cy=(face.cy * m.height - y) / ch,
                          face_h=face.h * m.height / ch)
@@ -89,7 +97,9 @@ def frame_filter(m: Media, out: Output, f: Frame, fps: int) -> str:
     if f.mode == "fit":
         return f"[vc]scale={W}:{H},setsar=1,fps={fps}[vf]"
     if f.mode == "crop":
-        return f"[vc]crop={f.crop_w}:{f.crop_h}:{f.crop_x}:{f.crop_y},scale={W}:{H},setsar=1,fps={fps}[vf]"
+        sharpen = ",unsharp=5:5:0.6:5:5:0.0" if H / f.crop_h > 1.6 else ""   # a zoomed low-res crop: crisper
+        return (f"[vc]crop={f.crop_w}:{f.crop_h}:{f.crop_x}:{f.crop_y},scale={W}:{H}:flags=lanczos{sharpen},"
+                f"setsar=1,fps={fps}[vf]")
     shift = int(H * 0.1) if out.vertical and (m.height * min(W / m.width, H / m.height)) < 0.8 * H else 0
     return (f"[vc]split[bg][fg];[bg]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
             f"gblur=sigma=40,eq=brightness=-0.12[bgb];"
@@ -109,7 +119,8 @@ class Zones:
 
 def zones(out: Output, f: Frame) -> Zones:
     W, H = out.w, out.h
-    face_bottom = f.face_cy + f.face_h * 0.75
+    face_bottom = f.face_cy + f.face_h * 0.55          # chin (the chest below may carry captions)
+    face_top = f.face_cy - f.face_h * 0.75             # top of the hair
     if out.vertical:
         safe_bottom = int(H * 0.29)                         # Instagram/YouTube Shorts buttons and caption
         captions_top = face_bottom > 0.66 and f.face_h > 0
@@ -121,7 +132,10 @@ def zones(out: Output, f: Frame) -> Zones:
             gy = int(H * ((f.content_bottom + cap_top) / 2 if below >= above else (0.06 + f.content_top) / 2))
         else:                                                       # full-frame video: between face and captions
             band_top = face_bottom if f.face_h > 0 else 0.35
-            gy = int(H * ((band_top + 0.62) / 2)) if band_top < 0.55 else int(H * 0.2)
+            if band_top < 0.55:
+                gy = int(H * ((band_top + 0.62) / 2))
+            else:                                   # the face fills the frame: above the head, under the app bar
+                gy = int(H * max(0.11, min(0.2, face_top / 2 + 0.04)))
         return Zones(cap_y, captions_top, W // 2, gy, int(W * 0.84))
     cap_y = int(H * 0.08)
     if f.face_cx < 0.42:                                     # speaker left → graphics on the right
