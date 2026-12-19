@@ -15,6 +15,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable
 
+from . import icons, vibes
 from .edl import EDL, norm
 from .graphics import COMPONENTS, FULL_SCREEN, TEXT_FIELDS
 
@@ -45,6 +46,22 @@ PRESETS: dict[str, Preset] = {
     "documentary": Preset("documentary", "documentary", ("title", "definition", "counter", "progress", "callout")),
 }
 
+
+def preset_for(name: str | None) -> tuple[Preset, vibes.Vibe]:
+    """A vibe (vibes.py) or one of the first six style names; both give a Preset and the Vibe."""
+    v = vibes.get(name)
+    if name in PRESETS:
+        return PRESETS[name], v
+    return Preset(v.key, v.caption, v.components, punch=v.punch), v
+
+
+# Words that make a promise or a claim: never on screen as a headline (the guard checks the rest).
+CLAIMS = re.compile(r"\b(guarantee\w*|cure[sd]?|curing|permanent\w*|instant\w*|proven|miracle\w*|best|"
+                    r"number one|no\.? ?1|#1|always works|never fails?|100 ?%|forever|overnight|secret formula)\b",
+                    re.I)
+HEADLINE_WORDS, HEADLINE_CHARS = 5, 32
+SCENE_MIN, SCENE_MAX, SCENE_GAP = 1.4, 2.6, 1.6      # seconds
+
 STOP = set("""a an the and or but if of to in on at for with from by is are was were be been being it its this that
 these those i you he she we they me my your our their them his her as so not no do does did have has had can could
 will would should just very really also than then there here what when where which who whom why how all any some
@@ -65,11 +82,14 @@ class Plan:
     post_caption: str = ""
     source: str = "rules"                                        # rules | ai
     dropped: int = 0                                             # AI items rejected by validation or the guard
+    scenes: list[dict] = field(default_factory=list)             # {"from_word","to_word","icon","headline"}
+    topic: str = ""                                              # the stage title
+    filled: int = 0                                              # items the free planner added
 
     def to_json(self) -> dict:
         return {"caption_style": self.caption_style, "emphasis": sorted(self.emphasis), "graphics": self.graphics,
                 "punch": self.punch, "post_caption": self.post_caption, "source": self.source,
-                "dropped": self.dropped}
+                "dropped": self.dropped, "scenes": self.scenes, "topic": self.topic, "filled": self.filled}
 
 
 def sentences(edl: EDL) -> list[list[int]]:
@@ -157,8 +177,10 @@ def rule_plan(edl: EDL, preset: Preset, intensity: str) -> Plan:
 
 # --- validation of an AI plan ------------------------------------------------------------------------------
 def _spoken(text: str, spoken: str) -> bool:
+    """Every word was said (the AI may shorten or reorder a phrase, never add a word)."""
     toks = [norm(t) for t in text.split() if norm(t)]
-    return bool(toks) and " ".join(toks) in spoken
+    said = set(spoken.split())
+    return bool(toks) and all(t in said for t in toks)
 
 
 def validate(raw: dict, edl: EDL, preset: Preset, intensity: str, duration: float) -> tuple[Plan, int]:
@@ -191,7 +213,31 @@ def validate(raw: dict, edl: EDL, preset: Preset, intensity: str, duration: floa
             dropped += 1
     cap = raw.get("post_caption")
     plan.post_caption = cap.strip()[:600] if isinstance(cap, str) else ""
+    for sc in raw.get("scenes", []) or []:
+        if not isinstance(sc, dict):
+            dropped += 1
+            continue
+        a, b = sc.get("from_word"), sc.get("to_word")
+        head, icon = sc.get("headline"), icons.find(sc.get("icon") if isinstance(sc.get("icon"), str) else None)
+        ok = (isinstance(a, int) and isinstance(b, int) and 0 <= a <= b < n and icon is not None
+              and headline_ok(head, numbers))
+        if ok:
+            plan.scenes.append({"from_word": a, "to_word": b, "icon": icon, "headline": head.strip()})
+        else:
+            dropped += 1
+    topic = raw.get("topic")
+    plan.topic = topic.strip() if isinstance(topic, str) and headline_ok(topic, numbers, words=7, chars=44) else ""
     return plan, dropped
+
+
+def headline_ok(text, numbers: set, words: int = HEADLINE_WORDS, chars: int = HEADLINE_CHARS) -> bool:
+    """A short label (not necessarily the exact words said): short, no claims, no numbers that were not said."""
+    if not isinstance(text, str) or not text.strip():
+        return False
+    t = text.strip()
+    if len(t) > chars or len(t.split()) > words or CLAIMS.search(t):
+        return False
+    return all(float(x) in numbers for x in re.findall(r"\d+(?:\.\d+)?", t))
 
 
 def _guarded(plan: Plan, guard: Callable[[dict], bool] | None) -> Plan:
@@ -208,33 +254,165 @@ def _guarded(plan: Plan, guard: Callable[[dict], bool] | None) -> Plan:
         else:
             plan.dropped += 1
     plan.graphics = kept
+    scenes = []
+    for sc in plan.scenes:
+        if guard({"on_screen": sc["headline"]}):
+            scenes.append(sc)
+        else:
+            plan.dropped += 1
+    plan.scenes = scenes
+    if plan.topic and not guard({"on_screen": plan.topic}):
+        plan.topic = ""
+        plan.dropped += 1
     if plan.post_caption and not guard({"caption": plan.post_caption}):
         plan.post_caption = ""
         plan.dropped += 1
     return plan
 
 
+def _span(edl: EDL, a: int, b: int) -> tuple[float, float] | None:
+    s = edl.to_output_time(edl.words[a].start)
+    e = edl.to_output_time(edl.words[b].end)
+    return None if s is None or e is None else (s, e)
+
+
+def _busy(plan: Plan, edl: EDL) -> list[tuple[float, float]]:
+    out = []
+    for g in plan.graphics:
+        sp = _span(edl, g["from_word"], g["to_word"])
+        if sp:
+            out.append((sp[0], min(sp[1] + 0.3, sp[0] + 5.0)))
+    for sc in plan.scenes:
+        sp = _span(edl, sc["from_word"], sc["to_word"])
+        if sp:
+            out.append((sp[0] - SCENE_GAP, sp[0] + SCENE_MAX + SCENE_GAP))
+    return out
+
+
+def scene_target(v: vibes.Vibe, intensity: str, duration: float) -> int:
+    return max(1, round(v.scenes_per_minute * vibes.INTENSITY_SCALE[intensity] * max(duration, 15) / 60))
+
+
+def rule_scenes(edl: EDL, plan: Plan, target: int) -> int:
+    """Free planner: an icon scene on sentences that name something we have a clear picture for. The headline is
+    the speaker's own key words. Adds scenes until `target`, never over a graphic or too close to another scene."""
+    added = 0
+    words = edl.words
+    sents = sentences(edl)
+    candidates = []
+    for k, sent in enumerate(sents):
+        for i in sent:
+            w = norm(words[i].text)
+            if w in icons.SYNONYMS and w not in STOP:
+                pos = sent.index(i)                       # the run of content words around the key word
+                a = b = pos
+                while a > 0 and pos - a < 2 and norm(words[sent[a - 1]].text) not in STOP \
+                        and not words[sent[a - 1]].text.rstrip()[-1:] in ",.?!":
+                    a -= 1
+                while b + 1 < len(sent) and b - a < 2 and norm(words[sent[b + 1]].text) not in STOP \
+                        and not words[sent[b]].text.rstrip()[-1:] in ",.?!":
+                    b += 1
+                head = " ".join(_clean(words[x].text).rstrip("?") for x in sent[a:b + 1]
+                                if _num(words[x].text) is None)
+                if head and len(head) <= HEADLINE_CHARS and not CLAIMS.search(head):
+                    candidates.append((k, i, sent[-1], head))
+                break
+    if not candidates:
+        return 0
+    stride = max(1, len(candidates) // max(1, target))       # spread scenes over the whole reel
+    order = candidates[::stride] + [c for j, c in enumerate(candidates) if j % stride]
+    for k, i, last, head in order:
+        if len(plan.scenes) >= target:
+            break
+        sp = _span(edl, i, last)
+        if sp is None or k == 0:                             # leave the opening line to the hook
+            continue
+        if any(a < sp[0] + SCENE_MAX and sp[0] < b for a, b in _busy(plan, edl)):
+            continue
+        plan.scenes.append({"from_word": i, "to_word": last, "icon": icons.find(norm(words[i].text)),
+                            "headline": head})
+        added += 1
+    plan.scenes.sort(key=lambda sc: sc["from_word"])
+    return added
+
+
+def rule_topic(edl: EDL) -> str:
+    """The opening line when it is short (often the hook), else its first key words."""
+    sents = sentences(edl)
+    if not sents:
+        return ""
+    first = _clean(_text(edl, sents[0][0], sents[0][-1]))
+    if len(first) > 40:
+        content = [i for i in sents[0] if norm(edl.words[i].text) not in STOP]
+        first = _clean(" ".join(edl.words[i].text for i in content[:4]))
+    return first if len(first) <= 44 and not CLAIMS.search(first) else ""
+
+
 def make_plan(edl: EDL, preset_name: str = "clean_expert", intensity: str = "dynamic", *,
-              ai: Callable[[dict], dict] | None = None, guard: Callable[[dict], bool] | None = None) -> Plan:
-    preset = PRESETS.get(preset_name, PRESETS["clean_expert"])
+              ai: Callable[[dict], dict] | None = None, guard: Callable[[dict], bool] | None = None,
+              notes: str = "", stage: bool = False) -> Plan:
+    preset, vibe = preset_for(preset_name)
+    if stage:                                  # the stage title already shows the hook: no title/question/keyword
+        preset = Preset(preset.name, preset.caption, tuple(c for c in preset.components
+                                                           if c not in ("title", "question", "keyword")),
+                        hook_title=False, punch=preset.punch)
     if intensity not in INTENSITIES:
         intensity = "dynamic"
     duration = edl.output_duration()
+    target = scene_target(vibe, intensity, duration)
     plan = None
     if ai is not None and edl.words:
         sents = sentences(edl)
         try:
             raw = ai({"words": [[i, edl.words[i].text] for s in sents for i in s],
-                      "sentences": [[s[0], s[-1]] for s in sents], "preset": preset.name, "intensity": intensity,
-                      "components": list(preset.components), "max_graphics": max(1, round(
-                          PER_MINUTE[intensity] * max(duration, 15) / 60)), "duration_seconds": round(duration)})
+                      "sentences": [[s[0], s[-1]] for s in sents], "preset": preset.name, "vibe": vibe.label,
+                      "intensity": intensity, "components": list(preset.components), "max_graphics": max(1, round(
+                          PER_MINUTE[intensity] * max(duration, 15) / 60)), "scenes_wanted": target,
+                      "icon_words": icons.vocabulary(), "duration_seconds": round(duration),
+                      "notes": (notes or "")[:500]})
             plan, dropped = validate(raw or {}, edl, preset, intensity, duration)
             plan.dropped = dropped
         except Exception:                      # the model failed: the free planner takes over
             plan = None
-    if plan is None or (not plan.graphics and not plan.emphasis):
+    if plan is None or (not plan.graphics and not plan.emphasis and not plan.scenes):
         plan = rule_plan(edl, preset, intensity)
+    # Scenes must not sit on a graphic: AI scenes that overlap one are dropped.
+    kept = []
+    for sc in sorted(plan.scenes, key=lambda x: x["from_word"]):
+        sp = _span(edl, sc["from_word"], sc["to_word"])
+        trial = Plan(plan.caption_style, graphics=plan.graphics, scenes=kept)
+        if sp and len(kept) < target and not any(a < sp[0] + SCENE_MAX and sp[0] < b for a, b in _busy(trial, edl)):
+            kept.append(sc)
+        else:
+            plan.dropped += 1
+    plan.scenes = kept
+    if plan.source == "ai" and not plan.graphics:  # the AI's graphics were all unusable: the free planner fills in
+        free = rule_plan(edl, preset, intensity)
+        scene_spans = [sp for sc in kept if (sp := _span(edl, sc["from_word"], sc["to_word"]))]
+        for g in free.graphics:
+            sp = _span(edl, g["from_word"], g["to_word"])
+            if sp and not any(a - 0.5 < sp[1] + 0.3 and sp[0] < a + SCENE_MAX + 0.5 for a, _ in scene_spans):
+                plan.graphics.append(g)
+                plan.filled += 1
+    if len(plan.scenes) < target:
+        plan.filled += rule_scenes(edl, plan, target)
+    if not plan.topic:
+        plan.topic = rule_topic(edl)
     return _guarded(plan, guard)
+
+
+def timed_scenes(plan: Plan, edl: EDL) -> list[dict]:
+    """Scenes in output time: from the key word, SCENE_MIN to SCENE_MAX seconds."""
+    out, dur = [], edl.output_duration()
+    for sc in plan.scenes:
+        sp = _span(edl, sc["from_word"], sc["to_word"])
+        if sp is None:
+            continue
+        s = sp[0]
+        e = min(max(sp[1] + 0.2, s + SCENE_MIN), s + SCENE_MAX, dur)
+        if e - s >= 0.8:
+            out.append({"start": round(s, 2), "end": round(e, 2), "icon": sc["icon"], "headline": sc["headline"]})
+    return out
 
 
 def timed_graphics(plan: Plan, edl: EDL, end_card: dict | None = None) -> list[dict]:

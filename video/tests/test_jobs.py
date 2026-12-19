@@ -1,5 +1,6 @@
 """Reel jobs: queue, retries, worker, storage keys, API. Run: python -m unittest discover -s video/tests -t . -v"""
 import importlib.util
+import json
 import os
 import shutil
 import tempfile
@@ -239,6 +240,28 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.c.post(f"/v1/reels/{jid}/done").status_code, 200)
         self.assertFalse((self.tmp / prefix).exists(), "files deleted on Done")
         self.assertEqual(self.j.get(jid)["status"], "expired")
+
+    def test_new_look_options_are_checked(self):
+        ok = {"preset": "news_desk", "caption_style": "one_word", "layout": "stage", "custom_colours": True,
+              "studio_voice": False, "notes": "Show a pen when I say write", "language": "hinglish"}
+        self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": ok}).status_code, 200)
+        for bad in ({"caption_style": "comic"}, {"layout": "split"}, {"notes": "x" * 501}, {"language": "fr"}):
+            self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": bad}).status_code, 422, bad)
+
+    def test_spelling_check_by_sentence(self):
+        jid = self.c.post("/v1/reels", json=self.body).json()["id"]
+        prefix = self.j.get(jid)["source_key"].rsplit("/", 1)[0]
+        (self.tmp / prefix).mkdir(parents=True)
+        words = [{"text": t, "start": i, "end": i + 0.5, "prob": 1}
+                 for i, t in enumerate("Write it with a pain. Then rest.".split())]
+        (self.tmp / prefix / "transcript.json").write_text(json.dumps(words))
+        self.j._rows[jid]["status"] = "awaiting_review"
+        lines = self.c.get(f"/v1/reels/{jid}/transcript").json()["lines"]
+        self.assertEqual([(x["from"], x["to"], x["text"]) for x in lines],
+                         [(0, 4, "Write it with a pain."), (5, 6, "Then rest.")])
+        r = self.c.post(f"/v1/reels/{jid}/transcript", json={"lines": {"0-4": "Write it with a pen."}})
+        self.assertEqual(r.json()["status"], "queued")
+        self.assertEqual(self.j.get(jid)["options"]["corrections"], {"4": "pen."})
 
     def test_at_most_three_reels_in_progress(self):
         for _ in range(3):

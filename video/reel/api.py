@@ -17,14 +17,20 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from .brain import INTENSITIES, PRESETS
+from .align import line_corrections, transcript_lines
+from .captions import STYLES as CAPTION_STYLES
+from .vibes import VIBES
 from .layout import FRAMINGS, SHAPES
 from .pipeline import MODES, STEPS
 from .storage import MAX_UPLOAD_BYTES, VIDEO_TYPES
+from .transcribe import Word
 
 ACTIVE = ("awaiting_upload", "queued", "running", "awaiting_review")
 MAX_ACTIVE = 3
 END_CARDS = ("follow", "comment", "share", "save", "none")
-LANGUAGES = ("en", "hi")
+LANGUAGES = ("en", "hi", "hinglish")
+LAYOUTS = ("auto", "stage", "full")
+COLOUR = re.compile(r"^#?[0-9A-Fa-f]{6}$")
 MUSIC_CHOICES = ("auto", "off", "calm", "uplifting", "focus")
 HANDLE = re.compile(r"^@?[A-Za-z0-9._]{1,30}$")
 STEP_LABELS = {"review": "Your spelling check", "inspect": "Checking your video", "transcribe": "Writing down every word",
@@ -78,7 +84,12 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         end_card: str = "follow"
         handle: str | None = None
         shape: str = "original"                      # keep the recording's shape unless asked
-        preset: str = "clean_expert"
+        preset: str = "clean_explainer"             # a vibe (vibes.py) or one of the first six style names
+        caption_style: str | None = None             # None: the vibe's own caption style
+        layout: str = "auto"                         # auto (the vibe's) | stage | full
+        custom_colours: bool = False                 # the Brand Kit's colours instead of the vibe's
+        studio_voice: bool = True                    # clean up and polish the voice
+        notes: str | None = Field(default=None, max_length=500)   # notes for the editor
         intensity: str = "dynamic"
         review: bool = True                          # the spelling check before editing
         framing: str = "auto"            # auto | zoom ("zoom in on me") | fit (whole picture)
@@ -87,7 +98,8 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         spellings: list[str] = Field(default_factory=list, max_length=20)
 
     class TranscriptFix(BaseModel):
-        corrections: dict[str, str] = Field(default_factory=dict, max_length=300)
+        corrections: dict[str, str] = Field(default_factory=dict, max_length=300)   # {word index: text}
+        lines: dict[str, str] = Field(default_factory=dict, max_length=200)          # {"from-to": sentence}
 
     class ReelIn(BaseModel):
         mode: str = "edited"
@@ -109,7 +121,8 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         o = body.options
         if o.language not in (None, *LANGUAGES) or o.end_card not in END_CARDS or (
                 o.handle and not HANDLE.match(o.handle)) or o.shape not in ("original", *SHAPES) or (
-                o.preset not in PRESETS) or o.intensity not in INTENSITIES or o.music not in MUSIC_CHOICES or o.framing not in FRAMINGS or any(
+                o.preset not in PRESETS and o.preset not in VIBES) or (
+                o.caption_style and o.caption_style not in CAPTION_STYLES) or o.layout not in LAYOUTS or o.intensity not in INTENSITIES or o.music not in MUSIC_CHOICES or o.framing not in FRAMINGS or any(
                 len(x) > 40 for x in o.spellings):
             raise HTTPException(422, "Please check the reel options.")
         if sum(_in_progress(j) for j in jobs.mine(c["id"])) >= MAX_ACTIVE:
@@ -165,13 +178,31 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         from pathlib import Path
         with tempfile.TemporaryDirectory() as d:
             words = json.loads(storage.get(key, Path(d) / "t.json").read_text())
+        objs = [Word(**w) for w in words]
         return {"status": job["status"], "words": [{"i": i, "text": w["text"], "start": w["start"]}
-                                                   for i, w in enumerate(words)]}
+                                                   for i, w in enumerate(words)], "lines": transcript_lines(objs)}
 
     @app.post("/v1/reels/{job_id}/transcript")
     def reel_transcript_fix(job_id: uuid.UUID, body: TranscriptFix, c: dict = Depends(verified_clinician)):
-        clean = {k: v.strip() for k, v in body.corrections.items()
+        clean = {k: v.strip() for k, v in body.corrections.items()  # typed fixes; blanks are ignored
                  if k.isdigit() and isinstance(v, str) and 0 < len(v.strip()) <= 40}
+        if body.lines:                          # whole sentences edited: turn them into word fixes (timing kept)
+            job = jobs.get(job_id, c["id"])
+            key = job["source_key"].rsplit("/", 1)[0] + "/transcript.json" if job else ""
+            if not job or not storage.exists(key):
+                raise HTTPException(409, "This reel is not waiting for a spelling check.")
+            import json
+            import tempfile
+            from pathlib import Path
+            with tempfile.TemporaryDirectory() as d:
+                words = [Word(**w) for w in json.loads(storage.get(key, Path(d) / "t.json").read_text())]
+            for span, text in body.lines.items():
+                a, _, b = span.partition("-")
+                if not (a.isdigit() and b.isdigit()) or not isinstance(text, str) or len(text) > 400:
+                    raise HTTPException(422, "Please check the corrected lines.")
+                a, b = int(a), int(b)
+                if 0 <= a <= b < len(words) and b - a < 40 and text.strip():
+                    clean.update(line_corrections(words, a, b, text.strip()))
         if not jobs.approve(job_id, c["id"], clean):
             raise HTTPException(409, "This reel is not waiting for a spelling check.")
         if wake:

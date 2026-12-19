@@ -187,7 +187,7 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
                 },
               )
             : job.status == 'done'
-            ? _Result(job: job, onDone: _done)
+            ? _Result(job: job, onDone: _done, refresh: () => _repo.job(job.id))
             : _Progress(job: job),
       ),
     );
@@ -200,11 +200,11 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
         const Text(
-          'Turn any video (up to 3 minutes) into a professional reel: trimmed pauses, captions, graphics and '
-          'music, from your own words.',
+          'Turn any video (up to 3 minutes) into a professional reel: trimmed pauses, captions, icon scenes, '
+          'graphics and music, from your own words.',
           style: AppText.bodyMuted,
         ),
-        const SizedBox(height: 16),
+        const _Step(1, 'Your video'),
         AppCard(
           child: Row(
             children: [
@@ -238,28 +238,146 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        _choice(
-          'How',
-          {'edited': 'Edited (pauses and retakes trimmed)', 'full': 'Full video (nothing cut)'},
+        const _Step(2, 'Pick a vibe'),
+        SizedBox(
+          height: 262,
+          child: ListView.separated(
+            key: const ValueKey('rs-vibes'),
+            scrollDirection: Axis.horizontal,
+            itemCount: reelVibes.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (_, i) => _VibeCard(
+              vibe: reelVibes[i],
+              selected: _o.preset == reelVibes[i].key,
+              onTap: _busy ? null : () => setState(() => _o = _o.copyWith(preset: reelVibes[i].key)),
+            ),
+          ),
+        ),
+        const _Step(3, 'Captions'),
+        const Text('Language', style: AppText.label),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            for (final e in reelLanguages.entries) ...[
+              Expanded(
+                child: _Tile(
+                  key: ValueKey('rs-lang-${e.key}'),
+                  selected: _o.language == e.key,
+                  title: e.value,
+                  sample: reelLanguageSamples[e.key]!,
+                  onTap: _busy
+                      ? null
+                      : () => setState(() => _o = _o.copyWith(language: () => _o.language == e.key ? null : e.key)),
+                ),
+              ),
+              if (e.key != 'en') const SizedBox(width: 8),
+            ],
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 10),
+          child: Text(
+            _o.language == null ? "Not chosen: we'll detect the language." : 'Tap again to let us detect it.',
+            style: AppText.caption,
+          ),
+        ),
+        const Text('Caption style', style: AppText.label),
+        const SizedBox(height: 6),
+        GridView.count(
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 1.25,
+          children: [
+            for (final e in reelCaptionStyles.entries)
+              _CaptionTile(
+                key: ValueKey('rs-cap-${e.key}'),
+                style: e.key,
+                label: e.value,
+                selected: _o.captionStyle == e.key,
+                note: e.key == 'clean' ? 'Suggested for English' : null,
+                onTap: _busy
+                    ? null
+                    : () =>
+                          setState(() => _o = _o.copyWith(captionStyle: () => _o.captionStyle == e.key ? null : e.key)),
+              ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            _o.captionStyle == null ? "Not chosen: the vibe's own caption style." : 'Tap again to use the vibe\'s own.',
+            style: AppText.caption,
+          ),
+        ),
+        const _Step(4, 'Shape and layout'),
+        _chips('rs-shape', reelShapes, _o.shape, (v) => _o = _o.copyWith(shape: v)),
+        if (_o.shape == '9:16' || _o.shape == '4:5' || _o.shape == 'original') ...[
+          const SizedBox(height: 8),
+          _chips('rs-layout', reelLayouts, _o.layout, (v) => _o = _o.copyWith(layout: v)),
+        ],
+        if (_o.shape != 'original' && _o.layout != 'stage') ...[
+          const SizedBox(height: 8),
+          _chips('rs-framing', reelFramings, _o.framing, (v) => _o = _o.copyWith(framing: v)),
+        ],
+        const _Step(5, 'Editing'),
+        _chips(
+          'rs-mode',
+          {'edited': 'Trim pauses and retakes', 'full': 'Keep every second'},
           _o.mode,
           (v) => _o = _o.copyWith(mode: v),
         ),
-        _choice('Shape', reelShapes, _o.shape, (v) => _o = _o.copyWith(shape: v)),
-        if (_o.shape != 'original') _choice('Framing', reelFramings, _o.framing, (v) => _o = _o.copyWith(framing: v)),
-        _choice('Style', reelPresets, _o.preset, (v) => _o = _o.copyWith(preset: v)),
-        _choice('Intensity', reelIntensities, _o.intensity, (v) => _o = _o.copyWith(intensity: v)),
-        _choice('Music', reelMusic, _o.music, (v) => _o = _o.copyWith(music: v)),
-        _choice('End card asks to', reelEndCards, _o.endCard, (v) => _o = _o.copyWith(endCard: v)),
-        if (_o.endCard != 'none')
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: TextField(
-              key: const ValueKey('rs-handle'),
-              decoration: const InputDecoration(labelText: 'Instagram handle (optional)', prefixText: '@'),
-              onChanged: (v) => _o = _o.copyWith(handle: v),
-            ),
+        const SizedBox(height: 8),
+        _chips('rs-intensity', reelIntensities, _o.intensity, (v) => _o = _o.copyWith(intensity: v)),
+        const SizedBox(height: 8),
+        _chips('rs-music', reelMusic, _o.music, (v) => _o = _o.copyWith(music: v)),
+        const _Step(6, 'Instagram handle and end card'),
+        TextField(
+          key: const ValueKey('rs-handle'),
+          decoration: const InputDecoration(labelText: 'Instagram handle (optional)', prefixText: '@'),
+          onChanged: (v) => _o = _o.copyWith(handle: v),
+        ),
+        const SizedBox(height: 8),
+        _chips('rs-endcard', reelEndCards, _o.endCard, (v) => _o = _o.copyWith(endCard: v)),
+        const _Step(7, 'Extras'),
+        SwitchListTile(
+          key: const ValueKey('rs-voice'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Studio voice'),
+          subtitle: const Text('Cleans background noise and polishes your voice', style: AppText.caption),
+          value: _o.studioVoice,
+          onChanged: _busy ? null : (v) => setState(() => _o = _o.copyWith(studioVoice: v)),
+        ),
+        SwitchListTile(
+          key: const ValueKey('rs-colours'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Custom colours'),
+          subtitle: const Text("Use my Brand Kit colours instead of the vibe's", style: AppText.caption),
+          value: _o.customColours,
+          onChanged: _busy ? null : (v) => setState(() => _o = _o.copyWith(customColours: v)),
+        ),
+        TextField(
+          key: const ValueKey('rs-spellings'),
+          decoration: const InputDecoration(
+            labelText: 'Names and words to spell right',
+            hintText: 'e.g. Meera, CBT, journaling',
           ),
+          onChanged: (v) => _o = _o.copyWith(spellings: reelSpellings(v)),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          key: const ValueKey('rs-notes'),
+          maxLength: 500,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'Notes for the editor (optional)',
+            hintText: 'e.g. Show a pen when I talk about writing',
+          ),
+          onChanged: (v) => _o = _o.copyWith(notes: v),
+        ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Let me check the words before editing'),
@@ -310,15 +428,239 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
     );
   }
 
-  Widget _choice(String label, Map<String, String> options, String value, void Function(String) set) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: DropdownButtonFormField<String>(
-      key: ValueKey('rs-$label'),
-      initialValue: value,
-      isExpanded: true,
-      decoration: InputDecoration(labelText: label),
-      items: [for (final e in options.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-      onChanged: _busy ? null : (v) => setState(() => set(v ?? value)),
+  Widget _chips(String key, Map<String, String> options, String value, void Function(String) set) => Wrap(
+    key: ValueKey(key),
+    spacing: 8,
+    runSpacing: 4,
+    children: [
+      for (final e in options.entries)
+        ChoiceChip(
+          key: ValueKey('$key-${e.key}'),
+          label: Text(e.value),
+          selected: value == e.key,
+          onSelected: _busy ? null : (_) => setState(() => set(e.key)),
+        ),
+    ],
+  );
+}
+
+class _Step extends StatelessWidget {
+  const _Step(this.n, this.title);
+
+  final int n;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 22, bottom: 10),
+    child: Row(
+      children: [
+        CircleAvatar(
+          radius: 13,
+          backgroundColor: AppColors.deepPurple,
+          child: Text(
+            '$n',
+            style: AppText.small.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(title, style: AppText.sectionTitle)),
+      ],
+    ),
+  );
+}
+
+class _VibeCard extends StatelessWidget {
+  const _VibeCard({required this.vibe, required this.selected, required this.onTap});
+
+  final ReelVibe vibe;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    key: ValueKey('rs-vibe-${vibe.key}'),
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(14),
+    child: SizedBox(
+      width: 124,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Stack(
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: selected ? AppColors.deepPurple : Colors.transparent, width: 3),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(11),
+                  child: Image.asset(
+                    vibe.picture,
+                    width: 118,
+                    height: 210,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(width: 118, height: 210, color: AppColors.surface),
+                  ),
+                ),
+              ),
+              if (vibe.suggested)
+                Positioned(
+                  left: 8,
+                  top: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(color: AppColors.deepPurple, borderRadius: BorderRadius.circular(8)),
+                    child: Text('Suggested', style: AppText.caption.copyWith(color: Colors.white)),
+                  ),
+                ),
+              if (selected)
+                const Positioned(
+                  right: 8,
+                  top: 8,
+                  child: CircleAvatar(
+                    radius: 11,
+                    backgroundColor: AppColors.deepPurple,
+                    child: Icon(Icons.check, size: 15, color: Colors.white),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(vibe.label, style: AppText.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(vibe.blurb, style: AppText.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({super.key, required this.selected, required this.title, required this.sample, required this.onTap});
+
+  final bool selected;
+  final String title;
+  final String sample;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(12),
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      decoration: BoxDecoration(
+        color: selected ? AppColors.deepPurple.withValues(alpha: 0.08) : null,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: selected ? AppColors.deepPurple : AppColors.muted.withValues(alpha: 0.3), width: 2),
+      ),
+      child: Column(
+        children: [
+          Text(title, style: AppText.label),
+          const SizedBox(height: 2),
+          Text(sample, style: AppText.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ],
+      ),
+    ),
+  );
+}
+
+/// A caption style tile: "One small step" drawn roughly as that style looks in the reel.
+class _CaptionTile extends StatelessWidget {
+  const _CaptionTile({
+    super.key,
+    required this.style,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.note,
+  });
+
+  final String style;
+  final String label;
+  final bool selected;
+  final String? note;
+  final VoidCallback? onTap;
+
+  Widget _sample() {
+    const base = TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13, height: 1.1);
+    const hi = Color(0xFFFFD84D);
+    Widget box(String t, Color bg, {Color fg = Colors.white}) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+      color: bg,
+      child: Text(t, style: base.copyWith(color: fg, fontSize: 11)),
+    );
+    return switch (style) {
+      'bold' => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          box('ONE', Colors.black),
+          box('SMALL', hi, fg: Colors.black),
+          box('STEP', Colors.black),
+        ],
+      ),
+      'one_word' => Text('SMALL', style: base.copyWith(fontSize: 18, color: hi)),
+      'subtitle' => box('One small step', Colors.black54),
+      'calm' => Text(
+        'One small step',
+        style: base.copyWith(fontWeight: FontWeight.w500, fontStyle: FontStyle.italic, fontSize: 12),
+      ),
+      'clean' => Text(
+        'One small step',
+        style: base.copyWith(
+          shadows: const [
+            Shadow(blurRadius: 2),
+            Shadow(blurRadius: 2, offset: Offset(1, 1)),
+          ],
+        ),
+      ),
+      _ => Text.rich(
+        TextSpan(
+          style: base,
+          children: const [
+            TextSpan(text: 'One '),
+            TextSpan(
+              text: 'small',
+              style: TextStyle(color: hi),
+            ),
+            TextSpan(text: ' step'),
+          ],
+        ),
+      ),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(12),
+    child: Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: selected ? AppColors.deepPurple : Colors.transparent, width: 3),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(9),
+        child: Container(
+          color: const Color(0xFF2E2A3F),
+          padding: const EdgeInsets.all(6),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Center(child: FittedBox(child: _sample())),
+              ),
+              Text(
+                label,
+                style: AppText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+              ),
+              if (note != null)
+                Text(note!, style: AppText.caption.copyWith(color: Colors.white70, fontSize: 9), maxLines: 1),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -437,35 +779,52 @@ class _SpellingCheck extends ConsumerStatefulWidget {
 }
 
 class _SpellingCheckState extends ConsumerState<_SpellingCheck> {
-  List<ReelWord>? _words;
-  final Map<int, String> _fixes = {};
+  List<ReelLine>? _lines;
+  final Map<String, String> _fixes = {};
+  String? _editing;
+  final _ctl = TextEditingController();
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    ref.read(reelStudioRepositoryProvider).transcript(widget.job.id).then((w) {
-      if (mounted) setState(() => _words = w);
-    }, onError: (_) => mounted ? setState(() => _words = const []) : null);
+    ref.read(reelStudioRepositoryProvider).transcript(widget.job.id).then((l) {
+      if (mounted) setState(() => _lines = l);
+    }, onError: (_) => mounted ? setState(() => _lines = const []) : null);
   }
 
-  Future<void> _edit(ReelWord w) async {
-    final ctl = TextEditingController(text: _fixes[w.index] ?? w.text);
-    final v = await showDialog<String>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Fix this word'),
-        content: TextField(key: const ValueKey('rs-fix'), controller: ctl, autofocus: true, maxLength: 40),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, ctl.text.trim()), child: const Text('Save')),
-        ],
-      ),
-    );
-    if (v != null && v.isNotEmpty && v != w.text) setState(() => _fixes[w.index] = v);
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  void _open(ReelLine l) {
+    _keep();
+    setState(() {
+      _editing = l.span;
+      _ctl.text = _fixes[l.span] ?? l.text;
+    });
+  }
+
+  /// Keeps the sentence being edited (if it changed).
+  void _keep() {
+    final span = _editing;
+    if (span == null) return;
+    final line = _lines!.firstWhere((l) => l.span == span);
+    final v = _ctl.text.trim();
+    setState(() {
+      if (v.isNotEmpty && v != line.text) {
+        _fixes[span] = v;
+      } else {
+        _fixes.remove(span);
+      }
+      _editing = null;
+    });
   }
 
   Future<void> _send() async {
+    _keep();
     setState(() => _busy = true);
     try {
       widget.onSent(await ref.read(reelStudioRepositoryProvider).fixTranscript(widget.job.id, _fixes));
@@ -476,39 +835,71 @@ class _SpellingCheckState extends ConsumerState<_SpellingCheck> {
 
   @override
   Widget build(BuildContext context) {
-    final words = _words;
+    final lines = _lines;
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
         const Text('Quick spelling check', style: AppText.sectionTitle),
         const SizedBox(height: 6),
         const Text(
-          'This is what we heard. Tap any word we got wrong (names especially). Captions and graphics use these '
-          'words. If you do nothing, editing continues by itself in 10 minutes.',
+          'This is what we heard, sentence by sentence. Tap a sentence to correct it (names and words like "pen" '
+          'especially). Captions and graphics use these words. If you do nothing, editing continues by itself '
+          'in 10 minutes.',
           style: AppText.smallMuted,
         ),
         const SizedBox(height: 14),
-        if (words == null)
+        if (lines == null)
           const Center(child: CircularProgressIndicator())
         else
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final w in words)
-                ActionChip(
-                  key: ValueKey('rs-word-${w.index}'),
-                  label: Text(_fixes[w.index] ?? w.text),
-                  backgroundColor: _fixes.containsKey(w.index) ? AppColors.surface : null,
-                  onPressed: _busy ? null : () => _edit(w),
+          for (final l in lines)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: AppCard(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 44,
+                      child: Text(reelClock(l.start), style: AppText.caption.copyWith(fontWeight: FontWeight.w700)),
+                    ),
+                    Expanded(
+                      child: _editing == l.span
+                          ? TextField(
+                              key: ValueKey('rs-line-edit-${l.span}'),
+                              controller: _ctl,
+                              autofocus: true,
+                              minLines: 1,
+                              maxLines: 4,
+                              maxLength: 400,
+                              onSubmitted: (_) => _keep(),
+                            )
+                          : InkWell(
+                              key: ValueKey('rs-line-${l.span}'),
+                              onTap: _busy ? null : () => _open(l),
+                              child: Text(
+                                _fixes[l.span] ?? l.text,
+                                style: AppText.body.copyWith(
+                                  color: _fixes.containsKey(l.span) ? AppColors.deepPurple : null,
+                                ),
+                              ),
+                            ),
+                    ),
+                    IconButton(
+                      tooltip: _editing == l.span ? 'Keep' : 'Edit',
+                      icon: Icon(_editing == l.span ? Icons.check_rounded : Icons.edit_outlined, size: 20),
+                      onPressed: _busy ? null : () => _editing == l.span ? _keep() : _open(l),
+                    ),
+                  ],
                 ),
-            ],
-          ),
-        const SizedBox(height: 20),
+              ),
+            ),
+        const SizedBox(height: 12),
         FilledButton(
           key: const ValueKey('rs-words-ok'),
-          onPressed: _busy || words == null ? null : _send,
-          child: Text(_fixes.isEmpty ? 'All correct, go ahead' : 'Save ${_fixes.length} fixes and go ahead'),
+          onPressed: _busy || lines == null ? null : _send,
+          child: Text(
+            _fixes.isEmpty && _editing == null ? 'All correct, go ahead' : 'Save my corrections and go ahead',
+          ),
         ),
       ],
     );
@@ -516,10 +907,13 @@ class _SpellingCheckState extends ConsumerState<_SpellingCheck> {
 }
 
 class _Result extends StatefulWidget {
-  const _Result({required this.job, required this.onDone});
+  const _Result({required this.job, required this.onDone, required this.refresh});
 
   final ReelJob job;
   final Future<void> Function() onDone;
+
+  /// The job again, with fresh download links (they last 30 minutes).
+  final Future<ReelJob> Function() refresh;
 
   @override
   State<_Result> createState() => _ResultState();
@@ -528,25 +922,107 @@ class _Result extends StatefulWidget {
 class _ResultState extends State<_Result> {
   VideoPlayerController? _player;
   String? _saving;
+  bool _playerFailed = false;
 
   @override
   void initState() {
     super.initState();
     final url = widget.job.downloads['reel_720'] ?? widget.job.downloads['reel_1080'];
     if (url != null) {
-      _player = VideoPlayerController.networkUrl(Uri.parse(url))
-        ..initialize().then((_) => mounted ? setState(() {}) : null, onError: (_) {});
+      final p = VideoPlayerController.networkUrl(Uri.parse(url));
+      _player = p;
+      p.addListener(_tick);
+      p.initialize().then(
+        (_) => mounted ? setState(() {}) : null,
+        onError: (_) => mounted ? setState(() => _playerFailed = true) : null,
+      );
     }
+  }
+
+  void _tick() {
+    if (mounted) setState(() {});
+  }
+
+  Future<String?> _fresh(String key) async {
+    try {
+      return (await widget.refresh()).downloads[key];
+    } on Object {
+      return widget.job.downloads[key];
+    }
+  }
+
+  Widget _preview(VideoPlayerController p) {
+    final playing = p.value.isPlaying;
+    return Column(
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 460),
+            child: AspectRatio(
+              aspectRatio: p.value.aspectRatio,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  VideoPlayer(p),
+                  Positioned.fill(
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        key: const ValueKey('rs-play'),
+                        onTap: () => playing ? p.pause() : p.play(),
+                        child: AnimatedOpacity(
+                          opacity: playing ? 0 : 1,
+                          duration: const Duration(milliseconds: 200),
+                          child: const Center(
+                            child: CircleAvatar(
+                              radius: 34,
+                              backgroundColor: Colors.black54,
+                              child: Icon(Icons.play_arrow_rounded, size: 46, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Row(
+          children: [
+            IconButton(
+              key: const ValueKey('rs-play-pause'),
+              icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+              onPressed: () => playing ? p.pause() : p.play(),
+            ),
+            Expanded(child: VideoProgressIndicator(p, allowScrubbing: true)),
+            const SizedBox(width: 8),
+            Text(
+              '${reelClock(p.value.position.inMilliseconds / 1000)} / ${reelClock(p.value.duration.inMilliseconds / 1000)}',
+              style: AppText.caption,
+            ),
+            IconButton(
+              icon: const Icon(Icons.replay_rounded),
+              onPressed: () => p
+                ..seekTo(Duration.zero)
+                ..play(),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 
   @override
   void dispose() {
+    _player?.removeListener(_tick);
     _player?.dispose();
     super.dispose();
   }
 
   Future<void> _save(String key, String name) async {
-    final url = widget.job.downloads[key];
+    final url = await _fresh(key);
     if (url == null) return;
     if (kIsWeb) {
       await launchUrl(Uri.parse(url), webOnlyWindowName: '_blank');
@@ -577,15 +1053,43 @@ class _ResultState extends State<_Result> {
         const Text('Fresh out of the edit room', style: AppText.sectionTitle),
         const SizedBox(height: 12),
         if (p != null && p.value.isInitialized)
-          GestureDetector(
-            onTap: () => setState(() => p.value.isPlaying ? p.pause() : p.play()),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 460),
-                child: AspectRatio(aspectRatio: p.value.aspectRatio, child: VideoPlayer(p)),
+          _preview(p)
+        else if (p != null && !_playerFailed)
+          const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()))
+        else
+          AppCard(
+            child: Column(
+              children: [
+                const Text("The preview can't play here.", style: AppText.label),
+                TextButton.icon(
+                  key: const ValueKey('rs-open'),
+                  icon: const Icon(Icons.play_circle_outline_rounded),
+                  onPressed: () async {
+                    final url = await _fresh('reel_720') ?? await _fresh('reel_1080');
+                    if (url != null) await launchUrl(Uri.parse(url), webOnlyWindowName: '_blank');
+                  },
+                  label: const Text('Watch it in a new window'),
+                ),
+              ],
+            ),
+          ),
+        if (d['cover'] != null) ...[
+          const SizedBox(height: 12),
+          const Text('Cover photo', style: AppText.label),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.network(
+                d['cover']!,
+                key: const ValueKey('rs-cover'),
+                height: 160,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
             ),
           ),
+        ],
         for (final w in widget.job.warnings)
           Padding(
             padding: const EdgeInsets.only(top: 8),

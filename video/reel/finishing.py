@@ -58,11 +58,14 @@ def sfx(kind: str, dest: Path) -> Path:
     return dest
 
 
-def sfx_cues(items: list[dict], intensity: str, preset: str) -> list[tuple[float, str]]:
-    """Sound effects at graphic entrances: none for natural or calm styles; at most one every 2.5 s."""
-    if intensity == "natural" or preset in ("calm_counsellor", "minimal_luxury"):
+def sfx_cues(items: list[dict], intensity: str, preset: str, scenes: list[dict] | None = None,
+             quiet: bool = False) -> list[tuple[float, str]]:
+    """Sound effects at graphic and scene entrances: none for natural or calm styles (`quiet`: the vibe has no
+    sound effects); at most one every 2.5 s. A scene cut gets a whoosh."""
+    if quiet or intensity == "natural" or preset in ("calm_counsellor", "minimal_luxury"):
         return []
     cues, last = [], -9.0
+    items = list(items) + [{"component": "quote", "start": sc["start"]} for sc in scenes or []]
     for it in sorted(items, key=lambda x: x["start"]):
         kind = SFX_FOR.get(it["component"])
         if kind and it["start"] - last >= 2.5:

@@ -50,9 +50,23 @@ class Frame:
     face_h: float = 0.0
     content_top: float = 0.0      # the band of the frame showing the picture (blur fill leaves space around it)
     content_bottom: float = 1.0
+    box: tuple[int, int, int, int, int] | None = None   # stage layout: speaker box x, y, w, h, corner radius (px)
 
 
 FRAMINGS = ("auto", "zoom", "fit")
+
+
+def plan_stage(m: Media, a: Analysis | None, out: Output, box: tuple[int, int, int, int, int]) -> Frame:
+    """Stage layout: the speaker, cropped around the face, in a rounded box at the top of the frame."""
+    bx, by, bw, bh, r = box
+    inner = plan_frame(m, a, Output("box", bw, bh), "zoom")
+    if inner.mode == "crop":
+        cw, ch, cx, cy = inner.crop_w, inner.crop_h, inner.crop_x, inner.crop_y
+    else:                                          # the source already has the box's shape
+        cw, ch, cx, cy = m.width // 2 * 2, m.height // 2 * 2, 0, 0
+    return Frame("stage", cw, ch, cx, cy, face_cx=(bx + inner.face_cx * bw) / out.w,
+                 face_cy=(by + inner.face_cy * bh) / out.h, face_h=inner.face_h * bh / out.h,
+                 content_top=by / out.h, content_bottom=(by + bh) / out.h, box=box)
 
 
 def plan_frame(m: Media, a: Analysis | None, out: Output, framing: str = "auto") -> Frame:
@@ -91,9 +105,17 @@ def plan_frame(m: Media, a: Analysis | None, out: Output, framing: str = "auto")
                  content_top=max(0.0, top), content_bottom=min(1.0, top + vis_h))
 
 
-def frame_filter(m: Media, out: Output, f: Frame, fps: int) -> str:
-    """FFmpeg filter from [vc] to [vf]."""
+def frame_filter(m: Media, out: Output, f: Frame, fps: int, bg: str = "", mask: str = "") -> str:
+    """FFmpeg filter from [vc] to [vf]. Stage mode needs `bg` and `mask`: input labels of the background picture
+    and the box's rounded mask (looped images)."""
     W, H = out.w, out.h
+    if f.mode == "stage" and f.box:
+        bx, by, bw, bh, _ = f.box
+        sharpen = ",unsharp=5:5:0.5:5:5:0.0" if bh / f.crop_h > 1.6 else ""
+        return (f"[vc]crop={f.crop_w}:{f.crop_h}:{f.crop_x}:{f.crop_y},scale={bw}:{bh}:flags=lanczos{sharpen},"
+                f"setsar=1,fps={fps},format=yuva420p[sp0];{mask}scale={bw}:{bh},format=gray[mk];"
+                f"[sp0][mk]alphamerge=shortest=1[sp];{bg}scale={W}:{H},setsar=1,fps={fps}[bgs];"
+                f"[bgs][sp]overlay={bx}:{by}:shortest=1,format=yuv420p[vf]")
     if f.mode == "fit":
         return f"[vc]scale={W}:{H},setsar=1,fps={fps}[vf]"
     if f.mode == "crop":
@@ -117,13 +139,16 @@ class Zones:
     graphic_w: int
 
 
-def zones(out: Output, f: Frame) -> Zones:
+def zones(out: Output, f: Frame, stage=None) -> Zones:
+    """`stage`: vibes.Stage geometry when the stage layout is used."""
     W, H = out.w, out.h
+    if f.mode == "stage" and stage is not None:
+        return Zones(stage.caption_margin, False, W // 2, stage.graphic_y, int(W * 0.84))
     face_bottom = f.face_cy + f.face_h * 0.55          # chin (the chest below may carry captions)
     face_top = f.face_cy - f.face_h * 0.75             # top of the hair
     if out.vertical:
         safe_bottom = int(H * 0.29)                         # Instagram/YouTube Shorts buttons and caption
-        captions_top = face_bottom > 0.66 and f.face_h > 0
+        captions_top = face_bottom > 0.8 and f.face_h > 0     # only when the chin is in the button area
         cap_y = int(H * 0.16) if captions_top else safe_bottom
         cap_top = (0.16 + 0.06) if captions_top else 0.66
         below, above = cap_top - f.content_bottom, f.content_top - 0.06      # top 6%: the app's own bar

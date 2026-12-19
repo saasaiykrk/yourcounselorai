@@ -50,20 +50,26 @@ VOICE = ("aresample=48000,highpass=f=80,lowpass=f=12000,afftdn=nf=-25,"
          "acompressor=threshold=0.125:ratio=3:attack=5:release=120:makeup=2,"
          "alimiter=limit=0.5:attack=3:release=60:level=false,"  # gentle compression, peaks capped at -6 dBFS
          + VOICE_POLISH)                                          # presence and de-essing (finishing.py)
+NATURAL_VOICE = ("aresample=48000,highpass=f=70,"            # "Studio voice" off: the room as recorded, peaks capped
+                 "alimiter=limit=0.5:attack=3:release=60:level=false")
 
 
 def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: Path, output: Output,
            frame: Frame, zooms: list[float] | None = None, hold: float = 0.0, colour: str = "",
            logo: Path | None = None, music: Path | None = None,
-           sfx: list[tuple[float, Path]] | None = None) -> dict:
+           sfx: list[tuple[float, Path]] | None = None, stage_bg: Path | None = None,
+           stage_mask: Path | None = None, scenes: list[dict] | None = None, studio_voice: bool = True) -> dict:
     """`hold`: seconds to hold the last frame (with silence) after the speech, for the end card.
     `colour`: an FFmpeg eq filter (finishing.colour_filter). `logo`: an image shown top-right. `music`: a bed as
-    long as the reel, ducked under the voice. `sfx`: (time in the edited reel, sound file) cues."""
+    long as the reel, ducked under the voice. `sfx`: (time in the edited reel, sound file) cues.
+    `stage_bg`/`stage_mask`: the stage layout's background and the speaker box's rounded mask (frame.mode "stage").
+    `scenes`: full-screen icon scenes [{"start", "end", "bg", "icon"}] (scenes.py), drawn under the captions."""
+    VOICE = globals()["VOICE"] if studio_voice else NATURAL_VOICE   # noqa: N806
     keeps = edl.keeps()
     if not keeps:
         raise ValueError("Nothing left to render")
     # Zoom centre in source coordinates: the face (crop mode maps it back through the crop).
-    if frame.mode == "crop":
+    if frame.mode in ("crop", "stage"):
         centre = ((frame.crop_x + frame.face_cx * frame.crop_w) / m.width,
                   (frame.crop_y + frame.face_cy * frame.crop_h) / m.height)
     else:
@@ -97,10 +103,14 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
     extra_inputs: list[str] = []
 
     def add_input(path: Path, loop: bool = False) -> int:
-        extra_inputs.extend((["-loop", "1"] if loop else []) + ["-i", str(path)])
+        extra_inputs.extend((["-loop", "1", "-framerate", str(FPS)] if loop else []) + ["-i", str(path)])
         return 1 + sum(1 for x in extra_inputs if x == "-i") - 1
 
-    video = graph + ";" + frame_filter(m, output, frame, FPS)
+    bg_label = mask_label = ""
+    if frame.mode == "stage":
+        bg_label = f"[{add_input(stage_bg, loop=True)}:v]"
+        mask_label = f"[{add_input(stage_mask, loop=True)}:v]"
+    video = graph + ";" + frame_filter(m, output, frame, FPS, bg=bg_label, mask=mask_label)
     last = "vf"
     if colour:
         video += f";[{last}]{colour}[vcol]"
@@ -108,6 +118,26 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
     if hold > 0:                                   # hold the last frame for the end card
         video += f";[{last}]tpad=stop_mode=clone:stop_duration={hold:.2f}[vh]"
         last = "vh"
+    for k, sc in enumerate(scenes or []):
+        s0, s1 = float(sc["start"]), float(sc["end"])
+        on = f"enable='between(t,{s0:.3f},{s1:.3f})'"
+        bi = add_input(sc["bg"], loop=True)
+        video += (f";[{bi}:v]scale={output.w}:{output.h},setsar=1,format=yuv420p[sb{k}];"
+                  f"[{last}][sb{k}]overlay=0:0:shortest=1:{on}[sc{k}]")
+        last = f"sc{k}"
+        if sc.get("icon"):
+            ii = add_input(sc["icon"], loop=True)
+            size = int(output.w * sc.get("icon_size", 0.40)) // 2 * 2
+            cy = sc.get("icon_y", 0.47)
+            tau = f"max(t-{s0:.3f},0)"
+            # pop in with a springy overshoot, then breathe gently while the scene lasts
+            grow = (f"min(1,{tau}/0.18+0.3)*(1+0.18*sin(min({tau},1.2)*9)*exp(-4*{tau})"
+                    f"+0.025*sin({tau}*2.2))")
+            video += (f";[{ii}:v]format=rgba,scale=w='max(2,trunc({size}*{grow}/2)*2)':h=-1:eval=frame:"
+                      f"flags=bicubic,fade=t=in:st={s0:.3f}:d=0.12:alpha=1[ic{k}];"
+                      f"[{last}][ic{k}]overlay=x=(W-w)/2:y='H*{cy:.3f}-h/2+H*0.03*pow(max(0,1-{tau}/0.3),2)'"
+                      f":shortest=1:eval=frame:{on}[si{k}]")
+            last = f"si{k}"
     if logo is not None:
         li = add_input(logo, loop=True)
         video += f";[{li}:v]" + logo_overlay(output.w, output.h).replace("[LOGOBASE]", f"[{last}]") + ":shortest=1[vl]"
