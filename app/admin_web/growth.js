@@ -1,11 +1,11 @@
 // Growth Studio usage (admin). Counts and estimated costs only — no content.
 "use strict";
 
-const rupees = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: Number(n) < 10 ? 2 : 0 });
+const growthRupees = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: Number(n) < 10 ? 2 : 0 });
 
 function growthTile(label, t) {
   return el("div", { class: "stat" },
-    el("span", { class: "num", text: rupees(t.cost_inr) }),
+    el("span", { class: "num", text: growthRupees(t.cost_inr) }),
     el("span", { class: "lbl", text: label }),
     el("span", { class: "muted small",
       text: `${t.scripts} scripts · ${t.guides} guides · ${t.ai_calls} AI calls · ${t.failed} failed` }));
@@ -29,19 +29,19 @@ async function loadGrowthUsage() {
       ["Counsellor", "Email", "Scripts", "Guides", "AI calls", "Failed", "Est. cost", "Last used", "Free today",
        "Credits left", ""],
       d.counsellors.map((c) => [c.name || "—", c.email || "—", c.scripts, c.guides, c.ai_calls, c.failed,
-        rupees(c.cost_inr), c.last_used ? when(c.last_used) : "—", c.free_today_used ? "Used" : "—",
+        growthRupees(c.cost_inr), c.last_used ? when(c.last_used) : "—", c.free_today_used ? "Used" : "—",
         c.credits_left ? `${c.credits_left} (till ${new Date(c.credits_expire).toLocaleDateString("en-IN")})` : "0",
         el("button", { type: "button", class: "btn ghost small", text: "Add credits",
           onclick: () => addGrowthCredits(c) })])), "No one has used Growth Studio yet."),
     growthSection("Day by day", table(["Day", "Scripts", "Guides", "AI calls", "Est. cost"],
       d.daily.filter((r) => r.ai_calls || r.scripts || r.guides).reverse()
-        .map((r) => [r.day, r.scripts, r.guides, r.ai_calls, rupees(r.cost_inr)])), "No activity in the last 30 days."),
+        .map((r) => [r.day, r.scripts, r.guides, r.ai_calls, growthRupees(r.cost_inr)])), "No activity in the last 30 days."),
     growthSection("Recent failed AI calls", table(["When", "Step", "Model", "Counsellor"],
       d.failures.map((f) => [when(f.at), f.skill, f.model, f.name || "—"])), "No failures."),
     growthSection("Recent activity (last 50 AI calls)", table(
       ["When", "Counsellor", "Step", "Model", "Tokens in / out", "Est. cost", "Result"],
       d.recent.map((r) => [when(r.at), r.name || "—", r.skill, r.model,
-        `${r.input_tokens.toLocaleString("en-IN")} / ${r.output_tokens.toLocaleString("en-IN")}`, rupees(r.cost_inr),
+        `${r.input_tokens.toLocaleString("en-IN")} / ${r.output_tokens.toLocaleString("en-IN")}`, growthRupees(r.cost_inr),
         r.ok ? "OK" : "Failed"])), "No AI calls yet."),
     el("p", { class: "muted small", text: "Full server logs: Google Cloud Logging (yourcounselor-beta). " +
       "This page never shows script or guide text." }),
