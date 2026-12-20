@@ -316,6 +316,50 @@ function parseCsv(src) {
   return rows.filter((r) => r.some((c) => c.trim()));
 }
 
+// Hashtags (a list, or one string split by spaces or commas) go on their own line under the text, each with one #.
+function withTags(text, tags) {
+  const t = String(text || "").trim();
+  const list = (Array.isArray(tags) ? tags : String(tags || "").split(/[\s,]+/))
+    .map((x) => String(x).trim().replace(/^#+/, "")).filter(Boolean).map((x) => "#" + x);
+  return list.length && t ? `${t}\n\n${list.join(" ")}` : t;
+}
+
+const SAMPLE_CSV = 'text,hashtags,date,time\n' +
+  '"Therapy is not about fixing you. It is about understanding you, one session at a time.","#therapy #mentalhealth #counselling",2027-01-05,09:30\n' +
+  '"5 signs your child may need to talk to a counsellor:\n1. Changes in sleep\n2. Pulling away from friends\n3. Sudden drop in marks\n4. Frequent anger\n5. Losing interest in hobbies","#parenting #childmentalhealth #fabeminds",2027-01-05,18:30\n' +
+  '"Burnout is real. Try this 3-step Friday check-in: What drained me? What filled me? What will I change next week?","#burnout #selfcare #worklife",,\n';
+const SAMPLE_JSON = JSON.stringify([
+  { text: "Therapy is not about fixing you. It is about understanding you, one session at a time.",
+    hashtags: ["therapy", "mentalhealth", "counselling"], date: "2027-01-05", time: "09:30" },
+  { text: "5 signs your child may need to talk to a counsellor:\n1. Changes in sleep\n2. Pulling away from friends\n3. Sudden drop in marks\n4. Frequent anger\n5. Losing interest in hobbies",
+    hashtags: "#parenting #childmentalhealth #fabeminds", date: "2027-01-05", time: "18:30" },
+  { text: "Burnout is real. Try this 3-step Friday check-in: What drained me? What filled me? What will I change next week?",
+    hashtags: ["burnout", "selfcare", "worklife"] },
+], null, 2) + "\n";
+
+function downloadText(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = el("a", { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Spreadsheets (Excel in India) often rewrite dates as 05/01/2027 or 5-1-2027 (day first) and times as 9:30 or
+// 6:30 PM. Turn those into YYYY-MM-DD and HH:MM; anything else is passed on and the server names the row.
+function normDate(v) {
+  const t = String(v || "").trim();
+  const m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  return m ? `${m[3]}-${pad2(m[2])}-${pad2(m[1])}` : t;
+}
+function normTime(v) {
+  const t = String(v || "").trim();
+  const m = t.match(/^(\d{1,2})[:.](\d{2})(?::\d{2})?\s*([AaPp][Mm])?$/);
+  if (!m) return t;
+  let h = Number(m[1]);
+  if (m[3]) h = (h % 12) + (/p/i.test(m[3]) ? 12 : 0);
+  return `${pad2(h)}:${m[2]}`;
+}
+
 // JSON (array of strings or {text, date, time}), CSV (a text/content/post column; optional date, time), or plain
 // text with posts separated by a line of three dashes (---).
 function parsePosts(src, name) {
@@ -325,16 +369,17 @@ function parsePosts(src, name) {
   if (/\.json$/i.test(name) || s.startsWith("[") || s.startsWith("{")) {
     let d = JSON.parse(s);
     if (!Array.isArray(d)) d = d.posts || [];
-    return d.map((o) => ({ text: String(textOf(o)).trim(), date: o.date || "", time: o.time || "" })).filter((p) => p.text);
+    return d.map((o) => ({ text: withTags(textOf(o), typeof o === "string" ? "" : o.hashtags), date: normDate(o.date),
+      time: normTime(o.time) })).filter((p) => p.text);
   }
   if (/\.csv$/i.test(name)) {
     const rows = parseCsv(s);
     const head = rows[0].map((h) => h.trim().toLowerCase());
     const ti = head.findIndex((h) => ["text", "content", "post", "body"].includes(h));
     if (ti < 0) throw new Error("The CSV needs a column named text (or content / post).");
-    const di = head.indexOf("date"), hi = head.indexOf("time");
-    return rows.slice(1).map((r) => ({ text: (r[ti] || "").trim(), date: di >= 0 ? (r[di] || "").trim() : "",
-      time: hi >= 0 ? (r[hi] || "").trim() : "" })).filter((p) => p.text);
+    const di = head.indexOf("date"), hi = head.indexOf("time"), gi = head.indexOf("hashtags");
+    return rows.slice(1).map((r) => ({ text: withTags(r[ti], gi >= 0 ? r[gi] : ""), date: di >= 0 ? normDate(r[di]) : "",
+      time: hi >= 0 ? normTime(r[hi]) : "" })).filter((p) => p.text);
   }
   return s.split(/\n\s*---+\s*\n/).map((t) => ({ text: t.trim(), date: "", time: "" })).filter((p) => p.text);
 }
@@ -386,7 +431,7 @@ function bulkView() {
       const sample = [...d.first, ...(d.last.length ? [{ row: "…", local: "", text: "" }] : []), ...d.last];
       put(out,
         el("div", { class: "social-bulk-sum" }, el("b", { text: `${d.count} posts` }),
-          el("span", { text: sample[0] && sample[0].local ? ` from ${niceWhen(sample[0].local)} to ${d.ends ? niceDay(d.ends.slice(0, 10), { day: "numeric", month: "short", year: "numeric" }) : ""}` : "" })),
+          d.starts ? el("span", { text: ` from ${niceWhen(d.starts)} to ${niceWhen(d.ends)}` } ) : null),
         table(["#", "When", "Starts with"], sample.map((r) => [r.row, r.local ? niceWhen(r.local) : "", r.text])),
         d.problem_count ? el("div", {}, el("p", { class: "error", text: `${d.problem_count} problems. Fix them before importing:` }),
           table(["Row", "Problem"], d.problems.map((p) => [p.row, p.problem]))) : null,
@@ -408,9 +453,15 @@ function bulkView() {
     el("p", { class: "muted small", text: "Load many posts at once and spread them over the days you choose. Text only; add photos later with Edit." }),
     step(1, "Add your posts", drop, paste,
       el("details", { class: "social-dev" }, el("summary", { class: "muted small", text: "Which file formats work?" }),
-        el("p", { class: "small", text: "CSV with a column named text (optional date YYYY-MM-DD and time HH:MM columns), " +
-          "JSON (a list of texts or {text, date, time}), or a text file with --- on its own line between posts. " +
-          "Posts with their own date keep it." }))),
+        el("p", { class: "small", text: "CSV with a column named text, plus optional hashtags, date (YYYY-MM-DD) and " +
+          "time (HH:MM, 24-hour) columns. JSON: a list of {text, hashtags, date, time}. Or a text file with --- on its " +
+          "own line between posts. Posts with their own date and time keep them; the rest fill the slots below. " +
+          "Hashtags go on a new line at the end of the post." })),
+      el("div", { class: "chips social-quick" },
+        el("button", { type: "button", class: "btn ghost small", text: "Download sample CSV",
+          onclick: () => downloadText("social-posts-sample.csv", SAMPLE_CSV, "text/csv") }),
+        el("button", { type: "button", class: "btn ghost small", text: "Download sample JSON",
+          onclick: () => downloadText("social-posts-sample.json", SAMPLE_JSON, "application/json") }))),
     step(2, "Where to post", picker.node),
     step(3, "When", el("div", { class: "form-grid" }, field("Start on", start), field("Times each day", times, "24-hour clock, up to 6")),
       perDay, el("label", { text: "Post on these days" }), skips),

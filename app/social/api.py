@@ -258,7 +258,8 @@ def install(app: FastAPI, svc: SocialService | None, admin, cron_token: str = ""
                     "text": r["text"][:120]} for i, r in enumerate(rows)]
         out = {"count": len(rows), "problems": problems[:50], "problem_count": len(problems),
                "first": preview[:5], "last": preview[-3:] if len(preview) > 5 else [],
-               "ends": preview[-1]["local"] if preview else None}
+               "starts": min(preview, key=lambda r: r["local"])["local"] if preview else None,
+               "ends": max(preview, key=lambda r: r["local"])["local"] if preview else None}
         if body.dry_run or problems:
             return {**out, "created": 0}
         svc.store.create_posts(rows, a["id"])

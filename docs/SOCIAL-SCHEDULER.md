@@ -88,10 +88,15 @@ gcloud scheduler jobs create http social-publish --location asia-south1 \
 2. **New post**: text, pick accounts, add images (JPEG/PNG, up to 10 for Facebook and Instagram, 20 for LinkedIn)
    or one video (MP4/MOV, up to 500 MB), pick date and time (IST) → **Schedule**. **Post now** goes out
    within 15 minutes. **Save as draft** keeps it without posting.
-3. **Bulk import**: a CSV with a `text` column (optional `date` YYYY-MM-DD and `time` HH:MM), a JSON list, or
-   text files with posts separated by a line of `---`. Pick the start date, times each day (for example
-   `09:30, 13:00, 18:30`), days to skip and accounts → **Preview** → **Import**. 500 posts at 2 a day fill 250 days.
-4. **Schedule**: month by month. Edit, cancel, delete, or **Retry** a failed post. Links open the published post.
+3. **Bulk import**: a CSV with a `text` column (optional `hashtags`, `date` and `time` columns), a JSON list of
+   `{text, hashtags, date, time}`, or text files with posts separated by a line of `---`. The screen has
+   **Download sample CSV** and **Download sample JSON** buttons. Hashtags (with or without `#`, separated by spaces
+   or commas, or a JSON list) are added on a new line at the end of the post. Dates may be `2027-01-05` or, as Excel
+   saves them, `05/01/2027` (day first); times `18:30` or `6:30 PM`. Posts with their own date and time keep them;
+   the rest fill the start date, times each day (for example `09:30, 18:30`) and days you choose →
+   **Preview the schedule** → **Schedule all**. 500 posts at 2 a day fill 250 days.
+4. **Calendar**: a month grid (or list). Click a post to edit, duplicate, cancel, delete, or **Try again** if it
+   failed. Links open the published post.
 
 Instagram needs an image or video in every post. A post can't mix images and a video.
 

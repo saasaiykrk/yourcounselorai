@@ -349,6 +349,14 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(out["posts"], 1)
         self.assertEqual(self.store.post(d["id"])["status"], "draft")
 
+    def test_bulk_range_uses_earliest_and_latest_not_row_order(self):
+        acc = self.connect_all()
+        posts = [{"text": "Dated late", "date": "2027-03-01", "time": "07:15"}, {"text": "Slot"},
+                 {"text": "Dated early", "date": "2027-01-02", "time": "08:00"}]
+        r = self.client.post("/v1/admin/social/bulk", json={"posts": posts, "account_ids": [acc["linkedin"]],
+                             "start_date": "2027-01-05", "times": ["09:30"]}, headers=self.H).json()
+        self.assertEqual((r["starts"], r["ends"]), ("2027-01-02 08:00", "2027-03-01 07:15"))
+
     def test_bulk_preview_then_import(self):
         acc = self.connect_all()
         posts = [{"text": f"Post {i}"} for i in range(7)] + [{"text": "Fixed", "date": "2027-03-01", "time": "07:15"}]
@@ -358,6 +366,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual((r["count"], r["created"], r["problem_count"]), (8, 0, 0))
         self.assertEqual(r["first"][0]["local"], "2027-01-05 09:30")
         self.assertEqual(r["ends"], "2027-03-01 07:15")
+        self.assertEqual(r["starts"], "2027-01-05 09:30")
         self.assertEqual(self.store.posts(T0, T0 + timedelta(days=90)), [])
         r = self.client.post("/v1/admin/social/bulk", json={**body, "dry_run": False}, headers=self.H).json()
         self.assertEqual(r["created"], 8)
