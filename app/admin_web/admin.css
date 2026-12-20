@@ -399,6 +399,8 @@ button.social-stat { cursor: pointer; } button.social-stat:hover { border-color:
 .social-bulk-out:empty { display: none; }
 .social-bulk-sum { font-size: 16px; color: var(--deep); }
 .social-bulk textarea { margin-top: 10px; }
+.social-samples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; padding: 10px 12px; border-radius: 12px; background: var(--lav); color: var(--deep); }
+.social-samples span { flex: 1 1 220px; }
 
 /* calendar */
 .social-cal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
