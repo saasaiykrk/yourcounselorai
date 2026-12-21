@@ -186,6 +186,32 @@ Future<void> _toResult(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('sizes are named by platform with their pixels; the choice is sent and explained', (tester) async {
+    _tall(tester);
+    final fake = FakeReels();
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(fake, path!));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reel / Short · 1080×1920'), findsOneWidget);
+    expect(find.text('YouTube video · 1920×1080'), findsOneWidget);
+    expect(find.textContaining('keeps the shape it was recorded in'), findsOneWidget);
+    final yt = find.byKey(const ValueKey('rs-shape-16:9'));
+    await tester.ensureVisible(yt);
+    await tester.tap(yt);
+    await tester.pump();
+    expect(find.textContaining('normal YouTube video'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('rs-no-client')));
+    await tester.pump();
+    final make = find.byKey(const ValueKey('rs-make'));
+    await tester.ensureVisible(make);
+    await tester.tap(make);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(fake.created!.shape, '16:9');
+  });
+
   testWidgets('no-client tick required; words checked; both downloads offered; Done deletes', (tester) async {
     _tall(tester);
     final fake = FakeReels();
