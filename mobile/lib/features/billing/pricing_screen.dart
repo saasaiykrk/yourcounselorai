@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/api/billing_models.dart';
 import '../../core/billing/purchase.dart';
+import '../../core/growth/reel_studio.dart' show ReelOffer;
+import '../growth/reels/reel_buy.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -30,14 +32,15 @@ class _PricingScreenState extends ConsumerState<PricingScreen> {
   String? _busy; // which button is working: "<plan>:<type or period>"
   String _period = 'year';
 
-  Future<void> _buy(String plan, {String? reportType, String? period}) async {
+  Future<void> _buy(String plan, {String? reportType, String? period, int quantity = 1}) async {
     if (_busy != null) return;
     setState(() => _busy = '$plan:${reportType ?? period ?? ''}');
     final flow = PurchaseFlow(ref.read(billingRepositoryProvider), ref.read(paymentGatewayProvider));
-    final outcome = await flow.buy(plan: plan, reportType: reportType, period: period);
+    final outcome = await flow.buy(plan: plan, reportType: reportType, period: period, quantity: quantity);
     if (!mounted) return;
     setState(() => _busy = null);
     ref.invalidate(billingStatusProvider);
+    ref.invalidate(reelCreditsProvider);
     ref.invalidate(meProvider);
     final messenger = ScaffoldMessenger.of(context);
     switch (outcome) {
@@ -87,6 +90,8 @@ class _PricingScreenState extends ConsumerState<PricingScreen> {
   }
 
   Widget _body(BillingPlans p, BillingStatus? s) {
+    // AI Reel Studio's per-video price, when the server offers it to this counsellor (their plan includes it).
+    final reel = ref.watch(reelCreditsProvider).asData?.value.offer;
     final tiers = p.tiers;
     final periods = {for (final t in tiers) ...t.periods};
     final period = periods.contains(_period) || periods.isEmpty ? _period : periods.first;
@@ -153,14 +158,16 @@ class _PricingScreenState extends ConsumerState<PricingScreen> {
               const SizedBox(height: 12),
             ],
           ],
-          if (p.perReport case final per?) ...[
+          if (p.perReport != null || reel != null) ...[
             const SizedBox(height: 10),
             _PerReportCard(
-              plan: per,
+              plan: p.perReport,
+              reel: reel,
               currency: p.currency,
               canPay: p.paymentsAvailable,
               busy: _busy,
-              onBuy: (type) => _buy(per.id, reportType: type),
+              onBuy: (type) => _buy(p.perReport!.id, reportType: type),
+              onBuyReel: (n) => _buy('reel_pack', quantity: n),
             ),
           ],
         ],
@@ -475,40 +482,66 @@ class _Row extends StatelessWidget {
 class _PerReportCard extends StatelessWidget {
   const _PerReportCard({
     required this.plan,
+    this.reel,
     required this.currency,
     required this.canPay,
     required this.busy,
     required this.onBuy,
+    required this.onBuyReel,
   });
 
-  final PlanOffer plan;
+  final PlanOffer? plan;
+
+  /// One AI video edit (AI Reel Studio), bought one at a time.
+  final ReelOffer? reel;
   final String currency;
   final bool canPay;
   final String? busy;
   final void Function(String reportType) onBuy;
+  final Future<void> Function(int quantity) onBuyReel;
 
   @override
   Widget build(BuildContext context) => AppCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(plan.name, style: AppText.sectionTitle),
-        if (plan.description.isNotEmpty) ...[const SizedBox(height: 6), Text(plan.description, style: AppText.small)],
+        Text(plan?.name ?? 'Pay per use', style: AppText.sectionTitle),
+        if (plan?.description.isNotEmpty ?? false) ...[
+          const SizedBox(height: 6),
+          Text(plan!.description, style: AppText.small),
+        ],
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final (t, label) in const [('guided', 'AI-Guided report'), ('direct', 'Quick consult')])
-              if (plan.prices[t] != null)
-                OutlinedButton(
-                  onPressed: busy == null && canPay ? () => onBuy(t) : null,
-                  child: busy == '${plan.id}:$t'
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4))
-                      : Text('$label · ${formatMoney(plan.prices[t]!, currency)}'),
-                ),
+            if (plan case final plan?)
+              for (final (t, label) in const [('guided', 'AI-Guided report'), ('direct', 'Quick consult')])
+                if (plan.prices[t] != null)
+                  OutlinedButton(
+                    onPressed: busy == null && canPay ? () => onBuy(t) : null,
+                    child: busy == '${plan.id}:$t'
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4))
+                        : Text('$label · ${formatMoney(plan.prices[t]!, currency)}'),
+                  ),
           ],
         ),
+        if (reel case final reel?) ...[
+          const SizedBox(height: 16),
+          Text(
+            'Per video edit · ${formatMoney(reel.price, reel.currency)}',
+            key: const ValueKey('buy-reel'),
+            style: AppText.label,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'AI Reel Studio edits one video up to 3 minutes: captions, graphics, music and covers. No plan needed. '
+            'Valid for ${reel.days} days.',
+            style: AppText.caption,
+          ),
+          const SizedBox(height: 6),
+          ReelBuyRow(offer: reel, enabled: busy == null && canPay, onBuy: onBuyReel),
+        ],
       ],
     ),
   );

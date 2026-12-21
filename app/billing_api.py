@@ -288,7 +288,8 @@ class BillingService:
     def reel_offer(self, c) -> dict | None:
         cfg = self.priced(c)
         r = cfg["plans"]["reel_pack"]
-        if not (cfg["enabled"] and r["enabled"]) or "reel_packs" not in self.features(c["id"]):
+        # Anyone can buy reels, with or without a plan (owner, 21 December 2026): a reel is paid per video.
+        if not (cfg["enabled"] and r["enabled"]):
             return None
         return {"plan": "reel_pack", "price": r["price"], "credits": r["credits"], "days": r["days"],
                 "currency": cfg["currency"], "name": r["name"]}
@@ -518,8 +519,6 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
             raise HTTPException(409, {"error": "not_purchasable", "message": "Extra reports are for the Scale plan."})
         if body.plan == "growth_pack" and "growth_packs" not in svc.features(c["id"]):
             raise HTTPException(402, plan_required("growth"))
-        if body.plan == "reel_pack" and "reel_packs" not in svc.features(c["id"]):
-            raise HTTPException(402, "AI Reel Studio is not available on your plan.")
         cfg = svc.priced(c)          # ₹, or US dollars for a mobile number from outside India
         try:
             price = billing.price_for(cfg, body.plan, body.report_type, item=body.item, period=body.period,

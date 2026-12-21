@@ -504,6 +504,22 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual(r.status_code, 402, "Scale's reports are AI-Guided only")
         self.assertEqual((r.json()["detail"]["plan"], r.json()["detail"]["price"]), ("per_report", 9900))
 
+    # --- AI Reel Studio: anyone can buy reels, plan or not (owner, 21 December 2026) ----------------
+    def test_a_counsellor_with_no_plan_can_buy_any_number_of_reels(self):
+        cfg = billing.validate({"enabled": True})
+        cfg["plans"]["learn"]["trial_days"] = 0                # no free months: this account has no plan at all
+        self.configure(cfg)
+        c = {**db.get_clinician(self.cid), "id": self.cid}
+        self.assertEqual(main.BILLING.features(self.cid), frozenset(), "no plan")
+        offer = main.BILLING.reel_status(c)["offer"]
+        self.assertIsNotNone(offer, "the per-reel price is offered without a plan")
+        self.assertEqual(offer["price"], 3900)
+        r = self.client.post("/v1/billing/orders", json={"plan": "reel_pack", "quantity": 7})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["order"]["amount"], 3900 * 7)
+        self.paid(r.json())
+        self.assertEqual(self.balance()["reel"], 7)
+
     # --- Growth Studio credits (P1-14) --------------------------------------------------------------
     def grow(self):
         """One Growth generation through the billing service: the Funding, or the HTTPException it raised."""

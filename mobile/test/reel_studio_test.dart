@@ -271,6 +271,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rs-qty-plus')));
     await tester.pump();
     expect(find.text('Buy · ₹117'), findsOneWidget, reason: '3 × ₹39');
+    await tester.enterText(find.byKey(const ValueKey('rs-qty')), '10');
+    await tester.pump();
+    expect(find.text('Buy · ₹390'), findsOneWidget, reason: 'any number can be typed');
   });
 
   testWidgets('the size and limit are shown; a refused upload says why and is removed', (tester) async {
