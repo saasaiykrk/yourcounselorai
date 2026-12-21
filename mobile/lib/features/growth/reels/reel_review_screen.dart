@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -132,7 +133,10 @@ class _ReelReviewScreenState extends ConsumerState<ReelReviewScreen> {
       setState(() {
         _saved = v;
         _ready = false;
-        _note = 'Saved on this phone, linked to this Reel.';
+        _note = kIsWeb
+            ? 'Kept in this browser tab, linked to this Reel. Closing or reloading the tab removes it: send it to '
+                  'Edit with AI or download it first.'
+            : 'Saved on this phone, linked to this Reel.';
       });
       await _open();
       return true;
@@ -170,6 +174,7 @@ class _ReelReviewScreenState extends ConsumerState<ReelReviewScreen> {
       if (!mounted) return;
       setState(
         () => _note = switch (r) {
+          ShareOutcome.chosen when kIsWeb => 'Downloaded to this computer. Upload it wherever you post.',
           ShareOutcome.chosen => 'Sent to the app you chose. Your video stays saved here.',
           ShareOutcome.dismissed => 'Share cancelled. Your video stays saved here.',
           ShareOutcome.unavailable => "This phone couldn't open the share menu. Your video stays saved here.",
@@ -183,7 +188,13 @@ class _ReelReviewScreenState extends ConsumerState<ReelReviewScreen> {
   }
 
   Future<void> _delete() async {
-    if (!await _confirm('Delete this video?', 'It will be removed from this phone.', 'Delete')) return;
+    if (!await _confirm(
+      'Delete this video?',
+      kIsWeb ? 'It will be removed from this browser tab.' : 'It will be removed from this phone.',
+      'Delete',
+    )) {
+      return;
+    }
     await ref.read(reelVideoStoreProvider).delete(widget.script.id);
     ref.invalidate(reelVideoProvider(widget.script.id));
     if (mounted) Navigator.of(context).pop(ReviewResult.backToReel);
@@ -304,15 +315,21 @@ class _ReelReviewScreenState extends ConsumerState<ReelReviewScreen> {
             ],
             FilledButton.tonalIcon(
               key: const ValueKey('rv-share'),
-              icon: const Icon(Icons.share_rounded),
+              icon: Icon(kIsWeb ? Icons.download_rounded : Icons.share_rounded),
               onPressed: _busy ? null : _share,
-              label: Text(_unsaved ? 'Save and share / edit in another app' : 'Share / edit in another app'),
+              label: Text(
+                kIsWeb
+                    ? (_unsaved ? 'Save and download' : 'Download video')
+                    : (_unsaved ? 'Save and share / edit in another app' : 'Share / edit in another app'),
+              ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              "Opens your phone's share menu: Instagram, video editors and other apps that accept videos appear "
-              "there. You finish posting in that app. If an app (for example ChatGPT or Flow) isn't listed, save "
-              'the video from the share menu, then upload it from inside that app.',
+            Text(
+              kIsWeb
+                  ? 'Downloads the video to this computer. Upload it to Instagram, YouTube or any editor from there.'
+                  : "Opens your phone's share menu: Instagram, video editors and other apps that accept videos appear "
+                        "there. You finish posting in that app. If an app (for example ChatGPT or Flow) isn't listed, "
+                        'save the video from the share menu, then upload it from inside that app.',
               style: AppText.caption,
             ),
             if (!_unsaved) ...[

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -260,7 +261,7 @@ class ReelWorkspaceCard extends ConsumerWidget {
                   key: const ValueKey('rw-share'),
                   icon: const Icon(Icons.share_rounded, size: 18),
                   onPressed: video == null ? null : shareVideo,
-                  label: const Text('Share video'),
+                  label: Text(kIsWeb ? 'Download video' : 'Share video'),
                 ),
               ],
             ),
@@ -282,7 +283,7 @@ class ReelWorkspaceCard extends ConsumerWidget {
                   [
                     if (video.duration != null) formatDuration(video.duration!),
                     if (video.bytes != null) formatBytes(video.bytes!),
-                    'saved on this phone',
+                    kIsWeb ? 'kept in this browser tab until you close or reload it' : 'saved on this phone',
                   ].join(' · '),
                 ),
                 trailing: const Icon(Icons.chevron_right),

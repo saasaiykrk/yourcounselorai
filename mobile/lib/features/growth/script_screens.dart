@@ -367,7 +367,7 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
           if (s.approved) ...[
             const NoticeBanner(
               icon: Icons.check_circle_outline,
-              text: 'Approved. Record it with the teleprompter (Android app), or edit any video of it with AI above.',
+              text: 'Approved. Record it with the teleprompter, or edit any video of it with AI above.',
             ),
             const SizedBox(height: 12),
             FreeGuideCard(script: s),

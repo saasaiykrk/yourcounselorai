@@ -11,7 +11,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'reels.dart';
 
-/// The real implementations (Android). The web panel uses reels_stub.dart.
+/// The real implementations (Android). The web panel uses reels_web.dart.
 
 ReelVideoStore createVideoStore() => FileReelVideoStore();
 ReelPermissions createPermissions() => _Permissions();

@@ -4,11 +4,13 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'reels_stub.dart' if (dart.library.io) 'reels_io.dart' as platform;
+import 'reels_web.dart' if (dart.library.io) 'reels_io.dart' as platform;
 import 'scripts.dart';
 
 /// Reel recording (owner, 14 December 2026): record yourself reading an approved script with a teleprompter, review,
-/// save and share. Android phone only; videos stay on the phone in the app's private storage (no upload, no cost).
+/// save and share. On Android, videos stay on the phone in the app's private storage (no upload, no cost). In the web
+/// panel (21 December 2026) the browser records with the webcam and a take stays in that tab until it is closed or
+/// reloaded: the counsellor sends it to the AI editor or downloads it.
 ///
 /// A Reel *is* the script: the video is linked to the script id, and through it to the free guide (PDF) and the DM
 /// keyword and reply already on the script. One saved take per Reel; a new save replaces it after the user confirms.
@@ -107,7 +109,7 @@ enum PanelPosition { top, middle, bottom }
 
 /// Keeps the videos and the teleprompter settings on the phone.
 abstract class ReelVideoStore {
-  /// False in the web panel: recording is in the Android app.
+  /// Whether this device can record and keep takes (Android app and the web panel).
   bool get supported;
 
   Future<ReelVideo?> video(String scriptId);
@@ -385,6 +387,13 @@ class PrompterController extends ChangeNotifier {
     _rehearsing = false;
     notifyListeners();
   }
+}
+
+/// A take's file name: the part after `#` in a browser take (`blob:…#teleprompter.webm`), else the file's own name.
+String reelFileName(String path) {
+  final hash = path.lastIndexOf('#');
+  if (hash >= 0) return path.substring(hash + 1);
+  return path.split(RegExp(r'[/\\]')).last;
 }
 
 /// "0:07", "1:32".
