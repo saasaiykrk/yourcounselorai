@@ -25,6 +25,7 @@ import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/surfaces.dart';
+import 'reel_buy.dart';
 
 class ReelStudioScreen extends ConsumerStatefulWidget {
   const ReelStudioScreen({
@@ -721,32 +722,20 @@ class _CaptionTile extends StatelessWidget {
   );
 }
 
-class _CreditsBox extends StatefulWidget {
+class _CreditsBox extends StatelessWidget {
   const _CreditsBox({required this.credits, required this.onBuy});
 
   final ReelCredits credits;
   final Future<bool> Function(int quantity) onBuy;
 
   @override
-  State<_CreditsBox> createState() => _CreditsBoxState();
-}
-
-class _CreditsBoxState extends State<_CreditsBox> {
-  int _qty = 1;
-  bool _buying = false;
-
-  @override
   Widget build(BuildContext context) {
-    final offer = widget.credits.offer;
+    final offer = credits.offer;
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Complete reels left: ${widget.credits.credits}',
-            key: const ValueKey('rs-credits'),
-            style: AppText.label,
-          ),
+          Text('Complete reels left: ${credits.credits}', key: const ValueKey('rs-credits'), style: AppText.label),
           if (offer != null) ...[
             const SizedBox(height: 4),
             Text(
@@ -756,32 +745,7 @@ class _CreditsBoxState extends State<_CreditsBox> {
               style: AppText.caption,
             ),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                IconButton(
-                  onPressed: _qty > 1 ? () => setState(() => _qty--) : null,
-                  icon: const Icon(Icons.remove_circle_outline),
-                ),
-                Text('$_qty', key: const ValueKey('rs-qty'), style: AppText.label),
-                IconButton(
-                  key: const ValueKey('rs-qty-plus'),
-                  onPressed: _qty < 50 ? () => setState(() => _qty++) : null,
-                  icon: const Icon(Icons.add_circle_outline),
-                ),
-                const Spacer(),
-                FilledButton.tonal(
-                  key: const ValueKey('rs-buy'),
-                  onPressed: _buying
-                      ? null
-                      : () async {
-                          setState(() => _buying = true);
-                          await widget.onBuy(_qty);
-                          if (mounted) setState(() => _buying = false);
-                        },
-                  child: Text('Buy · ${formatMoney(offer.price * _qty, offer.currency)}'),
-                ),
-              ],
-            ),
+            ReelBuyRow(offer: offer, onBuy: onBuy),
           ],
         ],
       ),

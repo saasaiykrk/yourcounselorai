@@ -15,6 +15,7 @@ import 'package:your_counselor/core/api/billing_models.dart';
 import 'package:your_counselor/core/billing/billing_repository.dart';
 import 'package:your_counselor/core/billing/payment_gateway.dart';
 import 'package:your_counselor/core/billing/purchase.dart';
+import 'package:your_counselor/core/growth/reel_studio.dart';
 import 'package:your_counselor/core/providers.dart';
 import 'package:your_counselor/core/repositories.dart';
 import 'package:your_counselor/features/consult/consult_controller.dart';
@@ -69,6 +70,7 @@ class FakeBilling implements BillingRepository {
   final cancelled = <String>[];
   final savedKeys = <String>[];
   String? createdPlan;
+  int createdQuantity = 0;
 
   @override
   Future<OrderStart> createOrder({
@@ -78,6 +80,7 @@ class FakeBilling implements BillingRepository {
     String? period,
     int quantity = 1,
   }) async {
+    createdQuantity = quantity;
     createdPlan = '$plan:${reportType ?? ''}${item == null ? '' : ':$item'}${period == null ? '' : ':$period'}';
     return start;
   }
@@ -364,6 +367,37 @@ void main() {
       expect(repo.createdPlan, 'scale::month', reason: 'the period chosen is the one bought');
       await tester.ensureVisible(find.text('AI-Guided report · ₹249'));
       expect(find.text('AI-Guided report · ₹249'), findsOneWidget);
+    });
+
+    testWidgets('per video edit: the server price × any number typed, bought in one payment', (tester) async {
+      final repo = FakeBilling(plansValue: plans, statusValue: const BillingStatus(enabled: true));
+      await tester.pumpWidget(
+        app(
+          repo,
+          '/pricing',
+          overrides: [
+            reelCreditsProvider.overrideWith(
+              (ref) async => const ReelCredits(pricing: true, offer: ReelOffer(price: 3900, days: 90)),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      final qty = find.byKey(const ValueKey('rs-qty'));
+      await tester.scrollUntilVisible(qty, 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Per video edit · ₹39'), findsOneWidget);
+      await tester.enterText(qty, '12');
+      await tester.pump();
+      expect(find.text('Buy · ₹468'), findsOneWidget, reason: '12 × ₹39');
+      await tester.enterText(qty, '');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(find.byKey(const ValueKey('rs-buy'))).onPressed, isNull);
+      await tester.enterText(qty, '3');
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('rs-buy')));
+      await tester.tap(find.byKey(const ValueKey('rs-buy')));
+      await tester.pumpAndSettle();
+      expect((repo.createdPlan, repo.createdQuantity), ('reel_pack:', 3));
     });
 
     testWidgets('outside India the plans are shown in US dollars, as the server priced them', (tester) async {
