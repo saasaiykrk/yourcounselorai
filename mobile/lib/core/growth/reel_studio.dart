@@ -194,12 +194,22 @@ const reelLanguages = {'hinglish': 'Hinglish', 'hi': 'Hindi', 'en': 'English'};
 const reelLanguageSamples = {'hinglish': 'Aap kaise ho', 'hi': 'आप कैसे हो', 'en': 'How are you'};
 const reelLayouts = {'auto': "The vibe's choice", 'stage': 'Me in a box on top', 'full': 'Me full screen'};
 
+/// Named by where the video is posted, with its exact size (server: video/reel/layout.py SHAPES).
 const reelShapes = {
   'original': 'Keep as recorded',
-  '9:16': 'Reel / Short (9:16)',
-  '1:1': 'Square (1:1)',
-  '4:5': 'Portrait post (4:5)',
-  '16:9': 'YouTube (16:9)',
+  '9:16': 'Reel / Short · 1080×1920',
+  '4:5': 'Feed post, tall · 1080×1350',
+  '1:1': 'Feed post, square · 1080×1080',
+  '16:9': 'YouTube video · 1920×1080',
+};
+
+/// Where each shape is posted (shown under the choice).
+const reelShapeUse = {
+  'original': "No crop: the video keeps the shape it was recorded in.",
+  '9:16': 'Vertical. For Instagram Reels, YouTube Shorts, Facebook Reels and WhatsApp Status.',
+  '4:5': 'Tall. For an Instagram or Facebook feed post: fills the most space in the feed.',
+  '1:1': 'Square. For an Instagram, Facebook or LinkedIn feed post.',
+  '16:9': 'Wide. For a normal YouTube video, LinkedIn or your website.',
 };
 const reelFramings = {'auto': 'Auto', 'zoom': 'Zoom in on me', 'fit': 'Show whole picture'};
 const reelIntensities = {'natural': 'Natural', 'dynamic': 'Dynamic', 'viral': 'Viral'};

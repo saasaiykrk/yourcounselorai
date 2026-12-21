@@ -19,7 +19,7 @@ import '../../../core/api/billing_models.dart';
 import '../../../core/billing/purchase.dart';
 import '../../../core/growth/post_kit.dart';
 import '../../../core/growth/reel_studio.dart';
-import '../../../core/growth/reels.dart' show ShareOutcome, teleprompterText;
+import '../../../core/growth/reels.dart' show ShareOutcome, reelFileName, teleprompterText;
 import '../../../core/growth/scripts.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
@@ -66,7 +66,9 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialPath != null) _setFile(XFile(widget.initialPath!));
+    final path = widget.initialPath;
+    // A browser take is a `blob:` address with its file name after `#` (see reels_web.dart).
+    if (path != null) _setFile(kIsWeb ? XFile(path.split('#').first, name: reelFileName(path)) : XFile(path));
   }
 
   @override
@@ -336,6 +338,10 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
         ),
         const _Step(4, 'Shape and layout'),
         _chips('rs-shape', reelShapes, _o.shape, (v) => _o = _o.copyWith(shape: v)),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(reelShapeUse[_o.shape] ?? '', key: const ValueKey('rs-shape-use'), style: AppText.caption),
+        ),
         if (_o.shape == '9:16' || _o.shape == '4:5' || _o.shape == 'original') ...[
           const SizedBox(height: 8),
           _chips('rs-layout', reelLayouts, _o.layout, (v) => _o = _o.copyWith(layout: v)),

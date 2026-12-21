@@ -194,4 +194,11 @@ void main() {
     );
     expect(pointsOnNewLines('पहला: सुनें। २. नाम दें।'), 'पहला: सुनें।\n२. नाम दें।');
   });
+
+  test('a take\'s file name: a browser take names itself after #, a phone file by its own name', () {
+    expect(reelFileName('blob:https://app.yourcounselor.in/1f2e#teleprompter.webm'), 'teleprompter.webm');
+    expect(reelFileName('blob:http://localhost/abc#teleprompter.mp4'), 'teleprompter.mp4');
+    expect(reelFileName('/data/user/0/app/files/reels/s1-123.mp4'), 's1-123.mp4');
+    expect(reelFileName(r'C:\\videos\\take.mov'), 'take.mov');
+  });
 }
