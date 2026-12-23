@@ -170,14 +170,14 @@ class ReelVibe {
 const reelVibes = [
   ReelVibe('clean_explainer', 'Clean Explainer', 'You in a box, clean title, icon scenes', suggested: true),
   ReelVibe('hype_punch', 'Hype Punch', 'Full screen, bold boxed words, fast'),
-  ReelVibe('calm_story', 'Calm Story', 'Soft sage, gentle serif, no sound effects'),
+  ReelVibe('calm_story', 'Calm Story', 'Deep green, gentle serif, no sound effects'),
   ReelVibe('noor', 'Noor', 'Deep teal and gold, calm and graceful'),
   ReelVibe('news_desk', 'News Desk', 'Navy and red, subtitle style, crisp'),
   ReelVibe('desi_masti', 'Desi Masti', 'Bright colours, one big word at a time'),
   ReelVibe('midnight_premium', 'Midnight Premium', 'Black and gold, elegant'),
-  ReelVibe('explainer_doc', 'Explainer Doc', 'Light grid, documentary feel'),
+  ReelVibe('explainer_doc', 'Explainer Doc', 'Dark grid, documentary feel'),
   ReelVibe('dark_cinematic', 'Dark Cinematic', 'Full screen, film look'),
-  ReelVibe('sketch_flow', 'Sketch Flow', 'Paper and handwriting'),
+  ReelVibe('sketch_flow', 'Sketch Flow', 'Handwriting on dark paper'),
   ReelVibe('layer_cut', 'Layer Cut', 'Purple-blue layers, bold boxes'),
 ];
 

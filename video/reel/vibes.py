@@ -5,7 +5,8 @@ Two layouts:
   and full-screen icon scenes on the key ideas (vertical shapes only; other shapes use "full").
 - "full": the speaker fills the frame; icon scenes and graphics cut in on the key ideas.
 
-Backgrounds are drawn here with numpy/OpenCV (gradients, soft glows, patterns): no stock images, no licence."""
+Every vibe has a dark (near-black) background with light text (owner's choice, 23 December 2026: white
+backgrounds did not look good in reels). Backgrounds are drawn here with numpy/OpenCV (gradients, soft glows, patterns): no stock images, no licence."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -37,11 +38,11 @@ class Vibe:
 ALL = ("title", "keyword", "steps", "definition", "question", "counter", "progress", "comparison", "callout",
        "quote")
 VIBES: dict[str, Vibe] = {v.key: v for v in [
-    Vibe("clean_explainer", "Clean Explainer", "stage", ("FBF8F2", "EEF1F6"), "1F2A44", "2F80ED", "1F2A44",
+    Vibe("clean_explainer", "Clean Explainer", "stage", ("111318", "05060A"), "1E4E9C", "4DA3FF", "FFFFFF",
          "Poppins", "Inter", "clean", ALL, 6, "focus", pattern="dots"),
     Vibe("hype_punch", "Hype Punch", "full", ("141414", "262626"), "141414", "FFD60A", "FFFFFF",
          "Poppins", "Inter", "bold", ALL, 9, "uplifting"),
-    Vibe("calm_story", "Calm Story", "stage", ("EEF3EC", "DCE7DA"), "3F5E4A", "C07A4F", "2E3B32",
+    Vibe("calm_story", "Calm Story", "stage", ("111713", "070A08"), "3F5E4A", "E0A372", "F2F5F0",
          "Fraunces", "Inter", "calm", ("title", "quote", "steps", "question", "keyword"), 4, "calm", sfx=False,
          punch=False, pattern="paper"),
     Vibe("noor", "Noor", "stage", ("0F3D3E", "082628"), "0B2E30", "E9C46A", "F7F1E3",
@@ -54,12 +55,12 @@ VIBES: dict[str, Vibe] = {v.key: v for v in [
     Vibe("midnight_premium", "Midnight Premium", "stage", ("120E1F", "05040A"), "1C1530", "D4AF37", "F5F0E6",
          "Fraunces", "Inter", "clean", ("title", "quote", "keyword", "steps", "definition", "question"), 5, "calm",
          punch=False, pattern="lines"),
-    Vibe("explainer_doc", "Explainer Doc", "stage", ("F4F7FB", "E3EAF3"), "0B3D91", "00A6A6", "0B2545",
+    Vibe("explainer_doc", "Explainer Doc", "stage", ("0C1018", "05070C"), "0B3D91", "00C2C2", "FFFFFF",
          "Poppins", "Inter", "subtitle", ALL, 6, "focus", pattern="grid"),
     Vibe("dark_cinematic", "Dark Cinematic", "full", ("0A0A0A", "000000"), "111111", "FF7A00", "F2F2F2",
          "Fraunces", "Inter", "subtitle", ("title", "quote", "keyword", "question", "counter", "progress"), 5,
          "focus", punch=False, grade="eq=contrast=1.08:saturation=0.85:brightness=-0.03"),
-    Vibe("sketch_flow", "Sketch Flow", "stage", ("FFFDF5", "F6F1E4"), "333333", "FF5A5F", "2B2B2B",
+    Vibe("sketch_flow", "Sketch Flow", "stage", ("161616", "0A0A0A"), "3A3A3A", "FF5A5F", "F5F5F5",
          "Kalam", "Kalam", "calm", ("title", "keyword", "steps", "question", "comparison", "callout"), 7, "focus",
          pattern="paper"),
     Vibe("layer_cut", "Layer Cut", "stage", ("5B2EFF", "00C2FF"), "2A0F8F", "FFFFFF", "FFFFFF",

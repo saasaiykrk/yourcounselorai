@@ -40,6 +40,14 @@ class VibeTests(unittest.TestCase):
             self.assertIn(v.caption, captions.STYLES, v.key)
             self.assertIn(v.layout, ("stage", "full"))
 
+    def test_every_vibe_has_a_dark_background_and_light_text(self):
+        for v in vibes.VIBES.values():
+            if v.key == "desi_masti" or v.key == "layer_cut":      # bright colour vibes, never white
+                self.assertLess(vibes.luminance(v.bg[0]), 0.8, v.key)
+                continue
+            self.assertLess(vibes.luminance(v.bg[0]), 0.2, v.key)
+            self.assertGreater(vibes.luminance(v.text), 0.8, v.key)
+
     def test_stage_geometry_keeps_captions_above_the_buttons(self):
         st = vibes.stage_geometry(1080, 1920)
         self.assertGreater(st.title_y, st.box_y + st.box_h)
