@@ -30,9 +30,11 @@ import copy
 import math
 from dataclasses import dataclass
 
-PLANS = ("per_report", "learn", "practice", "byok_scale", "scale", "print", "growth_pack", "reel_pack")
-TIERS = ("learn", "practice", "byok_scale", "scale")          # bought by the month or the year
-LISTED_PLANS = ("per_report",) + TIERS                         # on the app's plans screen
+PLANS = ("per_report", "learn", "practice", "byok_scale", "scale", "print", "growth_pack", "reel_pack", "launch")
+TIERS = ("learn", "practice", "launch", "byok_scale", "scale")          # bought by the month or the year (in rank order)
+LISTED_PLANS = ("per_report", "launch", "learn", "practice", "byok_scale", "scale")   # the app's plans screen (ties in
+#                                                                                     "order" keep this order)
+ONCE_PLANS = ("launch",)       # once per account: hidden from someone who has had it, and refused if bought again
 RETIRED_PLANS = ("sub_30", "sub_50", "byok")                   # kept in old orders; never sold again
 PERIODS = ("month", "year")
 MAX_PRINT_HOURS = 24 * 7
@@ -53,6 +55,8 @@ FEATURES = {
                    "reel_packs"),
     "scale": ("library", "pdf", "booking", "appointments", "guided_included", "growth_packs", "growth_daily",
               "reel_packs"),
+    # Launch Trial: Practice for one month, plus a few AI-Guided reports and Complete reels (owner, Dec 2026).
+    "launch": ("library", "pdf", "booking", "appointments", "guided_included", "growth_packs", "reel_packs"),
 }
 ALL_FEATURES = frozenset(f for fs in FEATURES.values() for f in fs)
 FEATURE_ROWS = (("library", "Full practice library"), ("pdf", "PDF downloads with your name"),
@@ -63,7 +67,7 @@ FEATURE_ROWS = (("library", "Full practice library"), ("pdf", "PDF downloads wit
 def _tier(order: int, name: str, price_month: int, price_year: int, was_year: int = 0, **extra) -> dict:
     return {"enabled": True, "visible": True, "order": order, "name": name, "badge": "Launch offer",
             "description": "", "features": [], "sell_month": True, "sell_year": True,
-            "price_month": price_month, "price_year": price_year, "was_month": 0, "was_year": was_year, **extra}
+            "price_month": price_month, "price_year": price_year, "was_month": 0, "was_year": was_year} | extra
 
 
 DEFAULT_CONFIG: dict = {
@@ -86,6 +90,12 @@ DEFAULT_CONFIG: dict = {
                             instructions="Create a key at console.anthropic.com → API keys, then paste it here. "
                                          "Your key is checked, stored encrypted and never shown again."),
         "scale": _tier(4, "Scale", 299900, 1999900, 2999900, guided_per_month=10, extra_price=12900),
+        # One month at ₹599 (was ₹2,999), once per account: 2 AI-Guided reports and 10 Complete reels.
+        # 10 reels, not 30: a Complete reel costs us about ₹5-10 (script + guide + edit) and a guided report
+        # far more, so 10 keeps the offer well inside ₹599 after GST and fees. The admin can change both.
+        "launch": {**_tier(1, "Launch Trial", 59900, 0, badge="Special launch offer",
+                           description="One month of YourCounselor at a launch price. Once per account.",
+                           sell_year=False, was_month=299900), "guided_reports": 2, "reels": 10},
         "print": {"enabled": True, "visible": True, "order": 6,
                   "name": "Print one page",
                   "description": "Print or save this page as a PDF as often as you need for 24 hours.",
@@ -231,6 +241,13 @@ def validate(cfg: dict) -> dict:
             elif name == "scale":
                 _positive(problems, "scale.guided_per_month", merged["guided_per_month"], MAX_REPORTS)
                 _money(problems, "scale.extra_price", merged["extra_price"])
+            elif name == "launch":
+                if merged["sell_year"]:
+                    problems.append("launch: one month only (switch off Sell yearly)")
+                for k in ("guided_reports", "reels"):
+                    v = merged[k]
+                    if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= MAX_REPORTS:
+                        problems.append(f"launch.{k}: a whole number from 0 to {MAX_REPORTS}")
             elif name == "byok_scale":
                 _text(problems, "byok_scale.instructions", merged["instructions"], TEXT_LIMITS["instructions"],
                       required=False)
@@ -327,6 +344,13 @@ def in_currency(cfg: dict, currency: str) -> dict:
 def feature_text(cfg: dict, plan: str, key: str) -> str | None:
     """One cell of the plans table: what this plan gives for this row, or None for "Not included"."""
     have = FEATURES[plan]
+    if plan == "launch" and key in ("growth", "guided"):
+        p = cfg["plans"]["launch"]
+        n = p["reels"] if key == "growth" else p["guided_reports"]
+        if not n:
+            return None
+        return (f"{n} Complete reel{'s' if n != 1 else ''} included" if key == "growth"
+                else f"{n} report{'s' if n != 1 else ''} included")
     if key == "growth":
         g = cfg["plans"]["growth_pack"]
         pack = f"{g['credits']} for {money(g['price'], cfg['currency'])}" if g["enabled"] else None
@@ -365,6 +389,8 @@ def public_plans(cfg: dict) -> dict:
                 row.update(guided_per_month=p["guided_per_month"], extra_price=p["extra_price"])
             if name == "byok_scale":
                 row["instructions"] = p["instructions"]
+            if name == "launch":
+                row.update(guided_reports=p["guided_reports"], reels=p["reels"], once=True)
         plans.append(row)
     return {"enabled": cfg["enabled"], "currency": cfg["currency"], "plans": plans,
             "rows": [{"key": k, "label": label} for k, label in FEATURE_ROWS],

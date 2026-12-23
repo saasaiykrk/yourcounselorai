@@ -17,18 +17,18 @@ from .billing import AlreadyCharged, InProgress, NoCredit  # noqa: F401  (raised
 from .db import _conn
 
 STALE_RESERVATION = timedelta(minutes=20)   # a report that never finished gives its credit back
-CREDIT_PLANS = ("per_report", "scale", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack", "reel_pack")
+CREDIT_PLANS = ("per_report", "scale", "launch", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack", "reel_pack")
 # Which credits pay for which report. sub_30/sub_50 are retired plans: any grant still running keeps working.
-_PAYS = {"guided": ("scale", "scale_extra", "manual", "sub_30", "sub_50"), "direct": ("manual", "sub_30", "sub_50"),
+_PAYS = {"guided": ("scale", "launch", "scale_extra", "manual", "sub_30", "sub_50"), "direct": ("manual", "sub_30", "sub_50"),
          "growth": ("growth_pack",), "reel": ("reel_pack",)}
-_TIERS_SQL = "('learn','practice','byok_scale','scale')"
+_TIERS_SQL = "('learn','practice','launch','byok_scale','scale')"
 
 
 def _counts_credits(e: dict) -> bool:
     """Rows that hold credits (and so can run out). A plan's own row (Learn, Practice, ...) holds none:
     it is the access; Scale's reports are in its monthly allowance rows."""
     return e["plan"] in ("per_report", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack", "reel_pack") or (
-        e["plan"] == "scale" and e.get("period") == "allowance")
+        e["plan"] in ("scale", "launch") and e.get("period") == "allowance")
 
 
 def _now() -> datetime:
@@ -219,7 +219,25 @@ def _grant_tier(c, cid, plan, order, cfg, *, days=None, actor=None, note=None) -
             _insert_ent(c, cid, "scale", None, None, cfg["plans"]["scale"]["guided_per_month"], starts + step * i,
                         starts + step * (i + 1), None, "Scale: AI-Guided reports for this month", actor,
                         "allowance", parent=ent["id"])
+    if plan == "launch":
+        # Its reports and Complete reels last as long as the trial, and end with it (children of the plan row).
+        p, ends = cfg["plans"]["launch"], starts + timedelta(days=days)
+        if p["guided_reports"]:
+            _insert_ent(c, cid, "launch", None, None, p["guided_reports"], starts, ends, None,
+                        "Launch Trial: AI-Guided reports", actor, "allowance", parent=ent["id"])
+        if p["reels"]:
+            _insert_ent(c, cid, "reel_pack", "reel", None, p["reels"], starts, ends, None,
+                        "Launch Trial: Complete reels", actor, None, parent=ent["id"])
+            _insert_ent(c, cid, "growth_pack", "growth", None, p["reels"], starts, ends, None,
+                        "Launch Trial: scripts for its Complete reels", actor, None, parent=ent["id"])
     return dict(ent)
+
+
+def had_plan(cid, plan: str) -> bool:
+    """Ever had this plan (bought or given, running, ended or cancelled): once-per-account offers."""
+    with _conn() as c:
+        return c.execute("""select 1 from entitlements where clinician_id=%s and plan=%s and parent_id is null
+                            limit 1""", (str(cid), plan)).fetchone() is not None
 
 
 def _cancel_children(c, cid, parent_id, actor, reason: str, order_id=None) -> None:

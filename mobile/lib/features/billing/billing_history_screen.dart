@@ -29,6 +29,7 @@ String _planName(String plan, String? type, String? period) {
     'per_report' => '${reportTypeLabel(type)} (single)',
     'learn' => 'Learn$per',
     'practice' => 'Practice$per',
+    'launch' => 'Launch Trial$per',
     'byok_scale' => 'BYOK Scale$per',
     'scale' => 'Scale$per',
     'scale_extra' => 'Extra AI-Guided report',
