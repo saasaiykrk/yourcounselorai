@@ -133,6 +133,14 @@ class SceneTests(unittest.TestCase):
         p = brain.make_plan(self.edl, "clean_explainer", "viral", stage=True)
         self.assertFalse({"title", "question", "keyword"} & {g["component"] for g in p.graphics})
 
+    def test_scene_moves_down_when_captions_are_at_the_top(self):
+        v = vibes.get("hype_punch")
+        shot = [{"start": 1.0, "end": 3.0, "icon": "1f58a", "headline": "This pen"}]
+        top = scenes.scene_events(shot, 1080, 1920, v, captions_top=True)[0]
+        normal = scenes.scene_events(shot, 1080, 1920, v)[0]
+        self.assertIn(f"\\pos(540,{int(1920 * scenes.LOW_HEADLINE_Y)})", top)
+        self.assertIn(f"\\pos(540,{int(1920 * scenes.HEADLINE_Y)})", normal)
+
     def test_scene_events_and_title_skip_scene_time(self):
         v = vibes.get("noor")
         shots = [{"start": 2.0, "end": 4.0, "icon": "1f58a", "headline": "Write it down"}]

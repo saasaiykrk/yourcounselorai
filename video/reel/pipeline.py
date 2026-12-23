@@ -160,7 +160,7 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
     place = Place(out.w, out.h, z.graphic_x, z.graphic_y, z.graphic_w)
     cap = caption_look(style or vibe.caption, vibe, on_stage=bool(stage))
     scale = min(out.w, out.h) / 1080
-    events = render_events(items, place, b) + scene_kit.scene_events(shots, out.w, out.h, vibe)
+    events = render_events(items, place, b) + scene_kit.scene_events(shots, out.w, out.h, vibe, z.captions_top)
     if stage:
         events += scene_kit.title_events(editing.topic, edl.output_duration(), shots, stage, out.w, vibe)
     ass_path = job / "captions.ass"
@@ -174,7 +174,7 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
         box = (stage.box_x, stage.box_y, stage.box_w, stage.box_h, stage.radius)
         stage_bg = vibes.background(vibe, out.w, out.h, job / "stage_bg.png", box=box)
         stage_mask = vibes.rounded_mask(stage.box_w, stage.box_h, stage.radius, job / "stage_mask.png")
-    overlays = scene_kit.overlays(shots, vibe, out.w, out.h, job)
+    overlays = scene_kit.overlays(shots, vibe, out.w, out.h, job, z.captions_top)
     final = job / "reel_1080.mp4"
     hold = END_CARD_SECONDS if end_card else 0.0
     total = edl.output_duration() + hold
