@@ -40,6 +40,14 @@ class VibeTests(unittest.TestCase):
             self.assertIn(v.caption, captions.STYLES, v.key)
             self.assertIn(v.layout, ("stage", "full"))
 
+    def test_every_vibe_has_a_dark_background_and_light_text(self):
+        for v in vibes.VIBES.values():
+            if v.key == "desi_masti" or v.key == "layer_cut":      # bright colour vibes, never white
+                self.assertLess(vibes.luminance(v.bg[0]), 0.8, v.key)
+                continue
+            self.assertLess(vibes.luminance(v.bg[0]), 0.2, v.key)
+            self.assertGreater(vibes.luminance(v.text), 0.8, v.key)
+
     def test_stage_geometry_keeps_captions_above_the_buttons(self):
         st = vibes.stage_geometry(1080, 1920)
         self.assertGreater(st.title_y, st.box_y + st.box_h)
@@ -124,6 +132,14 @@ class SceneTests(unittest.TestCase):
     def test_stage_layouts_leave_the_hook_to_the_title(self):
         p = brain.make_plan(self.edl, "clean_explainer", "viral", stage=True)
         self.assertFalse({"title", "question", "keyword"} & {g["component"] for g in p.graphics})
+
+    def test_scene_moves_down_when_captions_are_at_the_top(self):
+        v = vibes.get("hype_punch")
+        shot = [{"start": 1.0, "end": 3.0, "icon": "1f58a", "headline": "This pen"}]
+        top = scenes.scene_events(shot, 1080, 1920, v, captions_top=True)[0]
+        normal = scenes.scene_events(shot, 1080, 1920, v)[0]
+        self.assertIn(f"\\pos(540,{int(1920 * scenes.LOW_HEADLINE_Y)})", top)
+        self.assertIn(f"\\pos(540,{int(1920 * scenes.HEADLINE_Y)})", normal)
 
     def test_scene_events_and_title_skip_scene_time(self):
         v = vibes.get("noor")

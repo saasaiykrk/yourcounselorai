@@ -334,7 +334,7 @@ class TierCard extends StatelessWidget {
     final freeFirst = plan.trialDays > 0;
     final months = (plan.trialDays / 30).round();
     final freeWords = months >= 1 ? '$months month${months == 1 ? '' : 's'}' : '${plan.trialDays} days';
-    final highlight = plan.id == 'scale';
+    final highlight = plan.id == 'scale' || plan.id == 'launch';
     return AppCard(
       key: ValueKey('tier-${plan.id}'),
       color: highlight ? AppColors.lavender : AppColors.surface,

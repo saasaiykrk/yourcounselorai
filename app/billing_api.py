@@ -55,7 +55,7 @@ class Funding:
 
 
 class OrderIn(BaseModel):
-    plan: str = Field(pattern="^(per_report|learn|practice|byok_scale|scale|scale_extra|print|growth_pack|reel_pack)$")
+    plan: str = Field(pattern="^(per_report|learn|practice|launch|byok_scale|scale|scale_extra|print|growth_pack|reel_pack)$")
     report_type: str | None = Field(default=None, pattern="^(guided|direct|growth|reel)$")
     item: str | None = Field(default=None, pattern="^[a-z0-9-]{1,80}$")     # single print: the page
     period: str | None = Field(default=None, pattern="^(month|year)$")     # a plan: monthly or yearly
@@ -92,7 +92,7 @@ class PricingIn(BaseModel):
 
 
 class GrantIn(BaseModel):
-    plan: str = Field(pattern="^(learn|practice|byok_scale|scale|manual|growth_pack|reel_pack)$")
+    plan: str = Field(pattern="^(learn|practice|launch|byok_scale|scale|manual|growth_pack|reel_pack)$")
     credits: int | None = Field(default=None, ge=1, le=billing.MAX_REPORTS)
     days: int | None = Field(default=None, ge=1, le=billing.MAX_DAYS)
     reason: str = Field(min_length=3, max_length=300)
@@ -443,7 +443,11 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
     @app.get("/v1/billing/plans")
     def billing_plans(user: dict = Depends(current_user)):
         cfg = svc.priced(user["id"])
-        return {**billing.public_plans(cfg), "payments_available": svc.razorpay is not None}
+        out = billing.public_plans(cfg)
+        if svc.store_on() and any(p["id"] in billing.ONCE_PLANS for p in out["plans"]):
+            had = {n for n in billing.ONCE_PLANS if svc.store.had_plan(user["id"], n)}
+            out["plans"] = [p for p in out["plans"] if p["id"] not in had]
+        return {**out, "payments_available": svc.razorpay is not None}
 
     @app.get("/v1/billing/me")
     def billing_me(c: dict = Depends(verified_clinician)):
@@ -517,6 +521,9 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
                                           "message": "Your plan already includes PDF downloads."})
         if body.plan == "scale_extra" and not svc.store.scale_active(c["id"]):
             raise HTTPException(409, {"error": "not_purchasable", "message": "Extra reports are for the Scale plan."})
+        if body.plan in billing.ONCE_PLANS and svc.store.had_plan(c["id"], body.plan):
+            raise HTTPException(409, {"error": "already_used",
+                                      "message": "The Launch Trial is once per account. Choose a plan to continue."})
         if body.plan == "growth_pack" and "growth_packs" not in svc.features(c["id"]):
             raise HTTPException(402, plan_required("growth"))
         cfg = svc.priced(c)          # ₹, or US dollars for a mobile number from outside India
@@ -803,7 +810,7 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
         return {"version": version, "changes": changes}
 
     @app.get("/v1/admin/billing/users")
-    def admin_billing_users(plan: str | None = Query(None, pattern="^(learn|practice|byok_scale|scale|manual)$"),
+    def admin_billing_users(plan: str | None = Query(None, pattern="^(learn|practice|launch|byok_scale|scale|manual)$"),
                             state: str | None = Query(None, pattern="^(active|expired|exhausted|cancelled|none|scheduled)$"),
                             q: str | None = Query(None, max_length=100),
                             payment: str | None = Query(None, pattern="^(created|pending|paid|failed|cancelled)$"),
@@ -862,7 +869,7 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
     @app.get("/v1/admin/payments")
     def admin_payments(status: str | None = Query(None, pattern="^(created|pending|paid|failed|cancelled|refunded)$"),
                        plan: str | None = Query(None, pattern=
-                                                "^(per_report|learn|practice|byok_scale|scale|scale_extra|print|sub_30|sub_50|byok)$"),
+                                                "^(per_report|learn|practice|launch|byok_scale|scale|scale_extra|print|sub_30|sub_50|byok)$"),
                        q: str | None = Query(None, max_length=100),
                        since: datetime | None = None, until: datetime | None = None, a: dict = Depends(admin)):
         _need_store()

@@ -9,6 +9,7 @@ from . import icons, vibes
 from .captions import DEVANAGARI, _bgr, _ts, escape
 
 HEADLINE_Y, ICON_Y, ICON_SIZE = 0.21, 0.47, 0.40     # shares of the frame
+LOW_HEADLINE_Y, LOW_ICON_Y = 0.33, 0.57              # when the captions sit at the top, the scene moves down
 
 
 def _font(text: str, font: str) -> str:
@@ -24,14 +25,14 @@ def scene_styles(v: vibes.Vibe, scale: float) -> list[str]:
             f"100,100,0,0,1,0,0,5,0,0,0,1"]
 
 
-def scene_events(scenes: list[dict], w: int, h: int, v: vibes.Vibe) -> list[str]:
+def scene_events(scenes: list[dict], w: int, h: int, v: vibes.Vibe, captions_top: bool = False) -> list[str]:
     """Headlines: pop in, accent underline growing under them."""
     k = w / 1080
     out = []
     for sc in scenes:
         s, e, text = sc["start"], sc["end"], sc["headline"].upper() if not DEVANAGARI.search(sc["headline"]) \
             else sc["headline"]
-        y = int(h * HEADLINE_Y)
+        y = int(h * (LOW_HEADLINE_Y if captions_top else HEADLINE_Y))
         out.append(f"Dialogue: 6,{_ts(s + 0.05)},{_ts(e)},SHead,,0,0,0,,{{\\an5\\pos({w // 2},{y})"
                    f"\\fn{_font(text, v.font)}\\c{_bgr(v.text)}\\q0\\fscx70\\fscy70\\t(0,180,\\fscx100\\fscy100)"
                    f"\\fad(80,120)}}{escape(text)}")
@@ -68,14 +69,15 @@ def title_events(topic: str, end: float, scenes: list[dict], st: vibes.Stage, w:
     return out
 
 
-def overlays(scenes: list[dict], v: vibes.Vibe, w: int, h: int, folder: Path) -> list[dict]:
+def overlays(scenes: list[dict], v: vibes.Vibe, w: int, h: int, folder: Path, captions_top: bool = False) -> list[dict]:
     """What render.py overlays for each scene: the background (with a glow behind the icon) and the icon file."""
     if not scenes:
         return []
-    bg = vibes.background(v, w, h, folder / "scene_bg.png", glow=(0.5, ICON_Y, ICON_SIZE * 0.62 * w / min(w, h)))
+    icon_y = LOW_ICON_Y if captions_top else ICON_Y
+    bg = vibes.background(v, w, h, folder / "scene_bg.png", glow=(0.5, icon_y, ICON_SIZE * 0.62 * w / min(w, h)))
     out = []
     for sc in scenes:
         icon = icons.path(sc["icon"]) if sc.get("icon") else None
         out.append({"start": sc["start"], "end": sc["end"], "bg": bg, "icon": icon, "icon_size": ICON_SIZE,
-                    "icon_y": ICON_Y})
+                    "icon_y": icon_y})
     return out

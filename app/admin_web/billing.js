@@ -4,14 +4,15 @@
 // backend, which validates it, needs a reason where it touches a clinician, and records it.
 "use strict";
 
-const PLAN = { learn: "Learn", practice: "Practice", byok_scale: "BYOK Scale", scale: "Scale",
+const PLAN = { learn: "Learn", practice: "Practice", launch: "Launch Trial", byok_scale: "BYOK Scale", scale: "Scale",
                scale_extra: "Scale · extra AI-Guided report", per_report: "Per report", manual: "Credits given by admin",
                print: "Single print (education page)", growth_pack: "Growth Studio credits", reel_pack: "Complete reel (AI Reel Studio)",
                sub_30: "Monthly · 30 reports (retired)", sub_50: "Monthly · 50 reports (retired)", byok: "Own API key (retired)" };
-const TIERS = ["learn", "practice", "byok_scale", "scale"];
+const TIERS = ["launch", "learn", "practice", "byok_scale", "scale"];
 const CARDS = [...TIERS, "per_report", "print", "growth_pack", "reel_pack"];
 const UNLOCKS = { learn: "Full practice library",
                   practice: "Library · PDF downloads with your name · booking page · appointments",
+                  launch: "Everything in Practice for one month · the AI-Guided reports and Complete reels below · once per account",
                   byok_scale: "Everything in Practice · unlimited AI-Guided Case Taking with their own AI key",
                   scale: "Everything in Practice · AI-Guided reports every month · extra ones at the price below · Growth Studio: 1 free script a day" };
 const PERIOD = { month: "monthly", year: "yearly", trial: "free months", admin: "given by admin", allowance: "this month's reports" };
@@ -259,6 +260,12 @@ function planCard(id, p, form) {
         el("p", { class: "muted small", text: "A yearly plan gets this many every month (12 months). Unused reports don't carry over." }));
       more.guided_per_month = () => Number(n.value);
       more.extra_price = () => toPaise(ex.value);
+    } else if (id === "launch") {
+      const g = numberInput(p.guided_reports, 0, 10000), r = numberInput(p.reels, 0, 10000);
+      body.push(el("div", { class: "form-grid" }, field("AI-Guided reports included", g), field("Complete reels included", r)),
+        el("p", { class: "muted small", text: "Sold by the month only (switch off Sell yearly). Each counsellor can have it once; after that it is hidden for them. The reports and reels last for the month and end with it. Changes apply to new purchases only." }));
+      more.guided_reports = () => Number(g.value);
+      more.reels = () => Number(r.value);
     } else if (id === "byok_scale") {
       const instr = el("textarea", { maxlength: "1000", rows: "3" }); instr.value = p.instructions;
       body.push(field("Instructions shown to clinicians", instr),

@@ -371,8 +371,25 @@ class BillingApiTests(unittest.TestCase):
         for bad in ({"plan": "scale"}, {"plan": "scale", "period": "week"}, {"plan": "sub_30"}, {"plan": "byok"}):
             self.assertIn(self.client.post("/v1/billing/orders", json=bad).status_code, (409, 422), bad)
         plans = self.client.get("/v1/billing/plans").json()
-        self.assertEqual([p["id"] for p in plans["plans"]], ["learn", "byok_scale", "scale", "per_report"])
+        self.assertEqual([p["id"] for p in plans["plans"]], ["launch", "learn", "byok_scale", "scale", "per_report"])
         self.assertEqual(plans["rows"][4]["label"], "AI-Guided Case Taking")
+
+    def test_launch_trial_is_once_per_account(self):
+        self.configure(billing.validate({"enabled": True}))
+        plans = self.client.get("/v1/billing/plans").json()["plans"]
+        self.assertEqual(plans[0]["id"], "launch")
+        self.assertEqual((plans[0]["price_month"], plans[0]["was_month"], plans[0]["periods"]), (59900, 299900, ["month"]))
+        self.assertEqual(self.client.post("/v1/billing/orders", json={"plan": "launch", "period": "year"}).status_code, 409)
+        o = self.client.post("/v1/billing/orders", json={"plan": "launch", "period": "month"}).json()
+        self.assertEqual(o["order"]["amount"], 59900)
+        self.paid(o)
+        me = self.client.get("/v1/billing/me").json()
+        self.assertEqual((me["plan"]["id"], me["balance"]["guided"]), ("launch", 2))
+        self.assertIn("guided_included", me["features"])
+        self.assertNotIn("launch", [p["id"] for p in self.client.get("/v1/billing/plans").json()["plans"]],
+                         "hidden once used")
+        r = self.client.post("/v1/billing/orders", json={"plan": "launch", "period": "month"})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (409, "already_used"))
 
     # --- single print (education pages) -------------------------------------------------------
     def paid(self, order):
