@@ -204,6 +204,37 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(d.report["later"], {"chart": 0, "stock": 0, "image": 0, "draw": 0})
 
 
+class ScriptPlanTests(unittest.TestCase):
+    """An edit plan made by plain code from a Growth Studio script as it is (owner: no change to scripts)."""
+
+    def test_a_script_becomes_a_polished_plan(self):
+        s = json.loads((Path(__file__).parent / "sample_script.json").read_text())
+        before = json.dumps(s)
+        rows = editlist.parse(editlist.from_growth_script(s))
+        self.assertEqual(json.dumps(s), before, "the script is not changed")
+        whats = [r.what for r in rows]
+        self.assertIn('Overthinking at night?"', whats[0], "the label, without emoji")
+        self.assertNotIn('🌙', whats[0])
+        self.assertIn("Small name strip, lower left: your name, Psychologist", whats)
+        self.assertEqual([w for w in whats if w.startswith("Card")],
+                         ["Card 1: WRITE WORRIES DOWN", "Card 2: SET A WORRY TIME", "Card 3: PHONE OUT OF THE BEDROOM",
+                          "Card 4, larger: A WIND-DOWN ROUTINE"])
+        self.assertEqual(sum('COMMENT SLEEP' in w for w in whats), 1)
+        placed, missing = editlist.locate(rows, words(" ".join(b["spoken"] for b in s["beats"]).split()))
+        self.assertEqual(missing, [], "every line is found in the words the counsellor reads")
+
+    def test_rows_the_editor_cant_follow_are_dropped(self):
+        spoken = "Main psychologist hoon. 61% log ne kaha. Pehli baat likh lijiye."
+        keep = editlist.from_script([
+            {"spoken": "61% log ne", "type": "TEXT", "what": "61% in large yellow numbers"},
+            {"spoken": "Pehli baat", "type": "TEXT", "what": "80% in large yellow numbers"},
+            {"spoken": "never said", "type": "TEXT", "what": "HELLO"},
+            {"spoken": "Pehli baat", "type": "STOCK", "what": "a phone"},
+            {"spoken": "Pehli baat", "type": "TEXT", "what": "Clean card: Tele MANAS 14416"},
+            {"spoken": "Pehli baat", "type": "TEXT", "what": "Card 1: LIKH LIJIYE"}], spoken)
+        self.assertEqual([k["what"] for k in keep], ["61% in large yellow numbers", "Card 1: LIKH LIJIYE"])
+
+
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg not installed")
 class EndToEndTests(unittest.TestCase):
     def test_a_video_with_an_edit_list_uses_no_ai(self):

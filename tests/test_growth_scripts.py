@@ -196,6 +196,18 @@ class ScriptApiTests(unittest.TestCase):
         self.assertEqual(ok["status"], "approved")
         self.assertEqual(self.store.uses("c1"), [], "no topic was used")
 
+    def test_an_edit_plan_is_made_from_the_script_without_ai_and_without_changing_it(self):
+        b = self.own(text="Never sleep with a racing mind.\n\nOne – write your worries down. Comment CALM now.",
+                     keyword="calm").json()
+        calls, before = len(self.model.calls), self.client.get(f"/v1/growth/scripts/{b['id']}").json()
+        r = self.client.get(f"/v1/growth/scripts/{b['id']}/edit-plan")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn('Comment CALM|TEXT|"COMMENT CALM"', r.json()["edit_list"])
+        self.assertEqual(len(self.model.calls), calls, "no AI")
+        self.assertEqual(self.client.get(f"/v1/growth/scripts/{b['id']}").json(), before, "the script is unchanged")
+        self.assertEqual(self.client.get("/v1/growth/scripts/00000000-0000-0000-0000-000000000000/edit-plan")
+                         .status_code, 404)
+
     def test_pasting_needs_scale_byok_or_credits(self):
         self.credits.own = False
         r = self.own()

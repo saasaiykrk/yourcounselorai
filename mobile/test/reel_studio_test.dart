@@ -163,16 +163,21 @@ class FakePoster implements ReelPoster {
   }
 }
 
-Widget _app(FakeReels fake, String path, {GrowthScript? script, FakePoster? poster}) => ProviderScope(
-  overrides: [
-    reelStudioRepositoryProvider.overrideWithValue(fake),
-    reelCreditsProvider.overrideWith((ref) => fake.credits()),
-    reelPosterProvider.overrideWithValue(poster ?? FakePoster()),
-  ],
-  child: MaterialApp(
-    home: ReelStudioScreen(initialPath: path, script: script, pollEvery: const Duration(milliseconds: 20)),
-  ),
-);
+Widget _app(FakeReels fake, String path, {GrowthScript? script, FakePoster? poster, List<String>? planAsked}) =>
+    ProviderScope(
+      overrides: [
+        scriptEditPlanProvider.overrideWithValue((id) async {
+          planAsked?.add(id);
+          return 'Never sleep|TEXT|"RACING MIND" in plain white|||2';
+        }),
+        reelStudioRepositoryProvider.overrideWithValue(fake),
+        reelCreditsProvider.overrideWith((ref) => fake.credits()),
+        reelPosterProvider.overrideWithValue(poster ?? FakePoster()),
+      ],
+      child: MaterialApp(
+        home: ReelStudioScreen(initialPath: path, script: script, pollEvery: const Duration(milliseconds: 20)),
+      ),
+    );
 
 /// From the setup screen straight to a finished reel (no spelling check).
 Future<void> _toResult(WidgetTester tester) async {
@@ -366,6 +371,26 @@ void main() {
     await tester.pump();
     expect(fake.created!.toJson()['edit_list'], startsWith('# spoken'));
     expect(const ReelOptions().toJson().containsKey('edit_list'), isFalse);
+  });
+
+  testWidgets('the edit plan from my script is used only when chosen', (tester) async {
+    _tall(tester);
+    final fake = FakeReels();
+    final asked = <String>[];
+    final path = await tester.runAsync(_video);
+    final script = GrowthScript.fromJson(previewScriptJson('s1', 'REL-001', status: 'approved'));
+    await tester.pumpWidget(_app(fake, path!, script: script, planAsked: asked));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(asked, isEmpty, reason: 'nothing changes unless the counsellor asks');
+    expect(find.textContaining('ready to send (up to 3 minutes'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-list-script')));
+    await tester.tap(find.byKey(const ValueKey('rs-list-script')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump();
+    expect(asked, ['s1']);
+    expect(find.text('1 lines read'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rs-list-script')), findsNothing);
   });
 
   test('the edit-list report is read from the result', () {

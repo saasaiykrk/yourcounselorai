@@ -173,6 +173,13 @@ def install(app, store, ai, brand_kit_required, credits=None):
     def growth_script(sid: str, c: dict = Depends(brand_kit_required)):
         return view(mine(c, sid))
 
+    @app.get("/v1/growth/scripts/{sid}/edit-plan")
+    def growth_script_edit_plan(sid: str, c: dict = Depends(brand_kit_required)):
+        """An optional edit list for AI Reel Studio, made by plain code from the script as it is (no AI, no tokens,
+        the script unchanged). The counsellor chooses whether to use it."""
+        from video.reel.editlist import from_growth_script
+        return {"edit_list": from_growth_script(mine(c, sid)["script"])}
+
     @app.put("/v1/growth/scripts/{sid}")
     def growth_script_edit(sid: str, body: EditIn, c: dict = Depends(brand_kit_required)):
         row = mine(c, sid)

@@ -124,6 +124,26 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
     }
   }
 
+  Future<void> _planFromScript() async {
+    final s = widget.script;
+    if (s == null) return;
+    try {
+      final text = await ref.read(scriptEditPlanProvider)(s.id);
+      if (!mounted) return;
+      if (text.trim().isEmpty) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('No edit plan could be made from this script.')));
+        return;
+      }
+      _setList(text);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text("Couldn't make the edit plan. Please try again.")));
+      }
+    }
+  }
+
   void _setList(String text) {
     final t = text.length > reelEditListMaxChars ? text.substring(0, reelEditListMaxChars) : text;
     _editList.text = t;
@@ -461,7 +481,17 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
           '| backup | seconds. The editor follows it exactly, with no AI, for videos up to 15 minutes.',
           style: AppText.caption,
         ),
-        Row(
+        if (widget.script != null && !_long)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const ValueKey('rs-list-script'),
+              icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+              onPressed: _busy ? null : _planFromScript,
+              label: const Text('Use the edit plan from my script'),
+            ),
+          ),
+        Wrap(
           children: [
             TextButton.icon(
               key: const ValueKey('rs-list-paste'),

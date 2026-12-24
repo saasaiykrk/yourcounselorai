@@ -130,6 +130,12 @@ final reelStudioRepositoryProvider = Provider<ReelStudioRepository>(
   (ref) => ApiReelStudioRepository(ref.watch(apiClientProvider)),
 );
 
+/// An optional edit list made by plain code from an AI script as it is (GET /v1/growth/scripts/{id}/edit-plan).
+final scriptEditPlanProvider = Provider<Future<String> Function(String scriptId)>(
+  (ref) =>
+      (id) async => '${(await ref.read(apiClientProvider).growth('GET', 'scripts/$id/edit-plan'))['edit_list'] ?? ''}',
+);
+
 final reelCreditsProvider = FutureProvider.autoDispose<ReelCredits>(
   (ref) => AppConfig.previewMode
       ? Future.value(const ReelCredits(available: false))

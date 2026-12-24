@@ -8,8 +8,8 @@ a quiet stretch or a held pause. The words on screen are the counsellor's own (t
 the worker); crisis numbers and websites are shown only if they are in the approved register (CLAUDE.md rule 8).
 
 Step 1 draws text, cards, source lines, notes, big numbers, crossed-out words, word-by-word lines, lists, the end
-screen, the helpline card, chat bubbles and every FACE direction. Charts (bars, lines, dials...) and pictures
-Charts and simple drawings (Step 2) come from charts.py; STOCK, IMAGE and other DRAW lines are listed as "later"
+screen, the helpline card, chat bubbles and every FACE direction. Charts and simple drawings (Step 2) come from
+charts.py; STOCK, IMAGE and other DRAW lines are listed as "later"
 in the report, and the speaker stays on screen there.
 """
 from __future__ import annotations
@@ -396,3 +396,113 @@ def directions(rows: list[Row], placed: list[Placed], missing: list[Row], edl, b
     d.report = {"rows": len(rows), "placed": len(placed), "done": done, "later": later,
                 "not_found": [r.n for r in missing][:50], "helpline_parts_removed": removed, "ai_tokens": 0}
     return d
+
+
+# --- edit lists written by the AI with a script (Step 5) ------------------------------------------------------------
+
+AI_TYPES = ("TEXT", "FACE", "DRAW", "CHAT")       # what the AI may ask for: only what this editor draws itself
+AI_MAX_ROWS = 40
+
+
+def to_text(rows: list[dict]) -> str:
+    """Rows as the pipe text the editor reads (and the counsellor sees in Reel Studio)."""
+    def cell(v) -> str:
+        return " ".join(str(v or "").replace("|", "/").split())
+    return "\n".join(f"{cell(r.get('spoken'))}|{cell(r.get('type')).upper()}|{cell(r.get('what'))}|"
+                     f"{cell(r.get('search'))}||{cell(r.get('seconds')) or '3'}" for r in rows)
+
+
+def from_script(rows: list, spoken: str) -> list[dict]:
+    """The AI's edit list, keeping only rows this editor can follow faithfully: a type it draws, spoken words that are
+    really in the script (in order), a picture it can make, no helpline card (the register's line is on the end card),
+    and no number on screen that isn't said. Plain code; nothing is sent back to the AI, so no extra tokens."""
+    said = spoken.split()
+    words = [_W(t, i * 0.4) for i, t in enumerate(said)]
+    said_numbers = set(re.findall(r"\d+", spoken))
+    keep = []
+    for r in rows if isinstance(rows, list) else []:
+        if not isinstance(r, dict) or len(keep) >= AI_MAX_ROWS:
+            continue
+        kind = str(r.get("type", "")).upper().strip()
+        what = " ".join(str(r.get("what", "")).split())[:300]
+        cue = " ".join(str(r.get("spoken", "")).split())[:200]
+        if kind not in AI_TYPES or not cue or not what or is_helpline(what):
+            continue
+        shown = re.sub(r"(?i)^card\s*\d+", "", what)              # "Card 2:" is a label, not a claim
+        if any(n not in said_numbers for n in re.findall(r"\d+", shown)):
+            continue                              # a number shown must be a number said
+        if kind == "TEXT" and text_graphic(what, [], "", set()) is None and charts.parse(what) is None:
+            continue
+        if kind == "DRAW" and (charts.parse(what) or {}).get("component") in (None, "labels"):
+            continue
+        try:
+            secs = max(1.0, min(MAX_SECONDS, float(r.get("seconds") or 3)))
+        except (TypeError, ValueError):
+            secs = 3.0
+        keep.append({"spoken": cue, "type": kind, "what": what, "search": "", "seconds": secs})
+    found, _ = locate([Row(i + 1, k["spoken"], k["type"], k["what"], "", "", k["seconds"])
+                       for i, k in enumerate(keep)], words)
+    ok = {p.row.n for p in found}
+    return [k for i, k in enumerate(keep) if i + 1 in ok]
+
+
+@dataclass
+class _W:
+    text: str
+    start: float
+
+    @property
+    def end(self) -> float:
+        return self.start + 0.3
+
+
+def from_growth_script(s: dict) -> str:
+    """An edit list made by plain code from a Growth Studio script as it is (no AI, no tokens): the label as the hook
+    line, the name strip where the counsellor says who they are, a card for each of the 4 points (the 4th larger),
+    the beats' own on-screen words, and the comment keyword at the call to action."""
+    beats = [b for b in s.get("beats") or [] if isinstance(b, dict)]
+    spoken = "\n".join(str(b.get("spoken", "")) for b in beats)
+    said = [key(t) for t in spoken.split()]
+
+    def at(text: str, start: int = 0) -> tuple[int, str] | None:
+        cue = [t for t in str(text).split() if key(t)][:4]
+        if not cue:
+            return None
+        found, _ = locate([Row(1, " ".join(cue), "TEXT", "x")], [_W(t, 0) for t in spoken.split()[start:]])
+        return (found[0].first + start, " ".join(cue)) if found else None
+
+    rows: list[tuple[int, dict]] = []
+
+    def add(pos: tuple[int, str] | None, kind: str, what: str, seconds: float = 3):
+        if pos and what.strip() and all(p != pos[0] for p, _ in rows):
+            rows.append((pos[0], {"spoken": pos[1], "type": kind, "what": what, "seconds": seconds}))
+
+    def plain(t) -> str:                          # words only: emoji may not draw in the caption fonts
+        return " ".join(re.sub(r"[^\w\s%?!.,'’:\-\u0900-\u097F]", "", str(t or "")).split())
+
+    kw = str(s.get("keyword") or "")
+    if beats and plain(s.get("label")):
+        add(at(beats[0].get("spoken", "")), "TEXT", f'"{plain(s["label"])}" in plain white', 2)
+    for b in beats:
+        sp = str(b.get("spoken", ""))
+        if b.get("beat") == "P1":
+            words = sp.split()
+            i = next((k for k, w in enumerate(words) if re.search(r"(?i)psycholog|counsel|therap|मनोवैज्ञानिक", w)),
+                     None)
+            add(at(" ".join(words[max(0, i - 2):i + 1])) if i is not None else at(sp), "TEXT" if i is not None
+                else "FACE", "Small name strip, lower left: your name, Psychologist" if i is not None
+                else "Slow zoom in", 4)
+        on = plain(b.get("onscreen"))
+        if on and on != plain(s.get("label")) and b.get("beat") not in ("P2", "C"):
+            words = sp.split()
+            add(at(" ".join(words[len(words) // 2:])) if b.get("beat") == "H" else at(sp), "TEXT", f'"{on}"', 3)
+    for n, p in enumerate((s.get("points") or [])[:4], 1):
+        title = str((p or {}).get("title", "")).strip()
+        pos = at(str((p or {}).get("spoken", ""))) or at(title)
+        add(pos, "TEXT", f"Card {n}{', larger' if n == 4 else ''}: {title.upper()}", 4)
+    if kw and kw in spoken:
+        words = spoken.split()
+        i = next(k for k, w in enumerate(words) if kw in w)
+        add(at(" ".join(words[max(0, i - 1):i + 1])), "TEXT", f'"COMMENT {kw}"', 3)
+    ordered = [r for _, r in sorted(rows, key=lambda x: x[0])]
+    return to_text(from_script(ordered, spoken))
