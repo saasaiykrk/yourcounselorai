@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/growth/post_kit.dart';
 import '../../../core/growth/reels.dart';
 import '../../../core/growth/scripts.dart';
 import '../../../core/providers.dart';
@@ -72,6 +73,19 @@ class ReelWorkspaceCard extends ConsumerWidget {
         if (await openGuidePdf(context, ref, guide) != null) ref.invalidate(scriptGuideProvider(script.id));
       } catch (_) {
         messenger.showSnackBar(const SnackBar(content: Text("Couldn't open the PDF. Check your connection.")));
+      }
+    }
+
+    Future<void> toGallery() async {
+      final messenger = ScaffoldMessenger.of(context);
+      if (video == null) return;
+      try {
+        await ref.read(reelPosterProvider).save(video.path, video: true);
+        messenger.showSnackBar(const SnackBar(content: Text('Saved to your gallery (album YourCounselor).')));
+      } catch (_) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text("Couldn't save to the gallery. Allow photo access and try again.")),
+        );
       }
     }
 
@@ -260,6 +274,13 @@ class ReelWorkspaceCard extends ConsumerWidget {
                     icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
                     onPressed: openPdf,
                     label: const Text('Open PDF'),
+                  ),
+                if (!kIsWeb)
+                  OutlinedButton.icon(
+                    key: const ValueKey('rw-gallery'),
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    onPressed: video == null ? null : toGallery,
+                    label: const Text('Download video'),
                   ),
                 OutlinedButton.icon(
                   key: const ValueKey('rw-share'),

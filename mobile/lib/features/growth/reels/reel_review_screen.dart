@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/growth/post_kit.dart';
 import '../../../core/growth/reels.dart';
 import '../../../core/growth/scripts.dart';
 import '../../../core/providers.dart';
@@ -187,6 +188,26 @@ class _ReelReviewScreenState extends ConsumerState<ReelReviewScreen> {
     }
   }
 
+  /// The raw video, as recorded, into the phone's gallery (album YourCounselor): no editing needed.
+  Future<void> _toGallery() async {
+    if (_unsaved && !await _save()) return;
+    final v = _saved!;
+    setState(() {
+      _busy = true;
+      _note = null;
+    });
+    try {
+      await ref.read(reelPosterProvider).save(v.path, video: true);
+      if (mounted) setState(() => _note = 'Saved to your gallery (album YourCounselor). Post it from there.');
+    } catch (_) {
+      if (mounted) {
+        setState(() => _note = "Couldn't save to the gallery. Allow photo access for YourCounselor and try again.");
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _delete() async {
     if (!await _confirm(
       'Delete this video?',
@@ -310,6 +331,15 @@ class _ReelReviewScreenState extends ConsumerState<ReelReviewScreen> {
                 icon: const Icon(Icons.auto_awesome_rounded),
                 onPressed: _busy ? null : _aiEdit,
                 label: const Text('Edit with AI (captions, graphics, music)'),
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (!kIsWeb) ...[
+              FilledButton.tonalIcon(
+                key: const ValueKey('rv-gallery'),
+                icon: const Icon(Icons.download_rounded),
+                onPressed: _busy ? null : _toGallery,
+                label: Text(_unsaved ? 'Save and download to gallery' : 'Download to gallery (no editing)'),
               ),
               const SizedBox(height: 10),
             ],

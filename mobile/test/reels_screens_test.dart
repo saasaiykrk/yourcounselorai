@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:your_counselor/core/growth/brand_kit.dart';
+import 'package:your_counselor/core/growth/post_kit.dart';
 import 'package:your_counselor/core/growth/reels.dart';
 import 'package:your_counselor/core/growth/scripts.dart';
 import 'package:your_counselor/core/providers.dart';
@@ -144,6 +145,23 @@ class FakeSharer implements ReelSharer {
   }
 }
 
+class FakeGallery implements ReelPoster {
+  bool fail = false;
+  final saved = <(String, bool)>[];
+  @override
+  bool get canSave => true;
+  @override
+  Future<String> fetch(String url, String name) async => '/tmp/$name';
+  @override
+  Future<void> save(String path, {required bool video}) async {
+    if (fail) throw Exception('no access');
+    saved.add((path, video));
+  }
+
+  @override
+  Future<ShareOutcome> share(String path, {required String text}) async => ShareOutcome.chosen;
+}
+
 class FakeAwake implements ScreenAwake {
   final calls = <bool>[];
   @override
@@ -159,6 +177,7 @@ class Fakes {
   final recorder = FakeRecorder();
   final sharer = FakeSharer();
   final awake = FakeAwake();
+  final gallery = FakeGallery();
   final repo = PreviewGrowthRepository();
   List<Override> extra = const [];
 
@@ -170,6 +189,7 @@ class Fakes {
     reelPlayerFactoryProvider.overrideWithValue(FakePlayer.new),
     reelSharerProvider.overrideWithValue(sharer),
     screenAwakeProvider.overrideWithValue(awake),
+    reelPosterProvider.overrideWithValue(gallery),
     growthRepositoryProvider.overrideWithValue(repo),
   ];
 }
@@ -516,6 +536,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining("Couldn't share the video"), findsOneWidget);
       expect(f.store.videos['s1'], isNotNull);
+    });
+
+    testWidgets('the raw video downloads to the gallery without editing (saved first)', (tester) async {
+      final f = await openTake(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('rv-gallery')));
+      await tester.tap(find.byKey(const ValueKey('rv-gallery')));
+      await tester.pumpAndSettle();
+      expect(f.store.videos['s1'], isNotNull, reason: 'saved in the app first');
+      expect(f.gallery.saved.single, ('/private/reels/s1.mp4', true));
+      expect(find.textContaining('Saved to your gallery'), findsOneWidget);
+      f.gallery.fail = true;
+      await tester.tap(find.byKey(const ValueKey('rv-gallery')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining("Couldn't save to the gallery"), findsOneWidget);
     });
 
     testWidgets('a storage failure keeps the take, and replacing a saved video asks first', (tester) async {
