@@ -1,4 +1,4 @@
-// AI Reel Studio: choose a video (a teleprompter recording or any upload up to 3 minutes), pick how it should look,
+// AI Reel Studio: choose a video (a teleprompter recording or any upload up to 1 minute; admins 15), pick how it should look,
 // confirm no client appears, then the server edits it. The counsellor checks the words, watches progress, previews
 // and saves the reel to their phone or PC; "Done" deletes our working copy at once (otherwise after 24 hours).
 import 'dart:async';
@@ -96,9 +96,10 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
     f.length().then((n) => mounted && _file == f ? setState(() => _size = n) : null, onError: (_) {});
   }
 
-  bool get _long => _o.editList.trim().isNotEmpty;
-  int get _maxBytes => _long ? reelMaxBytesLong : reelMaxBytes;
-  int get _maxMinutes => _long ? reelMaxMinutesLong : reelMaxMinutes;
+  bool get _long => _o.editList.trim().isNotEmpty; // an edit list is filled in
+  int get _maxSeconds => ref.read(reelCreditsProvider).asData?.value.maxSeconds ?? reelMaxMinutes * 60;
+  int get _maxBytes => _maxSeconds > reelMaxMinutes * 60 ? reelMaxBytesLong : reelMaxBytes;
+  int get _maxMinutes => _maxSeconds ~/ 60;
   bool get _tooBig => (_size ?? 0) > _maxBytes;
   final _editList = TextEditingController();
 
@@ -279,8 +280,8 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
         const Text(
-          'Turn any video (up to 3 minutes) into a professional reel: trimmed pauses, captions, icon scenes, '
-          'graphics and music, from your own words. With your own edit list, up to 15 minutes (YouTube).',
+          'Turn your video (up to 1 minute) into a professional reel: trimmed pauses, captions, icon scenes, '
+          'graphics and music, from your own words.',
           style: AppText.bodyMuted,
         ),
         const _Step(1, 'Your video'),
@@ -297,12 +298,12 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
                     const SizedBox(height: 2),
                     Text(
                       file == null
-                          ? 'Up to $_maxMinutes minutes, maximum ${reelSize(_maxBytes)}'
+                          ? 'Up to ${reelMinutes(_maxMinutes)}, maximum ${reelSize(_maxBytes)}'
                           : _size == null
                           ? 'Ready'
                           : _tooBig
                           ? '${reelSize(_size!)}: too large (maximum ${reelSize(_maxBytes)})'
-                          : '${reelSize(_size!)} · ready to send (up to $_maxMinutes minutes, max ${reelSize(_maxBytes)})',
+                          : '${reelSize(_size!)} · ready to send (up to ${reelMinutes(_maxMinutes)}, max ${reelSize(_maxBytes)})',
                       key: const ValueKey('rs-size'),
                       style: AppText.caption.copyWith(color: _tooBig ? AppColors.crisis : null),
                     ),
@@ -502,7 +503,7 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
         const SizedBox(height: 4),
         const Text(
           'One line per moment: spoken words | TEXT, FACE, STOCK, IMAGE, DRAW or CHAT | what appears | search words '
-          '| backup | seconds. The editor follows it exactly, with no AI, for videos up to 15 minutes.',
+          '| backup | seconds. The editor follows it exactly, with no AI.',
           style: AppText.caption,
         ),
         if (widget.script != null && !_long)

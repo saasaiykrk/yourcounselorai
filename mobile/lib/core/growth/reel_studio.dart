@@ -22,12 +22,19 @@ class ReelOffer {
 }
 
 class ReelCredits {
-  const ReelCredits({this.available = true, this.pricing = false, this.credits = 0, this.offer});
+  const ReelCredits({
+    this.available = true,
+    this.pricing = false,
+    this.credits = 0,
+    this.offer,
+    this.maxSeconds = reelMaxMinutes * 60,
+  });
 
   factory ReelCredits.fromJson(Map<String, dynamic> j) => ReelCredits(
     pricing: j['pricing'] == true,
     credits: _int(j['credits']),
     offer: j['offer'] is Map ? ReelOffer.fromJson((j['offer'] as Map).cast<String, dynamic>()) : null,
+    maxSeconds: j['max_seconds'] is num ? (j['max_seconds'] as num).toInt() : reelMaxMinutes * 60,
   );
 
   /// The server offers AI Reel Studio (it is switched on).
@@ -35,6 +42,9 @@ class ReelCredits {
   final bool pricing;
   final int credits;
   final ReelOffer? offer;
+
+  /// The longest video this counsellor may send: 1 minute; 15 for admins (the server decides and checks).
+  final int maxSeconds;
 
   bool get canEdit => !pricing || credits > 0;
 }
@@ -427,9 +437,9 @@ abstract interface class ReelStudioRepository {
 
 /// The largest video the server accepts (it checks again), and the longest.
 const reelMaxBytes = 600 * 1024 * 1024;
-const reelMaxMinutes = 3;
+const reelMaxMinutes = 1; // owner, 24 Dec 2026: scripts are 1 minute; admins up to reelMaxMinutesLong
 
-/// With an edit list (long YouTube videos).
+/// Admins only (long YouTube videos).
 const reelMaxBytesLong = 3 * 1024 * 1024 * 1024;
 const reelMaxMinutesLong = 15;
 const reelEditListMaxChars = 40000;
@@ -472,6 +482,8 @@ class ReelEditListReport {
   final List<int> notFound;
   final int helplineRemoved;
 }
+
+String reelMinutes(int n) => n == 1 ? '1 minute' : '$n minutes';
 
 String reelSize(int bytes) =>
     bytes >= 1024 * 1024 ? '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB' : '${(bytes / 1024).ceil()} KB';

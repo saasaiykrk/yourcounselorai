@@ -14,9 +14,10 @@ import 'package:your_counselor/core/providers.dart';
 import 'package:your_counselor/features/growth/reels/reel_studio_screen.dart';
 
 class FakeReels implements ReelStudioRepository {
-  FakeReels({this.pay = false, this.failUpload = false});
+  FakeReels({this.pay = false, this.failUpload = false, this.maxSeconds = 60});
 
   final bool pay;
+  final int maxSeconds;
   final bool failUpload;
   final List<String> discarded = [];
   ReelOptions? created;
@@ -26,7 +27,8 @@ class FakeReels implements ReelStudioRepository {
   final List<ReelJob> script = [const ReelJob(id: 'j1', status: 'awaiting_review', step: 'review')];
 
   @override
-  Future<ReelCredits> credits() async => const ReelCredits(pricing: true, credits: 0, offer: ReelOffer(price: 3900));
+  Future<ReelCredits> credits() async =>
+      ReelCredits(pricing: true, credits: 0, offer: const ReelOffer(price: 3900), maxSeconds: maxSeconds);
 
   @override
   Future<ReelJob> create(ReelOptions options, {required String contentType, required int size}) async {
@@ -352,7 +354,7 @@ void main() {
     expect(const ReelOptions().toJson()['check_words'], false, reason: 'off unless the counsellor chooses it');
   });
 
-  testWidgets('an edit list is pasted, counted, sent, and lifts the limit to 15 minutes', (tester) async {
+  testWidgets('an edit list is pasted, counted and sent; it does not lift the 1-minute limit', (tester) async {
     _tall(tester);
     final fake = FakeReels();
     final path = await tester.runAsync(_video);
@@ -360,7 +362,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('Up to 3 minutes').evaluate().isNotEmpty ||
+      find.textContaining('Up to 1 minute').evaluate().isNotEmpty ||
           find.textContaining('max 600.0 MB').evaluate().isNotEmpty,
       isTrue,
     );
@@ -373,7 +375,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('rs-edit-list')), list);
     await tester.pump();
     expect(find.text('2 lines read'), findsOneWidget);
-    expect(find.textContaining('up to 15 minutes, max 3072.0 MB'), findsOneWidget);
+    expect(find.textContaining('up to 1 minute, max 600.0 MB'), findsOneWidget, reason: 'owner: 1 minute');
     await tester.ensureVisible(find.byKey(const ValueKey('rs-no-client')));
     await tester.tap(find.byKey(const ValueKey('rs-no-client')));
     await tester.pump();
@@ -395,7 +397,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     expect(asked, isEmpty, reason: 'nothing changes unless the counsellor asks');
-    expect(find.textContaining('ready to send (up to 3 minutes'), findsOneWidget);
+    expect(find.textContaining('ready to send (up to 1 minute'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('rs-list-script')));
     await tester.tap(find.byKey(const ValueKey('rs-list-script')));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -403,6 +405,17 @@ void main() {
     expect(asked, ['s1']);
     expect(find.text('1 lines read'), findsOneWidget);
     expect(find.byKey(const ValueKey('rs-list-script')), findsNothing);
+  });
+
+  testWidgets('admins may send videos up to 15 minutes', (tester) async {
+    _tall(tester);
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(FakeReels(maxSeconds: 900), path!));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('up to 15 minutes, max 3072.0 MB'), findsOneWidget);
+    expect(ReelCredits.fromJson({'max_seconds': 900}).maxSeconds, 900);
+    expect(ReelCredits.fromJson({}).maxSeconds, 60, reason: 'an older server: 1 minute');
   });
 
   test('the edit-list report is read from the result', () {

@@ -26,6 +26,7 @@ from .layout import FRAMINGS, SHAPES
 from .pipeline import MODES, STEPS
 from .cover import MAX_HEADLINE, MAX_WORDS
 from .editlist import MAX_CHARS as MAX_LIST_CHARS, EditListError, parse as parse_list
+from .media import LONG_SECONDS, MAX_SECONDS
 from .storage import MAX_LONG_UPLOAD_BYTES, MAX_UPLOAD_BYTES, VIDEO_TYPES
 from .transcribe import Word
 
@@ -163,7 +164,8 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         if body.content_type not in VIDEO_TYPES:
             raise HTTPException(415, "Please choose a video file (MP4, MOV or WebM).")
         o = body.options
-        if body.size_bytes > (MAX_LONG_UPLOAD_BYTES if o.edit_list else MAX_UPLOAD_BYTES):
+        admin = bool(c.get("is_admin"))           # owner: only admins edit videos longer than 1 minute
+        if body.size_bytes > (MAX_LONG_UPLOAD_BYTES if admin else MAX_UPLOAD_BYTES):
             raise HTTPException(413, "This video file is too large.")
         if o.edit_list:
             try:
@@ -186,7 +188,7 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
             raise HTTPException(422, "Please check the reel options.")
         if sum(_in_progress(j) for j in jobs.mine(c["id"])) >= MAX_ACTIVE:
             raise HTTPException(429, "You already have reels being made. Please wait for them to finish.")
-        job = jobs.create(c["id"], body.mode, o.model_dump())
+        job = jobs.create(c["id"], body.mode, {**o.model_dump(), "max_seconds": LONG_SECONDS if admin else MAX_SECONDS})
         return {**_view(job), "upload": {"method": "PUT", "url": storage.upload_url(job["source_key"],
                                                                                     body.content_type),
                                          "headers": {"Content-Type": body.content_type}}}
@@ -200,7 +202,7 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
             return _view(job)
         if not storage.exists(job["source_key"]):
             raise HTTPException(409, "The video hasn't finished uploading yet.")
-        long = bool((job.get("options") or {}).get("edit_list"))
+        long = float((job.get("options") or {}).get("max_seconds") or MAX_SECONDS) > MAX_SECONDS
         if storage.size(job["source_key"]) > (MAX_LONG_UPLOAD_BYTES if long else MAX_UPLOAD_BYTES):
             raise HTTPException(413, "This video file is too large.")
         funding = billing.reel_authorize(c, str(job_id)) if billing else "free"   # 402 with the ₹25 offer
@@ -211,7 +213,8 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
 
     @app.get("/v1/reels/credits")
     def reel_credits(c: dict = Depends(verified_clinician)):
-        return billing.reel_status(c) if billing else {"pricing": False, "credits": 0, "offer": None}
+        status = billing.reel_status(c) if billing else {"pricing": False, "credits": 0, "offer": None}
+        return {**status, "max_seconds": LONG_SECONDS if c.get("is_admin") else MAX_SECONDS}
 
     def _give_back(job):
         if billing and job["status"] not in ("done", "failed", "expired"):

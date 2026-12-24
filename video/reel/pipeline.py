@@ -17,7 +17,7 @@ from .edl import EDL, Settings, plan
 from .graphics import Brand, Place, render_events
 from .graphics import styles as gfx_styles
 from .layout import output_for, plan_frame, plan_stage, zones
-from .media import LONG_SECONDS, MAX_SECONDS, Media, extract_audio, loudness, probe, validate
+from .media import MAX_SECONDS, Media, extract_audio, loudness, probe, validate
 from .transcribe import Transcriber, Word, hints_for, listen
 
 LOG = logging.getLogger("reel.pipeline")
@@ -82,7 +82,7 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
         preset: str = "clean_expert", intensity: str = "dynamic", end_card: dict | None = None,
         brand: Brand | None = None, script: str | None = None, spellings: list[str] | None = None,
         corrections: dict | None = None, ai=None, guard=None, analyse: bool = True, music: str | None = "auto",
-        music_level: str = "medium",
+        music_level: str = "medium", max_seconds: float = MAX_SECONDS,
         logo: Path | None = None, keep_colour: bool = False, framing: str = "auto", layout: str = "auto",
         custom_colours: bool = False, notes: str = "", studio_voice: bool = True,
         edit_list: str | None = None, allowed_numbers: set[str] | None = None) -> dict:
@@ -109,7 +109,7 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
         on_step(STEPS[0])
     rows = editlist.parse(edit_list) if edit_list else None
     m: Media = probe(src)
-    validate(m, LONG_SECONDS if rows else MAX_SECONDS)
+    validate(m, max_seconds)                          # 1 minute; admins up to 15 (set by the server)
     a = analyze(src, m) if analyse else None
     src_audio = loudness(src)
     warnings = list(a.warnings) if a else []

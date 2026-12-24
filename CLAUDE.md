@@ -32,7 +32,9 @@ identifier values never returned (rule 5), and no client information in any cont
 Own scripts (24 December 2026): a counsellor may paste their own script (`POST /v1/growth/scripts/own`). For their own
 words the Ethics Guard runs and only warns, never blocks; the identifier cleaner still refuses client details.
 Edit lists (24 December 2026): in AI Reel Studio a counsellor may give their own shot list (`video/reel/editlist.py`).
-Plain code follows it (no AI, no tokens), videos up to 15 minutes; helpline cards show only register numbers (rule 8).
+Plain code follows it (no AI, no tokens); helpline cards show only register numbers (rule 8).
+Video length (24 December 2026): counsellors' videos up to 1 minute (scripts are 1 minute); only admins edit up to 15
+minutes. The server sets the limit on each job; the app only shows it.
 Topic banks (`app/growth/rules/topic-banks/`, 13 December 2026): each counsellor confirms a topic's 4 points before
 using it (a sensitive topic needs a second confirmation); an admin can hide any topic for everyone.
 

@@ -50,7 +50,7 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
         if opts.get("review") and not opts.get("reviewed"):
             jobs.step(jid, "transcribe")
             m = probe(src)
-            validate(m, LONG_SECONDS if opts.get("edit_list") else MAX_SECONDS)
+            validate(m, _limit(opts))
             audio = extract_audio(src, work / "speech.wav")
             words = listen(transcriber, str(audio), opts.get("language"),
                            hints_for(opts.get("spellings"), opts.get("script"), opts.get("notes")))
@@ -73,7 +73,7 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
                               end_card=end_card, brand=brand, script=opts.get("script"),
                               spellings=opts.get("spellings"), corrections=opts.get("corrections"), ai=ai,
                               guard=guard, music=opts.get("music", "auto"),
-                              music_level=opts.get("music_level", "medium"),
+                              music_level=opts.get("music_level", "medium"), max_seconds=_limit(opts),
                               framing=opts.get("framing", "auto"), layout=opts.get("layout", "auto"),
                               style=opts.get("caption_style") or None,
                               custom_colours=bool(opts.get("custom_colours")), notes=opts.get("notes") or "",
@@ -300,3 +300,11 @@ def main() -> None:                    # pragma: no cover - deployment entry poi
 
 if __name__ == "__main__":
     main()
+
+
+def _limit(opts: dict) -> float:
+    """The longest video this job may be: set by the server when it was created (1 minute, 15 for admins)."""
+    try:
+        return min(LONG_SECONDS, float(opts.get("max_seconds") or MAX_SECONDS))
+    except (TypeError, ValueError):
+        return MAX_SECONDS

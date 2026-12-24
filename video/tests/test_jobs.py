@@ -253,6 +253,8 @@ class ApiTests(unittest.TestCase):
         def clinician(x_who: str = CID):
             if x_who == "nobody":
                 raise HTTPException(403, "registration not yet verified")
+            if x_who == "admin":
+                return {"id": "33333333-3333-3333-3333-333333333333", "is_admin": True}
             return {"id": x_who}
         api.install(app, self.j, self.s, clinician)
         self.c = TestClient(app)
@@ -304,11 +306,29 @@ class ApiTests(unittest.TestCase):
               "script": "Hello"}
         self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": ok}).status_code, 200)
 
+    def test_counsellors_edit_up_to_one_minute_and_only_admins_up_to_fifteen(self):
+        # Owner, 24 Dec 2026: scripts are 1 minute; only an admin edits longer videos (up to 15 minutes).
+        big = {**self.body, "size_bytes": 2 * 1024 ** 3}
+        el = {"edit_list": "Main psychologist hoon|FACE|Slow zoom in|||3"}
+        self.assertEqual(self.c.post("/v1/reels", json={**big, "options": el}).status_code, 413,
+                         "an edit list doesn't open long videos to counsellors")
+        mine = self.c.post("/v1/reels", json={**self.body, "options": {"max_seconds": 900}}).json()
+        self.assertEqual(self.j.get(mine["id"])["options"]["max_seconds"], 60, "set by the server, never the app")
+        self.assertEqual(self.c.get("/v1/reels/credits").json()["max_seconds"], 60)
+        admin = self.c.post("/v1/reels", json={**big, "options": el}, params={"x_who": "admin"})
+        self.assertEqual(admin.status_code, 200, admin.text)
+        self.assertEqual(self.j.get(admin.json()["id"])["options"]["max_seconds"], 900)
+        self.assertEqual(self.c.get("/v1/reels/credits", params={"x_who": "admin"}).json()["max_seconds"], 900)
+        from video.reel.worker import _limit
+        self.assertEqual((_limit({}), _limit({"max_seconds": 900}), _limit({"max_seconds": 99999}),
+                          _limit({"max_seconds": "x"})), (60, 900, 900, 60))
+
     def test_an_edit_list_is_checked_tidied_and_allows_a_long_video(self):
         el = 'Main psychologist hoon|TEXT|Small name strip, lower left: your name, Psychologist|None|None|4\n'
         big = {**self.body, "size_bytes": 2 * 1024 ** 3}
         self.assertEqual(self.c.post("/v1/reels", json=big).status_code, 413, "a reel stays under 600 MB")
-        r = self.c.post("/v1/reels", json={**big, "options": {"edit_list": "# header only\n" + el}})
+        r = self.c.post("/v1/reels", json={**big, "options": {"edit_list": "# header only\n" + el}},
+                        params={"x_who": "admin"})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(self.j.get(r.json()["id"])["options"]["edit_list"],
                          "Main psychologist hoon|TEXT|Small name strip, lower left: your name, Psychologist|||4")
