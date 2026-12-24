@@ -14,9 +14,10 @@ import 'package:your_counselor/core/providers.dart';
 import 'package:your_counselor/features/growth/reels/reel_studio_screen.dart';
 
 class FakeReels implements ReelStudioRepository {
-  FakeReels({this.pay = false, this.failUpload = false});
+  FakeReels({this.pay = false, this.failUpload = false, this.maxSeconds = 60});
 
   final bool pay;
+  final int maxSeconds;
   final bool failUpload;
   final List<String> discarded = [];
   ReelOptions? created;
@@ -26,7 +27,8 @@ class FakeReels implements ReelStudioRepository {
   final List<ReelJob> script = [const ReelJob(id: 'j1', status: 'awaiting_review', step: 'review')];
 
   @override
-  Future<ReelCredits> credits() async => const ReelCredits(pricing: true, credits: 0, offer: ReelOffer(price: 3900));
+  Future<ReelCredits> credits() async =>
+      ReelCredits(pricing: true, credits: 0, offer: const ReelOffer(price: 3900), maxSeconds: maxSeconds);
 
   @override
   Future<ReelJob> create(ReelOptions options, {required String contentType, required int size}) async {
@@ -163,16 +165,21 @@ class FakePoster implements ReelPoster {
   }
 }
 
-Widget _app(FakeReels fake, String path, {GrowthScript? script, FakePoster? poster}) => ProviderScope(
-  overrides: [
-    reelStudioRepositoryProvider.overrideWithValue(fake),
-    reelCreditsProvider.overrideWith((ref) => fake.credits()),
-    reelPosterProvider.overrideWithValue(poster ?? FakePoster()),
-  ],
-  child: MaterialApp(
-    home: ReelStudioScreen(initialPath: path, script: script, pollEvery: const Duration(milliseconds: 20)),
-  ),
-);
+Widget _app(FakeReels fake, String path, {GrowthScript? script, FakePoster? poster, List<String>? planAsked}) =>
+    ProviderScope(
+      overrides: [
+        scriptEditPlanProvider.overrideWithValue((id) async {
+          planAsked?.add(id);
+          return 'Never sleep|TEXT|"RACING MIND" in plain white|||2';
+        }),
+        reelStudioRepositoryProvider.overrideWithValue(fake),
+        reelCreditsProvider.overrideWith((ref) => fake.credits()),
+        reelPosterProvider.overrideWithValue(poster ?? FakePoster()),
+      ],
+      child: MaterialApp(
+        home: ReelStudioScreen(initialPath: path, script: script, pollEvery: const Duration(milliseconds: 20)),
+      ),
+    );
 
 /// From the setup screen straight to a finished reel (no spelling check).
 Future<void> _toResult(WidgetTester tester) async {
@@ -315,6 +322,14 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('rs-spellings')), 'Meera, pen');
     await tester.enterText(find.byKey(const ValueKey('rs-notes')), 'Show a pen when I say write');
     await tester.tap(find.byKey(const ValueKey('rs-voice')));
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-track')));
+    await tester.tap(find.byKey(const ValueKey('rs-track')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(reelTracks['soft_piano']!).last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-music-level-low')));
+    await tester.tap(find.byKey(const ValueKey('rs-music-level-low')));
+    await tester.pump();
     await tester.ensureVisible(find.byKey(const ValueKey('rs-check-words')));
     await tester.tap(find.byKey(const ValueKey('rs-check-words')));
     await tester.ensureVisible(find.byKey(const ValueKey('rs-no-client')));
@@ -332,7 +347,94 @@ void main() {
     expect(j['notes'], 'Show a pen when I say write');
     expect(j['studio_voice'], false);
     expect(j['check_words'], true);
+    expect((j['music'], j['music_level']), ('soft_piano', 'low'));
+    expect(const ReelOptions().toJson().containsKey('music_level'), isFalse, reason: 'medium is the default');
+    expect(reelTracks.length, 50);
+    expect(const ReelOptions().music, 'auto', reason: 'the editor chooses unless the counsellor picks');
     expect(const ReelOptions().toJson()['check_words'], false, reason: 'off unless the counsellor chooses it');
+  });
+
+  testWidgets('an edit list is pasted, counted and sent; it does not lift the 1-minute limit', (tester) async {
+    _tall(tester);
+    final fake = FakeReels();
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(fake, path!));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Up to 1 minute').evaluate().isNotEmpty ||
+          find.textContaining('max 600.0 MB').evaluate().isNotEmpty,
+      isTrue,
+    );
+    const list =
+        '# spoken | type | what | search | backup | seconds\n'
+        'Main psychologist hoon|TEXT|Small name strip, lower left: your name, Psychologist|None|None|4\n'
+        'Do baatein aur|FACE|Face only. No music, no effects|None|None|9\n'
+        'not a row at all';
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-edit-list')));
+    await tester.enterText(find.byKey(const ValueKey('rs-edit-list')), list);
+    await tester.pump();
+    expect(find.text('2 lines read'), findsOneWidget);
+    expect(find.textContaining('up to 1 minute, max 600.0 MB'), findsOneWidget, reason: 'owner: 1 minute');
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-no-client')));
+    await tester.tap(find.byKey(const ValueKey('rs-no-client')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-make')));
+    await tester.tap(find.byKey(const ValueKey('rs-make')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(fake.created!.toJson()['edit_list'], startsWith('# spoken'));
+    expect(const ReelOptions().toJson().containsKey('edit_list'), isFalse);
+  });
+
+  testWidgets('the edit plan from my script is used only when chosen', (tester) async {
+    _tall(tester);
+    final fake = FakeReels();
+    final asked = <String>[];
+    final path = await tester.runAsync(_video);
+    final script = GrowthScript.fromJson(previewScriptJson('s1', 'REL-001', status: 'approved'));
+    await tester.pumpWidget(_app(fake, path!, script: script, planAsked: asked));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(asked, isEmpty, reason: 'nothing changes unless the counsellor asks');
+    expect(find.textContaining('ready to send (up to 1 minute'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-list-script')));
+    await tester.tap(find.byKey(const ValueKey('rs-list-script')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump();
+    expect(asked, ['s1']);
+    expect(find.text('1 lines read'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rs-list-script')), findsNothing);
+  });
+
+  testWidgets('admins may send videos up to 15 minutes', (tester) async {
+    _tall(tester);
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(FakeReels(maxSeconds: 900), path!));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('up to 15 minutes, max 3072.0 MB'), findsOneWidget);
+    expect(ReelCredits.fromJson({'max_seconds': 900}).maxSeconds, 900);
+    expect(ReelCredits.fromJson({}).maxSeconds, 60, reason: 'an older server: 1 minute');
+  });
+
+  test('the edit-list report is read from the result', () {
+    final j = ReelJob.fromJson({
+      'id': 'j1',
+      'status': 'done',
+      'result': {
+        'edit_list': {
+          'rows': 60,
+          'done': 40,
+          'later': {'chart': 8, 'stock': 10, 'image': 1, 'draw': 1},
+          'not_found': [7, 9],
+          'helpline_parts_removed': 1,
+        },
+      },
+    });
+    expect((j.editList!.done, j.editList!.rows, j.editList!.later['stock']), (40, 60, 10));
+    expect(j.editList!.notFound, [7, 9]);
+    expect(reelEditListRows('a|TEXT|b\nc|WRONG|d\n#x|FACE|y'), 1);
   });
 
   testWidgets('cover: pick a moment, edit the headline, first frame; then it is made and both sizes saved', (

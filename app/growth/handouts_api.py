@@ -113,6 +113,9 @@ def install(app, store, ai, brand_kit_required, credits=None):
             raise HTTPException(404, {"error": "not_found", "message": "No such script."})
         if script["status"] != "approved":
             raise HTTPException(409, {"error": "script_not_approved", "message": "Approve the script first."})
+        if script["topic_id"] == "OWN-000":
+            raise HTTPException(409, {"error": "own_script", "message": "A free guide is made from a topic. Your own "
+                                                                      "pasted scripts don't have one."})
         existing = store.get_handout(c["id"], script_id=script["id"])
         if existing and not body.remake:
             return view(existing, c["brand_kit"])

@@ -16,6 +16,7 @@ class GrowthScript {
     this.scorePass = false,
     this.scores = const {},
     this.estimatedSeconds = 0,
+    this.own = false,
   });
 
   factory GrowthScript.fromJson(Map<String, dynamic> j) {
@@ -33,6 +34,7 @@ class GrowthScript {
       scorePass: score['pass'] == true,
       scores: {for (final e in (score['scores'] as Map? ?? const {}).entries) '${e.key}': (e.value as num).toInt()},
       estimatedSeconds: (j['estimated_seconds'] as num?)?.toInt() ?? 0,
+      own: j['own'] == true,
     );
   }
 
@@ -50,6 +52,9 @@ class GrowthScript {
   final bool scorePass;
   final Map<String, int> scores;
   final int estimatedSeconds;
+
+  /// The counsellor's own script, pasted (no topic, no free guide; the Ethics Guard only warns).
+  final bool own;
 
   bool get approved => status == 'approved';
 
@@ -319,3 +324,28 @@ final _pointStart = RegExp(r'[ \t]+(?=(?:(?:point|step)\s+[1-9१-९]\b)|(?:[1-
 /// Starts each numbered point ("2.", "3)", "Point 4") on its own line, so it reads clearly on the teleprompter and
 /// in the script. Numbers like "2.5 hours" or "4 things" are left alone.
 String pointsOnNewLines(String text) => text.replaceAll(_pointStart, '\n');
+
+/// What the AI suggests to post with the counsellor's own script (server: POST /v1/growth/scripts/own/suggest).
+class OwnPostSuggestion {
+  const OwnPostSuggestion({
+    required this.caption,
+    required this.keyword,
+    required this.pinnedComment,
+    required this.dmReply,
+  });
+
+  factory OwnPostSuggestion.fromJson(Map<String, dynamic> j) => OwnPostSuggestion(
+    caption: '${j['caption'] ?? ''}',
+    keyword: '${j['keyword'] ?? ''}',
+    pinnedComment: '${j['pinned_comment'] ?? ''}',
+    dmReply: '${j['dm_reply'] ?? ''}',
+  );
+
+  final String caption;
+  final String keyword;
+  final String pinnedComment;
+  final String dmReply;
+}
+
+/// The paragraphs of a pasted script (each one a teleprompter part), joined back for editing.
+String ownScriptText(GrowthScript s) => [for (final b in s.beats) '${b['spoken'] ?? ''}'.trim()].join('\n\n');

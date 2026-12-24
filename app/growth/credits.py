@@ -17,7 +17,7 @@ class Free:
 
     def status(self, c: dict) -> dict:
         return {"pricing": False, "locked": False, "daily": False, "daily_used": False, "credits": 0,
-                "offer": None, "message": None}
+                "offer": None, "message": None, "own": True}
 
     def authorize(self, c: dict, request_key: str):
         return None

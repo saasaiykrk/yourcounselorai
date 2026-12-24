@@ -13,6 +13,7 @@ import '../../core/widgets/surfaces.dart';
 import 'growth_credits_card.dart';
 import 'free_guide_card.dart';
 import 'guard_banner.dart';
+import 'own_script_screen.dart';
 import 'reels/reel_workspace.dart';
 
 const hookNames = {
@@ -335,6 +336,7 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
         ),
       );
     }
+    if (s.own) return _ownScaffold(s);
     return Scaffold(
       appBar: AppBar(title: Text(s.approved ? 'Approved script' : 'Reel script')),
       body: ListView(
@@ -486,6 +488,108 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
       ),
     );
   }
+
+  /// The counsellor's own pasted script: their words as written (read only here; "Edit my script" to change a
+  /// draft), the Ethics Guard's tips, then approve. No hooks, score or free guide.
+  Widget _ownScaffold(GrowthScript s) {
+    Widget copyRow(String key, String label, String text) => text.trim().isEmpty
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: AppText.caption),
+                      SelectableText(text, key: ValueKey('own-view-$key'), style: AppText.small),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  key: ValueKey('own-copy-$key'),
+                  icon: const Icon(Icons.copy_rounded, size: 18),
+                  tooltip: 'Copy',
+                  onPressed: () => _copy(text, label),
+                ),
+              ],
+            ),
+          );
+    Future<void> edit() async {
+      final changed = await Navigator.of(context)
+          .push<GrowthScript>(MaterialPageRoute(builder: (_) => OwnScriptScreen(script: s)));
+      if (changed != null) _set(changed);
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(s.approved ? 'Approved script' : 'My own script')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          Text(s.title, style: AppText.sectionTitle),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              const _Pill('My own script', tone: Tone.brand),
+              _Pill(languageNames[s.language] ?? s.language),
+              _Pill('~${s.estimatedSeconds} s'),
+              if (s.keyword.isNotEmpty) _Pill('Keyword: ${s.keyword}', tone: Tone.brand),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ReelWorkspaceCard(script: s, onEditScript: edit),
+          const SizedBox(height: 12),
+          GuardBanner(result: s.guard, dismissed: _dismissed, onDismiss: (w) => setState(() => _dismissed.add(w.rule))),
+          if (s.approved) ...[
+            const NoticeBanner(
+              icon: Icons.check_circle_outline,
+              text: 'Approved. Record it with the teleprompter, or edit any video of it with AI above.',
+            ),
+            const SizedBox(height: 12),
+          ],
+          Text('What you say', key: _sayKey, style: AppText.label),
+          const SizedBox(height: 8),
+          for (final (i, b) in s.beats.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SelectableText('${b['spoken'] ?? ''}', key: ValueKey('own-part-$i'), style: AppText.small),
+            ),
+          const SizedBox(height: 4),
+          copyRow('caption', 'Caption', s.captionText),
+          copyRow('pinned', 'Pinned comment', '${s.script['pinned_comment'] ?? ''}'),
+          copyRow('dm', 'Reply to people who comment the keyword', '${s.script['dm_reply'] ?? ''}'),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                _error!,
+                key: const ValueKey('sc-error'),
+                style: const TextStyle(color: AppColors.crisis),
+              ),
+            ),
+          if (!s.approved) ...[
+            OutlinedButton.icon(
+              key: const ValueKey('own-edit'),
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              onPressed: _busy ? null : edit,
+              label: const Text('Edit my script'),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              key: const ValueKey('sc-approve'),
+              onPressed: _busy ? null : () => _act(() => ref.read(growthRepositoryProvider).approveScript(s.id)),
+              child: const Text('Approve script'),
+            ),
+            if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _Pill extends StatelessWidget {
@@ -512,6 +616,12 @@ class ScriptsListScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(title: const Text('My scripts')),
+    floatingActionButton: FloatingActionButton.extended(
+      key: const ValueKey('scripts-paste'),
+      icon: const Icon(Icons.content_paste_rounded),
+      label: const Text('Paste my own script'),
+      onPressed: () => context.push('/growth/scripts/own'),
+    ),
     body: FutureBuilder<List<GrowthScript>>(
       future: ref.read(growthRepositoryProvider).scripts(),
       builder: (context, snap) {
@@ -522,7 +632,10 @@ class ScriptsListScreen extends ConsumerWidget {
           return const Center(
             child: Padding(
               padding: EdgeInsets.all(24),
-              child: Text("No scripts yet. Pick one of Today's topics to write your first.", style: AppText.bodyMuted),
+              child: Text(
+                "No scripts yet. Pick one of Today's topics to write your first, or paste your own.",
+                style: AppText.bodyMuted,
+              ),
             ),
           );
         }
@@ -535,7 +648,12 @@ class ScriptsListScreen extends ConsumerWidget {
                 contentPadding: EdgeInsets.zero,
                 title: Text(s.title, style: AppText.label),
                 subtitle: Text(
-                  '${s.approved ? 'Approved' : 'Draft'} · ${s.keyword} · ${languageNames[s.language] ?? s.language}',
+                  [
+                    s.approved ? 'Approved' : 'Draft',
+                    if (s.own) 'My own',
+                    if (s.keyword.isNotEmpty) s.keyword,
+                    languageNames[s.language] ?? s.language,
+                  ].join(' · '),
                   style: AppText.caption,
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),

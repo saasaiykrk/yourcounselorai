@@ -82,7 +82,7 @@ class WorkerTests(unittest.TestCase):
         for key in done["outputs"].values():
             self.assertTrue(self.s.exists(key), key)
         self.assertTrue(self.s.exists(job["source_key"]), "the original is kept")
-        self.assertTrue(done["report"]["quality"]["passed"])
+        self.assertTrue(done["report"]["quality"]["passed"], done["report"]["quality"])
         self.assertEqual(list(self.tmp.glob("reel-*")), [], "work folder cleaned up")
         self.assertIsNone(process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp), "queue empty")
 
@@ -253,6 +253,8 @@ class ApiTests(unittest.TestCase):
         def clinician(x_who: str = CID):
             if x_who == "nobody":
                 raise HTTPException(403, "registration not yet verified")
+            if x_who == "admin":
+                return {"id": "33333333-3333-3333-3333-333333333333", "is_admin": True}
             return {"id": x_who}
         api.install(app, self.j, self.s, clinician)
         self.c = TestClient(app)
@@ -296,9 +298,46 @@ class ApiTests(unittest.TestCase):
         for bad in ({"shape": "2:1"}, {"preset": "nope"}, {"intensity": "max"}, {"spellings": ["x" * 41]},
                     {"music": "rock"}, {"framing": "wide"}):
             self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": bad}).status_code, 422, bad)
+        for bad in ({"music": "rock_song"}, {"music_level": "max"}):
+            self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": bad}).status_code, 422, bad)
+        r = self.c.post("/v1/reels", json={**self.body, "options": {"music": "soft_piano", "music_level": "low"}})
+        self.assertEqual(r.status_code, 200, "a track from our library, at a chosen volume")
         ok = {"shape": "9:16", "preset": "calm_counsellor", "intensity": "natural", "spellings": ["Meera"], "music": "off",
               "script": "Hello"}
         self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": ok}).status_code, 200)
+
+    def test_counsellors_edit_up_to_one_minute_and_only_admins_up_to_fifteen(self):
+        # Owner, 24 Dec 2026: scripts are 1 minute; only an admin edits longer videos (up to 15 minutes).
+        big = {**self.body, "size_bytes": 2 * 1024 ** 3}
+        el = {"edit_list": "Main psychologist hoon|FACE|Slow zoom in|||3"}
+        self.assertEqual(self.c.post("/v1/reels", json={**big, "options": el}).status_code, 413,
+                         "an edit list doesn't open long videos to counsellors")
+        mine = self.c.post("/v1/reels", json={**self.body, "options": {"max_seconds": 900}}).json()
+        self.assertEqual(self.j.get(mine["id"])["options"]["max_seconds"], 60, "set by the server, never the app")
+        self.assertEqual(self.c.get("/v1/reels/credits").json()["max_seconds"], 60)
+        admin = self.c.post("/v1/reels", json={**big, "options": el}, params={"x_who": "admin"})
+        self.assertEqual(admin.status_code, 200, admin.text)
+        self.assertEqual(self.j.get(admin.json()["id"])["options"]["max_seconds"], 900)
+        self.assertEqual(self.c.get("/v1/reels/credits", params={"x_who": "admin"}).json()["max_seconds"], 900)
+        from video.reel.worker import _limit
+        self.assertEqual((_limit({}), _limit({"max_seconds": 900}), _limit({"max_seconds": 99999}),
+                          _limit({"max_seconds": "x"})), (60, 900, 900, 60))
+
+    def test_an_edit_list_is_checked_tidied_and_allows_a_long_video(self):
+        el = 'Main psychologist hoon|TEXT|Small name strip, lower left: your name, Psychologist|None|None|4\n'
+        big = {**self.body, "size_bytes": 2 * 1024 ** 3}
+        self.assertEqual(self.c.post("/v1/reels", json=big).status_code, 413, "a reel stays under 600 MB")
+        r = self.c.post("/v1/reels", json={**big, "options": {"edit_list": "# header only\n" + el}},
+                        params={"x_who": "admin"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.j.get(r.json()["id"])["options"]["edit_list"],
+                         "Main psychologist hoon|TEXT|Small name strip, lower left: your name, Psychologist|||4")
+        self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": {"edit_list": "no rows here"}})
+                         .status_code, 422)
+        r = self.c.post("/v1/reels", json={**self.body, "options": {
+            "edit_list": "Call me|TEXT|Riya Sharma 9876543210 riya@example.com|None|None|3"}})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (422, "identifiers_detected"))
+        self.assertNotIn("9876543210", r.text, "identifier values are never returned")
 
     def test_spelling_check_endpoints_and_done(self):
         jid = self.c.post("/v1/reels", json=self.body).json()["id"]

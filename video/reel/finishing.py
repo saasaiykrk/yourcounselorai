@@ -6,6 +6,8 @@ Defaults are restrained: natural intensity and calm presets get no sound effects
 voice and dips further while someone speaks; colour is corrected only when the picture is clearly too dark or bright."""
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 
 from .media import run, tool
@@ -26,8 +28,77 @@ SFX_FOR = {"title": "whoosh", "quote": "whoosh", "end_card": "whoosh", "keyword"
            "progress": "tick"}
 
 
-def music(mood: str, seconds: float, dest: Path) -> Path:
-    """A soft, original ambient bed of `seconds` length (fades in and out)."""
+TRACKS = Path(__file__).resolve().parent.parent / "assets" / "music"   # our own library (tools/compose_tracks.py)
+BED_LUFS = -22                    # music about 8 dB under the voice (-14): clearly heard, never over the words
+                                  # (was -28 with hard ducking: almost silent on phone speakers)
+MUSIC_LEVELS = {"low": -26, "medium": BED_LUFS, "high": -19}   # the counsellor's choice; high stays under the voice
+
+
+# The editor chooses the music from what is said (plain code, no AI): heavy topics never get upbeat music.
+MOOD_WORDS = {
+    "heavy": "grief loss lost died death suicide alone lonely depression depressed trauma abuse cry crying hurt pain "
+             "sad breakup heartbreak dukh akela akelapan rona dard udaas maut tanha dukhi",
+    "calming": "anxiety anxious panic stress stressed sleep breathe breath breathing relax calm overthinking worry "
+               "worried fear chinta ghabrahat neend saans shaant tension darr",
+    "energy": "confidence confident motivation motivated goal goals success start achieve growth habit habits "
+              "discipline win winning jeet himmat kamyab shuruaat energy strong",
+    "focus": "study exam exams focus productivity tips steps plan routine padhai dhyan concentration work",
+    "hope": "hope better heal healing recover change grow umeed behtar thik",
+}
+_MOOD_SETS = {k: set(v.split()) for k, v in MOOD_WORDS.items()}
+
+
+def choose_mood(words: list[str], seconds: float, fallback: str | None) -> tuple[str, str]:
+    """(mood, why) from the spoken words and the pace."""
+    toks = [w.lower().strip(".,!?;:\"'()।") for w in words]
+    score = {k: sum(t in v for t in toks) for k, v in _MOOD_SETS.items()}
+    pace = len(toks) / seconds if seconds > 0 else 0
+    if score["heavy"] >= 2:
+        return ("emotional" if score["heavy"] >= score["calming"] else "soothing"), "a heavy topic: gentle music"
+    if score["calming"] >= 2 and score["calming"] >= score["energy"]:
+        return "soothing", "calming words: soothing music"
+    if score["energy"] >= 2 and score["heavy"] == 0:
+        return ("uplifting" if pace >= 2.4 else "hopeful"), "a motivating topic"
+    if score["focus"] >= 2:
+        return ("lofi" if pace < 2.6 else "focus"), "tips and steps: a steady beat"
+    if score["hope"] >= 2:
+        return "hopeful", "a hopeful message"
+    if pace >= 2.9:
+        return "uplifting", "fast, lively speech"
+    return (fallback or "calm"), "the style of the reel"
+
+
+def library() -> list[dict]:
+    """The music library: [{"id", "name", "mood", "file", "licence", ...}]."""
+    try:
+        return json.loads((TRACKS / "tracks.json").read_text())["tracks"]
+    except (OSError, ValueError, KeyError):
+        return []
+
+
+def pick(choice: str | None, mood: str | None, seed: str = "") -> dict | None:
+    """A track: the one the counsellor chose, or one of the mood's tracks (the same job always gets the same)."""
+    tracks = [t for t in library() if (TRACKS / t["file"]).exists()]
+    chosen = next((t for t in tracks if t["id"] == choice), None)
+    if chosen:
+        return chosen
+    pool = [t for t in tracks if t["mood"] == mood]
+    return pool[int(hashlib.sha256(seed.encode()).hexdigest(), 16) % len(pool)] if pool else None
+
+
+def music(mood: str, seconds: float, dest: Path, track: str | None = None, seed: str = "",
+          level: str = "medium") -> Path:
+    """The music bed, `seconds` long: a track from our library (chosen, or picked for the mood) looped smoothly;
+    without the library, a soft synthesised bed."""
+    t = pick(track, mood, seed)
+    lufs = MUSIC_LEVELS.get(level, BED_LUFS)
+    if t and t["mood"] == "intro":                 # an opener plays once at the start, then the voice carries on
+        run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(TRACKS / t["file"]), "-af",
+             f"afade=t=out:st={max(0.5, t['seconds'] - 1.5):.2f}:d=1.5,apad,atrim=0:{seconds:.2f},"
+             f"loudnorm=I={lufs}:TP=-6,aformat=channel_layouts=stereo", "-ar", "48000", str(dest)])
+        return dest
+    if t:
+        return loop_bed(TRACKS / t["file"], seconds, dest, lufs=lufs)
     tones, pulse = MUSIC_MOODS.get(mood, MUSIC_MOODS["calm"])
     inputs, mix = [], []
     for i, f in enumerate(tones):
@@ -36,7 +107,7 @@ def music(mood: str, seconds: float, dest: Path) -> Path:
     graph = ";".join(mix) + ";" + "".join(f"[t{i}]" for i in range(len(tones))) + \
         f"amix=inputs={len(tones)}:normalize=0,lowpass=f=1800,aecho=0.8:0.7:120|240:0.25|0.15," \
         f"afade=t=in:d=2,afade=t=out:st={max(0.0, seconds - 2.5):.2f}:d=2.5,atrim=0:{seconds:.2f}," \
-        f"loudnorm=I=-28:TP=-8,aformat=channel_layouts=stereo[m]"      # ~14 dB under the voice (-34 was too faint)
+        f"loudnorm=I={lufs}:TP=-6,aformat=channel_layouts=stereo[m]"
     run([tool("ffmpeg"), "-v", "error", "-y", *inputs, "-filter_complex", graph, "-map", "[m]", "-ar", "48000",
          str(dest)])
     return dest
@@ -95,13 +166,61 @@ def logo_overlay(out_w: int, out_h: int) -> str:
             f"[LOGOBASE][lg]overlay=W-w-{margin}:{margin + int(out_h * (0.05 if out_h > out_w else 0))}")
 
 
-def add_music(video: Path, bed: Path, dest: Path) -> Path:
+FADE = 0.6                        # music fades out and back in over this, around a quiet stretch
+
+
+def quiet_filter(quiet: list[tuple[float, float]] | None) -> str:
+    """No music in each stretch, with a short fade on both sides instead of a hard cut."""
+    return "".join(f",volume='clip(max(({a:.2f}-t)/{FADE},(t-{b:.2f})/{FADE}),0,1)':eval=frame"
+                   for a, b in (quiet or [])[:40])
+
+
+def loop_bed(track: Path, seconds: float, dest: Path, xfade: float = 6.0, lufs: float = BED_LUFS) -> Path:
+    """A music bed of any length from one licensed track: it loops with long equal-power crossfades, so the join
+    isn't heard, and fades out at the end (idea from an MIT-licensed editor the owner shared)."""
+    length = float(run([tool("ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                        str(track)], timeout=60).stdout.strip() or 0)
+    xfade = max(0.5, min(xfade, length / 3))
+    n = 1 if length >= seconds else 1 + int((seconds - length) // (length - xfade)) + 1
+    inputs = [x for _ in range(n) for x in ("-i", str(track))]
+    chain, last = [], "[0:a]"
+    for i in range(1, n):
+        chain.append(f"{last}[{i}:a]acrossfade=d={xfade:.2f}:c1=qsin:c2=qsin[x{i}]")
+        last = f"[x{i}]"
+    graph = ";".join(chain + [f"{last}atrim=0:{seconds:.2f},afade=t=in:d=1.5,"
+                              f"afade=t=out:st={max(0.0, seconds - 3):.2f}:d=3,loudnorm=I={lufs}:TP=-6,"
+                              "aformat=channel_layouts=stereo[m]"])
+    run([tool("ffmpeg"), "-v", "error", "-y", *inputs, "-filter_complex", graph, "-map", "[m]", "-ar", "48000",
+         str(dest)])
+    return dest
+
+
+def add_music(video: Path, bed: Path, dest: Path, quiet: list[tuple[float, float]] | None = None) -> Path:
     """The same reel with the music bed ducked under the voice: audio re-mixed, video copied (seconds, not a
-    re-render). The music-free file stays as it is, for counsellors who pick a track inside Instagram."""
+    re-render). The music-free file stays as it is, for counsellors who pick a track inside Instagram. `quiet`:
+    stretches with no music at all (an edit list's "No music")."""
+    mute = quiet_filter(quiet)
+    mixed = dest.with_name(dest.stem + "_mix.mov")              # uncompressed sound until it is mastered
     run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(video), "-i", str(bed), "-filter_complex",
-         "[0:a]asplit=2[v][sc];[1:a]aresample=48000[m];"
-         "[m][sc]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=350[duck];"
-         "[v][duck]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.71:level=false[a]",
-         "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+         f"[0:a]asplit=2[v][sc];[1:a]aresample=48000{mute}[m];"
+         "[m][sc]sidechaincompress=threshold=0.05:ratio=2.5:attack=30:release=500[duck];"
+         "[v][duck]amix=inputs=2:normalize=0:duration=first[a]",
+         "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "pcm_s16le", "-ar", "48000", str(mixed)])
+    master(mixed, dest)
+    mixed.unlink(missing_ok=True)
+    return dest
+
+
+def master(src: Path, dest: Path, lufs: float = -14.0) -> Path:
+    """Two-pass loudness mastering of the finished mix (voice + music) to -14 LUFS, true peak under -1.5 dBTP:
+    measure, then apply exactly that correction (idea from an MIT-licensed editor the owner shared). Video copied."""
+    out = run([tool("ffmpeg"), "-hide_banner", "-nostats", "-i", str(src), "-af",
+               f"loudnorm=I={lufs}:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"]).stderr
+    m = json.loads(out[out.rindex("{"):out.rindex("}") + 1])
+    gain = max(-20.0, min(20.0, lufs - float(m["input_i"])))     # exactly what is missing, the same on any FFmpeg
+    run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(src), "-af",
+         f"volume={gain:.2f}dB,alimiter=limit={10 ** (-1.5 / 20):.3f}:level=false:attack=5:release=50,"
+         "aresample=48000",
+         "-map", "0:v", "-map", "0:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
          "-movflags", "+faststart", str(dest)])
     return dest

@@ -7,7 +7,8 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-MAX_SECONDS = 180.0          # owner's decision: reels up to 3 minutes
+MAX_SECONDS = 60.0           # owner, 24 Dec 2026: counsellors' videos up to 1 minute (scripts are 1 minute)
+LONG_SECONDS = 900.0         # admins only: up to 15 minutes         # owner, 24 Dec 2026: with an edit list (YouTube videos), up to 15 minutes
 MIN_SECONDS = 3.0
 
 
@@ -87,7 +88,8 @@ def validate(m: Media, max_seconds: float = MAX_SECONDS) -> None:
     if m.duration < MIN_SECONDS:
         raise MediaError("This video is too short (under 3 seconds)")
     if m.duration > max_seconds + 0.5:
-        raise MediaError(f"Videos can be up to {int(max_seconds // 60)} minutes long")
+        n = int(max_seconds // 60)
+        raise MediaError(f"Videos can be up to {n} minute{'s' if n != 1 else ''} long")
     if min(m.width, m.height) < 240:
         raise MediaError("This video's picture is too small")
 

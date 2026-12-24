@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/growth/post_kit.dart';
 import '../../../core/growth/reels.dart';
 import '../../../core/growth/scripts.dart';
 import '../../../core/providers.dart';
@@ -11,6 +12,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/surfaces.dart';
 import '../guide_pdf.dart';
+import '../growth_credits_card.dart';
 import 'reel_review_screen.dart';
 import 'reel_studio_screen.dart';
 import 'teleprompter_screen.dart';
@@ -75,12 +77,26 @@ class ReelWorkspaceCard extends ConsumerWidget {
       }
     }
 
+    Future<void> toGallery() async {
+      final messenger = ScaffoldMessenger.of(context);
+      if (video == null || !await ownFeaturesOpen(context, ref)) return;
+      try {
+        await ref.read(reelPosterProvider).save(video.path, video: true);
+        messenger.showSnackBar(const SnackBar(content: Text('Saved to your gallery (album YourCounselor).')));
+      } catch (_) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text("Couldn't save to the gallery. Allow photo access and try again.")),
+        );
+      }
+    }
+
     Future<void> shareVideo() async {
       final messenger = ScaffoldMessenger.of(context);
       if (video == null) {
         messenger.showSnackBar(const SnackBar(content: Text('Record and save a video first.')));
         return;
       }
+      if (!await ownFeaturesOpen(context, ref)) return;
       try {
         final r = await ref
             .read(reelSharerProvider)
@@ -116,9 +132,12 @@ class ReelWorkspaceCard extends ConsumerWidget {
         context: context,
         builder: (c) => AlertDialog(
           title: const Text('This script is approved'),
-          content: const Text(
-            'Its words are locked: they were checked by the Ethics Guard and approved by you. To change the words, '
-            'write a new script on the same topic and approve that one.',
+          content: Text(
+            script.own
+                ? 'Its words are locked because you approved them. To change the words, paste the new version as a '
+                      'new script (Growth Studio → Paste my own script) and approve that one.'
+                : 'Its words are locked: they were checked by the Ethics Guard and approved by you. To change the '
+                      'words, write a new script on the same topic and approve that one.',
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c), child: const Text('Keep this one')),
@@ -126,9 +145,9 @@ class ReelWorkspaceCard extends ConsumerWidget {
               key: const ValueKey('rw-new-script'),
               onPressed: () {
                 Navigator.pop(c);
-                context.push('/growth/topics');
+                context.push(script.own ? '/growth/scripts/own' : '/growth/topics');
               },
-              child: const Text('Choose the topic'),
+              child: Text(script.own ? 'Paste a new version' : 'Choose the topic'),
             ),
           ],
         ),
@@ -193,7 +212,7 @@ class ReelWorkspaceCard extends ConsumerWidget {
             runSpacing: 6,
             children: [
               status('script', script.approved ? 'Script ready' : 'Script: draft', script.approved),
-              status('pdf', pdfReady ? 'PDF ready' : 'PDF not ready', pdfReady),
+              if (!script.own) status('pdf', pdfReady ? 'PDF ready' : 'PDF not ready', pdfReady),
               status('dm', dmReady ? 'DM reply ready' : 'DM reply missing', dmReady),
               status('video', video != null ? 'Video recorded' : 'No video yet', video != null),
             ],
@@ -203,7 +222,7 @@ class ReelWorkspaceCard extends ConsumerWidget {
             Text(recordHint ?? '', key: const ValueKey('rw-record-hint'), style: AppText.caption),
           ] else ...[
             const SizedBox(height: 12),
-            Text('DM keyword: ${script.keyword}', style: AppText.small),
+            if (script.keyword.isNotEmpty) Text('DM keyword: ${script.keyword}', style: AppText.small),
             if (dmReady)
               Row(
                 children: [
@@ -251,12 +270,20 @@ class ReelWorkspaceCard extends ConsumerWidget {
                     onPressed: aiEdit,
                     label: Text(video == null ? 'Edit a video with AI' : 'Edit this video with AI'),
                   ),
-                OutlinedButton.icon(
-                  key: const ValueKey('rw-pdf'),
-                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                  onPressed: openPdf,
-                  label: const Text('Open PDF'),
-                ),
+                if (!script.own)
+                  OutlinedButton.icon(
+                    key: const ValueKey('rw-pdf'),
+                    icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                    onPressed: openPdf,
+                    label: const Text('Open PDF'),
+                  ),
+                if (!kIsWeb)
+                  OutlinedButton.icon(
+                    key: const ValueKey('rw-gallery'),
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    onPressed: video == null ? null : toGallery,
+                    label: const Text('Download video'),
+                  ),
                 OutlinedButton.icon(
                   key: const ValueKey('rw-share'),
                   icon: const Icon(Icons.share_rounded, size: 18),

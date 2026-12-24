@@ -9,15 +9,15 @@ from pathlib import Path
 
 from dataclasses import replace
 
-from . import captions, cover as cover_kit, finishing, render, scenes as scene_kit, vibes
+from . import captions, cover as cover_kit, editlist, finishing, render, scenes as scene_kit, spoken_notes, vibes
 from .align import apply_corrections, apply_spellings, compare
 from .analyze import WARNING_TEXT, analyze
-from .brain import END_CARD_SECONDS, make_plan, preset_for, timed_graphics, timed_scenes, zooms
+from .brain import END_CARD_SECONDS, Plan, make_plan, preset_for, timed_graphics, timed_scenes, zooms
 from .edl import EDL, Settings, plan
 from .graphics import Brand, Place, render_events
 from .graphics import styles as gfx_styles
 from .layout import output_for, plan_frame, plan_stage, zones
-from .media import Media, extract_audio, loudness, probe, validate
+from .media import MAX_SECONDS, Media, extract_audio, loudness, probe, validate
 from .transcribe import Transcriber, Word, hints_for, listen
 
 LOG = logging.getLogger("reel.pipeline")
@@ -82,13 +82,17 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
         preset: str = "clean_expert", intensity: str = "dynamic", end_card: dict | None = None,
         brand: Brand | None = None, script: str | None = None, spellings: list[str] | None = None,
         corrections: dict | None = None, ai=None, guard=None, analyse: bool = True, music: str | None = "auto",
+        music_level: str = "medium", max_seconds: float = MAX_SECONDS,
         logo: Path | None = None, keep_colour: bool = False, framing: str = "auto", layout: str = "auto",
-        custom_colours: bool = False, notes: str = "", studio_voice: bool = True) -> dict:
+        custom_colours: bool = False, notes: str = "", studio_voice: bool = True,
+        edit_list: str | None = None, allowed_numbers: set[str] | None = None) -> dict:
     """One reel. mode "edited" trims pauses, fillers and retakes; "full" keeps every second (captions and small
     graphics only). `shape`: 9:16, 16:9, 1:1, 4:5 or "original"/None (keep the source's shape).
     `preset`: a vibe (vibes.py) or an older style name. `layout`: auto (the vibe's), stage or full; stage needs a
     vertical shape. `custom_colours`: the Brand Kit's colours instead of the vibe's. `style`: a caption style
-    (default: the vibe's). `notes`: the counsellor's notes for the AI editor."""
+    (default: the vibe's). `notes`: the counsellor's notes for the AI editor. `edit_list`: the counsellor's own
+    shot list (editlist.py): it replaces the AI editor (no AI, no tokens) and allows videos up to 15 minutes;
+    `allowed_numbers`: the crisis register's numbers, the only ones a helpline card may show."""
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
     src, job = Path(src), Path(job)
@@ -103,8 +107,9 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
 
     if on_step:
         on_step(STEPS[0])
+    rows = editlist.parse(edit_list) if edit_list else None
     m: Media = probe(src)
-    validate(m)
+    validate(m, max_seconds)                          # 1 minute; admins up to 15 (set by the server)
     a = analyze(src, m) if analyse else None
     src_audio = loudness(src)
     warnings = list(a.warnings) if a else []
@@ -115,7 +120,7 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
     b0 = brand or Brand()
     if custom_colours and brand is not None:
         vibe = replace(vibe, primary=b0.primary, accent=b0.accent)
-    use_stage = out.vertical and (layout == "stage" or (layout == "auto" and vibe.layout == "stage"))
+    use_stage = not rows and out.vertical and (layout == "stage" or (layout == "auto" and vibe.layout == "stage"))
     stage = vibes.stage_geometry(out.w, out.h) if use_stage else None
     if stage:
         frame = plan_stage(m, a, out, (stage.box_x, stage.box_y, stage.box_w, stage.box_h, stage.radius))
@@ -140,13 +145,30 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
 
     edl = (plan(words, m.duration, settings) if mode == "edited"
            else EDL(m.duration, sorted(words, key=lambda w: w.start), []))
+    spoken = spoken_notes.apply(edl, spoken_notes.find(edl.words), settings)   # "Editor, cut that" etc.
+    if spoken.report["notes"]:
+        report["spoken_notes"] = spoken.report
     (job / "edl.json").write_text(json.dumps(edl.to_json(), ensure_ascii=False))
+    direct = None
+    if rows:
+        placed, missing = editlist.locate(rows, edl.words)
+        held = editlist.keep_pauses(placed, edl.words)
+        edl.cuts = [c for c in edl.cuts if not (c.kind == "pause" and any(a < c.end and c.start < b for a, b in held))]
+        direct = editlist.directions(rows, placed, missing, edl, b0.name, allowed_numbers)
+        report["edit_list"] = direct.report
     kinds: dict[str, int] = {}
     for c in edl.cuts:
         kinds[c.kind] = kinds.get(c.kind, 0) + 1
-    editing = make_plan(edl, preset, intensity, ai=ai, guard=guard, notes=notes, stage=bool(stage))
-    items = timed_graphics(editing, edl, end_card)
-    shots = timed_scenes(editing, edl)
+    if direct is not None:                            # the counsellor's list: no AI planner, no jump-cut punch
+        editing = Plan(preset_for(preset)[0].caption, punch=1.0, source="edit_list")
+        if any(g["component"] == "end_screen" for g in direct.graphics):
+            end_card = None
+        items = timed_graphics(editing, edl, end_card) + direct.graphics
+        shots = []
+    else:
+        editing = make_plan(edl, preset, intensity, ai=ai, guard=guard, notes=notes, stage=bool(stage))
+        items = timed_graphics(editing, edl, end_card)
+        shots = timed_scenes(editing, edl)
     (job / "plan.json").write_text(json.dumps({**editing.to_json(), "timed": items, "timed_scenes": shots},
                                               ensure_ascii=False))
     done("plan", cuts=kinds, to_review=sum(c.review for c in edl.cuts), output_duration=edl.output_duration(),
@@ -177,14 +199,26 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
     overlays = scene_kit.overlays(shots, vibe, out.w, out.h, job, z.captions_top)
     final = job / "reel_1080.mp4"
     hold = END_CARD_SECONDS if end_card else 0.0
+    if direct is not None:                            # an end screen that runs past the last word: hold the frame
+        hold = max([hold] + [g["end"] - edl.output_duration() for g in direct.graphics])
     total = edl.output_duration() + hold
-    mood = (finishing.PRESET_MUSIC.get(preset, vibe.music) if music == "auto"
-            else (music if music in finishing.MUSIC_MOODS else None))
-    if intensity == "natural" and music == "auto":
-        mood = None                                   # natural: no music unless asked for
-    bed = finishing.music(mood, total, job / "music.wav") if mood else None
+    chosen = next((t for t in finishing.library() if t["id"] == music), None)     # a track from our library
+    why = "chosen by the counsellor"
+    if chosen:
+        mood = chosen["mood"]
+    elif music == "auto":                             # the editor chooses from what is said (no AI)
+        mood, why = finishing.choose_mood([w.text for w, _, _ in edl.kept_words()], edl.output_duration(),
+                                          finishing.PRESET_MUSIC.get(preset, vibe.music))
+    else:
+        mood = music if music in finishing.MUSIC_MOODS or any(t["mood"] == music for t in finishing.library()) \
+            else None
+    bed = (finishing.music(mood, total, job / "music.wav", track=music, seed=str(job), level=music_level)
+           if mood else None)
+    track = finishing.pick(music, mood, str(job)) if mood else None
     cues = []
     for t, kind in finishing.sfx_cues(items, intensity, preset, shots, quiet=not vibe.sfx):
+        if direct is not None and any(a <= t <= b for a, b in direct.no_effects):
+            continue
         path = job / f"sfx_{kind}.wav"
         if not path.exists():
             finishing.sfx(kind, path)
@@ -194,10 +228,13 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
     plain = job / "reel_1080_nomusic.mp4" if bed else final
     info = render.render(src, m, edl, ass_path, plain, out, frame, zooms(editing, edl), hold=hold, colour=colour,
                          logo=logo, sfx=cues, stage_bg=stage_bg, stage_mask=stage_mask, scenes=overlays,
-                         studio_voice=studio_voice)
+                         studio_voice=studio_voice,
+                         slow_zooms=((direct.slow_zooms if direct else []) + spoken_notes.to_output(edl, spoken.zooms))
+                         or None)
     if bed:                                           # with our music; the music-free copy is kept for Instagram
-        finishing.add_music(plain, bed, final)
-    info.update(music=mood, sound_effects=len(cues), colour=bool(colour), logo=logo is not None)
+        finishing.add_music(plain, bed, final, quiet=((direct.no_music if direct else [])
+                                                      + spoken_notes.to_output(edl, spoken.quiet)) or None)
+    info.update(music=mood, music_why=why if mood else None, track=track["name"] if track else None, sound_effects=len(cues), colour=bool(colour), logo=logo is not None)
     for f in [job / "music.wav", *job.glob("sfx_*.wav"), job / "stage_bg.png", job / "stage_mask.png",
               job / "scene_bg.png"]:
         f.unlink(missing_ok=True)

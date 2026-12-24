@@ -57,10 +57,10 @@ class FakeCredits:
     """Records what the routes charge; `refuse` makes the next authorize raise the 402 billing would."""
 
     def __init__(self):
-        self.held, self.settled, self.refuse = [], [], False
+        self.held, self.settled, self.refuse, self.own = [], [], False, True
 
     def status(self, c):
-        return {"pricing": True, "credits": 7}
+        return {"pricing": True, "credits": 7, "own": self.own}
 
     def authorize(self, c, key):
         if self.refuse:
@@ -177,6 +177,98 @@ class ScriptApiTests(unittest.TestCase):
         self.assertIn("LISTEN", self.model.calls[-3]["taken_keywords"])
         self.assertIn("already used", " ".join(self.model.calls[-2]["fix_instructions"]))
 
+    # --- my own script, pasted (owner, 24 December 2026) ---------------------------------------------------
+    def own(self, **body):
+        return self.client.post("/v1/growth/scripts/own", json={"title": "Sleep before exams",
+                                                                "text": "First line.\n\nSecond part.", **body})
+
+    def test_a_pasted_script_is_free_kept_as_written_and_ready_for_the_teleprompter(self):
+        r = self.own(caption="Comment CALM for more.\nSleep matters.", keyword="calm", dm_reply="Thanks!")
+        self.assertEqual(r.status_code, 200, r.text)
+        b = r.json()
+        self.assertEqual((b["own"], b["status"], b["keyword"], b["topic_id"]), (True, "draft", "CALM", "OWN-000"))
+        self.assertEqual([x["spoken"] for x in b["script"]["beats"]], ["First line.", "Second part."],
+                         "each paragraph is one teleprompter part, in the counsellor's own words")
+        self.assertEqual(b["script"]["caption"]["first_line"], "Comment CALM for more.")
+        self.assertEqual((self.model.calls, self.credits.held), ([], []), "no AI and no credit")
+        self.assertEqual(self.store.scripts_today("c1"), 0, "doesn't use up today's AI scripts")
+        ok = self.client.post(f"/v1/growth/scripts/{b['id']}/approve").json()
+        self.assertEqual(ok["status"], "approved")
+        self.assertEqual(self.store.uses("c1"), [], "no topic was used")
+
+    def test_an_edit_plan_is_made_from_the_script_without_ai_and_without_changing_it(self):
+        b = self.own(text="Never sleep with a racing mind.\n\nOne – write your worries down. Comment CALM now.",
+                     keyword="calm").json()
+        calls, before = len(self.model.calls), self.client.get(f"/v1/growth/scripts/{b['id']}").json()
+        r = self.client.get(f"/v1/growth/scripts/{b['id']}/edit-plan")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn('Comment CALM|TEXT|"COMMENT CALM"', r.json()["edit_list"])
+        self.assertEqual(len(self.model.calls), calls, "no AI")
+        self.assertEqual(self.client.get(f"/v1/growth/scripts/{b['id']}").json(), before, "the script is unchanged")
+        self.assertEqual(self.client.get("/v1/growth/scripts/00000000-0000-0000-0000-000000000000/edit-plan")
+                         .status_code, 404)
+
+    def test_pasting_needs_scale_byok_or_credits(self):
+        self.credits.own = False
+        r = self.own()
+        self.assertEqual((r.status_code, r.json()["detail"]["error"], r.json()["detail"]["feature"]),
+                         (402, "plan_required", "own_scripts"))
+        self.assertIn("Scale", r.json()["detail"]["message"])
+        self.assertEqual(self.store.list_scripts("c1"), [], "nothing saved")
+
+    def test_the_ethics_guard_only_warns_on_my_own_words(self):
+        r = self.own(text="This will cure your anxiety in 7 days.", caption="Guaranteed results.").json()
+        g = r["guard"]
+        self.assertFalse(g["block"])
+        self.assertEqual(g["blocks"], [])
+        self.assertTrue(g["warnings"], "the problems are shown as warnings")
+        ok = self.client.post(f"/v1/growth/scripts/{r['id']}/approve")
+        self.assertEqual((ok.status_code, ok.json()["status"]), (200, "approved"), "never blocked")
+        self.assertFalse(ok.json()["guard"]["block"])
+
+    def test_client_details_are_still_refused(self):
+        r = self.own(text="Mrs. Kavita Rao (98123 45678) told me her husband never listens.")
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (422, "identifiers_detected"))
+        self.assertEqual(self.store.list_scripts("c1"), [])
+
+    def test_no_keyword_is_fine_and_a_chosen_one_must_be_new(self):
+        a = self.own().json()
+        self.assertEqual((a["keyword"], a["script"]["keyword"]), ("", ""), "no keyword shown when none chosen")
+        self.assertEqual(self.client.post(f"/v1/growth/scripts/{a['id']}/approve").json()["status"], "approved")
+        self.assertEqual(self.own(keyword="no way").status_code, 422, "one word, letters only")
+        first = self.own(keyword="CALM").json()
+        self.client.post(f"/v1/growth/scripts/{first['id']}/approve")
+        twin = self.own(keyword="CALM").json()
+        again = self.client.post(f"/v1/growth/scripts/{twin['id']}/approve")
+        self.assertEqual(again.json()["detail"]["error"], "keyword_taken")
+
+    def test_my_own_draft_is_changed_by_pasting_again_and_cant_be_rewritten_by_ai(self):
+        a = self.own().json()
+        b = self.own(id=a["id"], text="New words.", title="New title").json()
+        self.assertEqual((b["id"], b["script"]["title"], b["script"]["beats"][0]["spoken"]),
+                         (a["id"], "New title", "New words."))
+        self.assertEqual(len(self.store.list_scripts("c1")), 1)
+        self.assertEqual(self.client.put(f"/v1/growth/scripts/{a['id']}", json={"script": {}}).status_code, 422)
+        self.assertEqual(self.client.post(f"/v1/growth/scripts/{a['id']}/regenerate", json={}).status_code, 422)
+        self.assertEqual(self.own(title="", text="x").status_code, 422)
+        self.assertEqual(self.own(text="x" * 8001).status_code, 422)
+
+    def test_ai_writes_the_post_text_for_one_credit(self):
+        self.answers({"keyword": "CALM", "caption": {"first_line": "Comment CALM and I'll send more.",
+                                                     "body": "Sleep helps memory.", "hashtags": ["#exams", "#pune"]},
+                      "pinned_comment": "Comment CALM 🌿", "dm_reply": "Thanks! Book: {BOOKING_LINK}"})
+        r = self.client.post("/v1/growth/scripts/own/suggest", json={"title": "Sleep", "text": "Sleep well."})
+        self.assertEqual(r.status_code, 200, r.text)
+        b = r.json()
+        self.assertEqual(b["keyword"], "CALM")
+        self.assertIn("#exams #pune", b["caption"])
+        self.assertEqual(len(self.credits.held), 1, "one Growth credit")
+        self.assertEqual(self.model.calls[0]["script"], "Sleep well.")
+        self.assertEqual(self.store.list_scripts("c1"), [], "nothing saved until the counsellor saves")
+        bad = self.client.post("/v1/growth/scripts/own/suggest", json={"title": "x", "text": "Call 98123 45678"})
+        self.assertEqual(bad.json()["detail"]["error"], "identifiers_detected")
+        self.assertEqual(len(self.model.calls), 1, "client details never reach the model")
+
     def test_regenerate_makes_a_new_draft(self):
         self.confirm()
         self.answers(make_script(), api_score(9), make_script(keyword="HEARD"), api_score(9))
@@ -216,7 +308,7 @@ class ScriptApiTests(unittest.TestCase):
         self.client.put(f"/v1/growth/scripts/{first['id']}", json={"script": {"title": "Why listening matters"}})
         self.client.post(f"/v1/growth/scripts/{first['id']}/regenerate", json={"part": "hooks"})
         self.assertEqual(len(self.credits.held), 2, "the edit cost nothing; the remake one")
-        self.assertEqual(self.client.get("/v1/growth/credits").json(), {"pricing": True, "credits": 7})
+        self.assertEqual(self.client.get("/v1/growth/credits").json(), {"pricing": True, "credits": 7, "own": True})
 
     def test_the_script_is_built_on_the_counsellors_own_points(self):
         mine = ["Say what you heard", "Ask before you fix", "Lower your voice", "Agree a pause word"]
@@ -289,6 +381,13 @@ class ScriptDbTests(unittest.TestCase):
         self.assertIsNotNone(updated["approved_at"])
         self.assertEqual(store.taken_keywords(cid), ["LISTEN"])
         self.assertEqual(len(store.list_scripts(cid)), 1)
+        # A pasted script of my own fits the table (reserved topic id, hidden keyword) and isn't an AI script.
+        own = scripts.own_script(title="Sleep", text="One.\n\nTwo.", keyword="OWNABCDE", keyword_chosen=False)
+        orow = store.create_script(cid, {"topic_id": scripts.OWN_TOPIC, "topic_version": 0, "hook_family": "own",
+                                         "language": "en", "keyword": "OWNABCDE", "script": own, "score": None,
+                                         "guard": {"block": False}, "skill_version": "own", "rules_version": "0.1.0"})
+        self.assertEqual(store.scripts_today(cid), 1, "only the AI script counts")
+        self.assertEqual(store.update_script(cid, orow["id"], {"language": "hi"})["language"], "hi")
         self.assertEqual(db.delete_account(cid), "deleted")
         self.assertEqual(q("select 1 from growth_scripts where clinician_id=%s", cid), [])
 

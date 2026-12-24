@@ -24,6 +24,7 @@ class Settings:
     filler_min_prob: float = 0.6
     retakes: bool = True
     min_keep: float = 0.06
+    smart_pauses: bool = True     # pause length follows the meaning (see pause_target)
 
 
 @dataclass
@@ -137,6 +138,21 @@ def _retakes(words: list[Word]) -> list[tuple[int, int]]:
     return found
 
 
+PAUSE_TARGETS = {"mid": 0.2, "comma": 0.25, "flow": 0.4, "topic": 0.7}   # seconds of pause kept
+TOPIC_GAP = 1.6                   # a pause this long after a sentence: the speaker moved to a new point
+
+
+def pause_kind(word: Word, gap: float) -> str:
+    """How long a shortened pause should stay, from the punctuation the transcriber wrote (idea from an
+    MIT-licensed editor the owner shared): inside a thought, after a comma, after a sentence, or a new point."""
+    t = word.text.strip()
+    if re.search(r"[.?!।]$", t):
+        return "topic" if gap >= TOPIC_GAP else "flow"
+    if re.search(r"[,;:–—-]$", t):
+        return "comma"
+    return "mid"
+
+
 def plan(words: list[Word], duration: float, cfg: Settings | None = None) -> EDL:
     cfg = cfg or Settings()
     words = sorted((w for w in words if w.end > w.start), key=lambda w: w.start)
@@ -166,8 +182,11 @@ def plan(words: list[Word], duration: float, cfg: Settings | None = None) -> EDL
         cuts.append(Cut(words[-1].end + cfg.tail, duration, "tail"))
     for a, b in zip(words, words[1:]):
         gap = b.start - a.end
-        if gap > cfg.max_pause:
-            s, e = a.end + cfg.pad_after, b.start - cfg.pad_before
+        keep = PAUSE_TARGETS[pause_kind(a, gap)] if cfg.smart_pauses else cfg.pad_after + cfg.pad_before
+        if gap > max(cfg.max_pause, keep + 0.05):
+            share = cfg.pad_after / (cfg.pad_after + cfg.pad_before)
+            s = a.end + max(cfg.pad_after, keep * share)
+            e = b.start - max(cfg.pad_before, keep * (1 - share))
             # keep a natural breath: the shortened pause stays at least pad_after + pad_before long
             if e - s > 0.05:
                 cuts.append(Cut(round(s, 3), round(e, 3), "pause"))

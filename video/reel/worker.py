@@ -13,11 +13,11 @@ from pathlib import Path
 
 from dataclasses import replace
 
-from . import cover as cover_kit, pipeline
+from . import cover as cover_kit, editlist, pipeline
 from .brain import preset_for
 from .graphics import Brand
 from .jobs import COVER_ERROR
-from .media import MediaError, ToolError, extract_audio, probe, validate
+from .media import LONG_SECONDS, MAX_SECONDS, MediaError, ToolError, extract_audio, probe, validate
 from .transcribe import Word, hints_for, listen
 
 LOG = logging.getLogger("reel.worker")
@@ -50,7 +50,7 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
         if opts.get("review") and not opts.get("reviewed"):
             jobs.step(jid, "transcribe")
             m = probe(src)
-            validate(m)
+            validate(m, _limit(opts))
             audio = extract_audio(src, work / "speech.wav")
             words = listen(transcriber, str(audio), opts.get("language"),
                            hints_for(opts.get("spellings"), opts.get("script"), opts.get("notes")))
@@ -73,10 +73,15 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
                               end_card=end_card, brand=brand, script=opts.get("script"),
                               spellings=opts.get("spellings"), corrections=opts.get("corrections"), ai=ai,
                               guard=guard, music=opts.get("music", "auto"),
+                              music_level=opts.get("music_level", "medium"), max_seconds=_limit(opts),
                               framing=opts.get("framing", "auto"), layout=opts.get("layout", "auto"),
                               style=opts.get("caption_style") or None,
                               custom_colours=bool(opts.get("custom_colours")), notes=opts.get("notes") or "",
-                              studio_voice=opts.get("studio_voice", True))
+                              studio_voice=opts.get("studio_voice", True), edit_list=opts.get("edit_list"),
+                              allowed_numbers=_crisis_numbers() if opts.get("edit_list") else None)
+        if opts.get("edit_list") and word_guard is not None:     # their own on-screen words: tips, never a block
+            report["edit_list_check"] = word_guard(" ".join(r.what for r in editlist.parse(opts["edit_list"])
+                                                            if r.kind == "TEXT"))
         if opts.get("check_words") and word_guard is not None:
             said = json.loads((work / "job" / "transcript.json").read_text())       # with their corrections
             report["word_check"] = word_guard(" ".join(w["text"] for w in said if w.get("text")))
@@ -193,6 +198,15 @@ def _first_frame(storage, job, prefix: str, made: dict, work: Path, on: bool) ->
         storage.put(key, out, "video/mp4")
 
 
+def _crisis_numbers() -> set[str]:
+    """The only numbers a helpline card may show (CLAUDE.md rule 8); none if the register can't be read."""
+    try:
+        from app.growth.crisis import all_numbers
+        return all_numbers()
+    except Exception:                  # no register: the card shows no number at all
+        return set()
+
+
 def spoken_check(text: str) -> list[dict]:
     """The Ethics Guard on the counsellor's own spoken words (their choice): {message, fix, phrase} per note.
     The phrase is what they said; it is left out for identifiers, whose values are never returned (rule 5)."""
@@ -286,3 +300,11 @@ def main() -> None:                    # pragma: no cover - deployment entry poi
 
 if __name__ == "__main__":
     main()
+
+
+def _limit(opts: dict) -> float:
+    """The longest video this job may be: set by the server when it was created (1 minute, 15 for admins)."""
+    try:
+        return min(LONG_SECONDS, float(opts.get("max_seconds") or MAX_SECONDS))
+    except (TypeError, ValueError):
+        return MAX_SECONDS

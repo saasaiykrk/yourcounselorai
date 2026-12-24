@@ -22,12 +22,19 @@ class ReelOffer {
 }
 
 class ReelCredits {
-  const ReelCredits({this.available = true, this.pricing = false, this.credits = 0, this.offer});
+  const ReelCredits({
+    this.available = true,
+    this.pricing = false,
+    this.credits = 0,
+    this.offer,
+    this.maxSeconds = reelMaxMinutes * 60,
+  });
 
   factory ReelCredits.fromJson(Map<String, dynamic> j) => ReelCredits(
     pricing: j['pricing'] == true,
     credits: _int(j['credits']),
     offer: j['offer'] is Map ? ReelOffer.fromJson((j['offer'] as Map).cast<String, dynamic>()) : null,
+    maxSeconds: j['max_seconds'] is num ? (j['max_seconds'] as num).toInt() : reelMaxMinutes * 60,
   );
 
   /// The server offers AI Reel Studio (it is switched on).
@@ -35,6 +42,9 @@ class ReelCredits {
   final bool pricing;
   final int credits;
   final ReelOffer? offer;
+
+  /// The longest video this counsellor may send: 1 minute; 15 for admins (the server decides and checks).
+  final int maxSeconds;
 
   bool get canEdit => !pricing || credits > 0;
 }
@@ -48,6 +58,7 @@ class ReelOptions {
     this.preset = 'clean_explainer',
     this.intensity = 'dynamic',
     this.music = 'auto',
+    this.musicLevel = 'medium',
     this.endCard = 'follow',
     this.handle = '',
     this.review = true,
@@ -60,6 +71,7 @@ class ReelOptions {
     this.checkWords = false,
     this.notes = '',
     this.spellings = const [],
+    this.editList = '',
   });
 
   final String mode;
@@ -70,6 +82,9 @@ class ReelOptions {
   final String preset;
   final String intensity;
   final String music;
+
+  /// low · medium · high: how loud the music sits under the voice.
+  final String musicLevel;
   final String endCard;
   final String handle;
   final bool review;
@@ -89,6 +104,10 @@ class ReelOptions {
   final String notes;
   final List<String> spellings;
 
+  /// The counsellor's own shot list (server: video/reel/editlist.py): plain code follows it, no AI; videos up to
+  /// [reelMaxMinutesLong] minutes.
+  final String editList;
+
   ReelOptions copyWith({
     String? mode,
     String? shape,
@@ -96,6 +115,7 @@ class ReelOptions {
     String? preset,
     String? intensity,
     String? music,
+    String? musicLevel,
     String? endCard,
     String? handle,
     bool? review,
@@ -107,6 +127,7 @@ class ReelOptions {
     bool? checkWords,
     String? notes,
     List<String>? spellings,
+    String? editList,
   }) => ReelOptions(
     mode: mode ?? this.mode,
     shape: shape ?? this.shape,
@@ -114,6 +135,7 @@ class ReelOptions {
     preset: preset ?? this.preset,
     intensity: intensity ?? this.intensity,
     music: music ?? this.music,
+    musicLevel: musicLevel ?? this.musicLevel,
     endCard: endCard ?? this.endCard,
     handle: handle ?? this.handle,
     review: review ?? this.review,
@@ -126,6 +148,7 @@ class ReelOptions {
     checkWords: checkWords ?? this.checkWords,
     notes: notes ?? this.notes,
     spellings: spellings ?? this.spellings,
+    editList: editList ?? this.editList,
   );
 
   Map<String, dynamic> toJson() => {
@@ -134,6 +157,7 @@ class ReelOptions {
     'preset': preset,
     'intensity': intensity,
     'music': music,
+    if (musicLevel != 'medium') 'music_level': musicLevel,
     'end_card': endCard,
     if (handle.trim().isNotEmpty) 'handle': handle.trim(),
     'review': review,
@@ -146,6 +170,7 @@ class ReelOptions {
     'check_words': checkWords,
     if (notes.trim().isNotEmpty) 'notes': notes.trim(),
     if (spellings.isNotEmpty) 'spellings': spellings,
+    if (editList.trim().isNotEmpty) 'edit_list': editList.trim(),
   };
 }
 
@@ -213,7 +238,67 @@ const reelShapeUse = {
 };
 const reelFramings = {'auto': 'Auto', 'zoom': 'Zoom in on me', 'fit': 'Show whole picture'};
 const reelIntensities = {'natural': 'Natural', 'dynamic': 'Dynamic', 'viral': 'Viral'};
-const reelMusic = {'auto': 'Soft music (from the vibe)', 'off': "No music (I'll add music on Instagram)"};
+
+/// How loud the music sits under the voice.
+const reelMusicLevels = {'low': 'Low', 'medium': 'Medium', 'high': 'High'};
+
+/// Music: the editor chooses it from what is said (default), or none.
+const reelMusic = {'auto': 'Chosen by the editor', 'off': "No music (I'll add music on Instagram)"};
+
+/// Our own library (original music, free to use: video/assets/music/tracks.json, made by
+/// video/tools/compose_tracks.py): a counsellor may pick one instead of the editor's choice.
+const reelTracks = {
+  'calm_03': 'Calm 03 · Piano · calm',
+  'calm_04': 'Calm 04 · Pluck · calm',
+  'calm_05': 'Calm 05 · Bells · calm',
+  'calm_06': 'Calm 06 · Piano · calm',
+  'calm_07': 'Calm 07 · Pluck · calm',
+  'quiet_morning': 'Quiet morning · calm',
+  'soft_piano': 'Soft piano · calm',
+  'soothing_01': 'Soothing 01 · Pluck · soothing',
+  'soothing_02': 'Soothing 02 · Piano · soothing',
+  'soothing_03': 'Soothing 03 · Piano · soothing',
+  'soothing_04': 'Soothing 04 · Bells · soothing',
+  'soothing_05': 'Soothing 05 · Piano · soothing',
+  'deep_thought': 'Deep thought · emotional',
+  'emotional_02': 'Emotional 02 · Bells · emotional',
+  'emotional_03': 'Emotional 03 · Pluck · emotional',
+  'emotional_04': 'Emotional 04 · Pluck · emotional',
+  'emotional_05': 'Emotional 05 · Pluck · emotional',
+  'emotional_06': 'Emotional 06 · Piano · emotional',
+  'emotional_07': 'Emotional 07 · Pluck · emotional',
+  'hopeful_02': 'Hopeful 02 · Piano · hopeful',
+  'hopeful_03': 'Hopeful 03 · Pluck · hopeful',
+  'hopeful_04': 'Hopeful 04 · Bells · hopeful',
+  'hopeful_05': 'Hopeful 05 · Bells · hopeful',
+  'hopeful_06': 'Hopeful 06 · Bells · hopeful',
+  'warm_glow': 'Warm glow · hopeful',
+  'lofi_01': 'Lo-fi 01 · Piano · lo-fi',
+  'lofi_02': 'Lo-fi 02 · Bells · lo-fi',
+  'lofi_03': 'Lo-fi 03 · Pluck · lo-fi',
+  'lofi_04': 'Lo-fi 04 · Bells · lo-fi',
+  'lofi_05': 'Lo-fi 05 · Pluck · lo-fi',
+  'lofi_06': 'Lo-fi 06 · Bells · lo-fi',
+  'lofi_07': 'Lo-fi 07 · Piano · lo-fi',
+  'bright_steps': 'Bright steps · upbeat',
+  'new_day': 'New day · upbeat',
+  'uplifting_03': 'Upbeat 03 · Bells · upbeat',
+  'uplifting_04': 'Upbeat 04 · Piano · upbeat',
+  'uplifting_05': 'Upbeat 05 · Bells · upbeat',
+  'uplifting_06': 'Upbeat 06 · Pluck · upbeat',
+  'uplifting_07': 'Upbeat 07 · Piano · upbeat',
+  'focus_02': 'Focus 02 · Piano · focus',
+  'focus_03': 'Focus 03 · Bells · focus',
+  'focus_04': 'Focus 04 · Pluck · focus',
+  'focus_05': 'Focus 05 · Piano · focus',
+  'steady_focus': 'Steady focus · focus',
+  'intro_01': 'Intro 01 · Pluck · intro',
+  'intro_02': 'Intro 02 · Piano · intro',
+  'intro_03': 'Intro 03 · Bells · intro',
+  'intro_04': 'Intro 04 · Pluck · intro',
+  'intro_05': 'Intro 05 · Bells · intro',
+  'intro_06': 'Intro 06 · Bells · intro',
+};
 const reelEndCards = {
   'follow': 'Follow',
   'comment': 'Comment',
@@ -239,6 +324,7 @@ class ReelJob {
     this.toReview = 0,
     this.uploadUrl,
     this.uploadHeaders = const {},
+    this.editList,
   });
 
   factory ReelJob.fromJson(Map<String, dynamic> j) {
@@ -265,6 +351,9 @@ class ReelJob {
       toReview: _int(result['to_review']),
       uploadUrl: upload?['url'] as String?,
       uploadHeaders: {for (final e in ((upload?['headers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
+      editList: result['edit_list'] is Map
+          ? ReelEditListReport.fromJson((result['edit_list'] as Map).cast<String, dynamic>())
+          : null,
     );
   }
 
@@ -294,6 +383,9 @@ class ReelJob {
   final int toReview;
   final String? uploadUrl;
   final Map<String, String> uploadHeaders;
+
+  /// What the editor did with the counsellor's edit list; null without one.
+  final ReelEditListReport? editList;
 
   bool get working => status == 'queued' || status == 'running';
 
@@ -345,7 +437,53 @@ abstract interface class ReelStudioRepository {
 
 /// The largest video the server accepts (it checks again), and the longest.
 const reelMaxBytes = 600 * 1024 * 1024;
-const reelMaxMinutes = 3;
+const reelMaxMinutes = 1; // owner, 24 Dec 2026: scripts are 1 minute; admins up to reelMaxMinutesLong
+
+/// Admins only (long YouTube videos).
+const reelMaxBytesLong = 3 * 1024 * 1024 * 1024;
+const reelMaxMinutesLong = 15;
+const reelEditListMaxChars = 40000;
+const reelEditTypes = {'TEXT', 'FACE', 'STOCK', 'IMAGE', 'DRAW', 'CHAT'};
+
+/// How many lines of an edit list the editor can read (spoken words | TYPE | what appears | ... | seconds).
+int reelEditListRows(String text) => [
+  for (final line in text.split('\n'))
+    if (!line.trimLeft().startsWith('#'))
+      if (line.split('|') case [final spoken, final type, _, ...]
+          when spoken.trim().isNotEmpty && reelEditTypes.contains(type.trim().toUpperCase()))
+        line,
+].length;
+
+/// What the editor did with an edit list (the report's `edit_list`).
+class ReelEditListReport {
+  const ReelEditListReport({
+    this.rows = 0,
+    this.done = 0,
+    this.later = const {},
+    this.notFound = const [],
+    this.helplineRemoved = 0,
+  });
+
+  factory ReelEditListReport.fromJson(Map<String, dynamic> j) => ReelEditListReport(
+    rows: _int(j['rows']),
+    done: _int(j['done']),
+    later: {for (final e in ((j['later'] as Map?) ?? const {}).entries) '${e.key}': _int(e.value)},
+    notFound: [for (final n in (j['not_found'] as List? ?? const [])) _int(n)],
+    helplineRemoved: _int(j['helpline_parts_removed']),
+  );
+
+  final int rows;
+  final int done;
+
+  /// chart, stock, image, draw → lines that later steps of the editor will draw.
+  final Map<String, int> later;
+
+  /// Line numbers whose spoken words weren't found in the video.
+  final List<int> notFound;
+  final int helplineRemoved;
+}
+
+String reelMinutes(int n) => n == 1 ? '1 minute' : '$n minutes';
 
 String reelSize(int bytes) =>
     bytes >= 1024 * 1024 ? '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB' : '${(bytes / 1024).ceil()} KB';

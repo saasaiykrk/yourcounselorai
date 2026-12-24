@@ -123,7 +123,7 @@ def steps(p: dict, s: float, e: float, pl: Place, b: Brand) -> list[str]:
     for i, item in enumerate(items):
         t = max(s, times[i])
         y = top + i * row
-        out.append(_text(left + 50 * k, y, str(i + 1), t, e, "GTitle", b.accent, 2, POP))
+        out.append(_text(left + 50 * k, y, "•" if p.get("plain") else str(i + 1), t, e, "GTitle", b.accent, 2, POP))
         out.append(f"Dialogue: 2,{_ts(t)},{_ts(e)},GBody,,0,0,0,,{{\\an4\\pos({left + 110 * k:.0f},{y:.0f})"
                    f"\\fad(150,150)\\move({left + 160 * k:.0f},{y:.0f},{left + 110 * k:.0f},{y:.0f},0,200)}}"
                    f"{escape(item)}")
@@ -198,6 +198,150 @@ def lower_third(p: dict, s: float, e: float, pl: Place, b: Brand) -> list[str]:
             f"\\c{_bgr(b.accent)}\\fs{round(40 * k)}\\fad(150,150)}}{escape(p.get('role', ''))}"]
 
 
+# --- Edit-list pieces (editlist.py): the counsellor's own words, as written in their list ----------------------
+
+COLOURS = {"yellow": "FFD84D", "orange": "FF9F43", "white": "FFFFFF", "green": "5BD68A", "red": "FF6B6B",
+           "blue": "5AA9FF", "teal": "3FC1B0"}
+
+
+def _k(pl: Place) -> float:
+    return min(pl.w, pl.h) / 1080
+
+
+def _plain(text: str, x: float, y: float, s: float, e: float, size: float, colour: str = "FFFFFF",
+           layer: int = 4, style: str = "GTitle", extra: str = "") -> str:
+    return (f"Dialogue: {layer},{_ts(s)},{_ts(e)},{style},,0,0,0,,{{\\an5\\pos({x:.0f},{y:.0f})\\q0"
+            f"\\fs{round(size)}\\c{_bgr(colour)}\\fad(200,200){extra}}}{escape(text)}")
+
+
+def source(p: dict, s: float, e: float, pl: Place, b: Brand) -> list[str]:
+    """A small source line at the bottom (a study the speaker cites), with an optional figure line above it."""
+    k = _k(pl)
+    y = pl.h - 70 * k
+    out = [_rect(0, y - 45 * k, pl.w, 90 * k, "000000", s, e, 0x60, 3),
+           _plain(p.get("text", ""), pl.w / 2, y, s, e, 34 * k, "FFFFFF", 4, "GBody")]
+    if p.get("lead"):
+        out.append(_plain(p["lead"], pl.w / 2, y - 110 * k, s, e, 64 * k, b.accent, 4, "GTitle", POP))
+    return out
+
+
+def note(p: dict, s: float, e: float, pl: Place, b: Brand) -> list[str]:
+    """A small honest note at the bottom ("a small study", "exercise only")."""
+    k = _k(pl)
+    y = pl.h - 70 * k
+    return [_rect(pl.w / 2 - pl.w * 0.32, y - 40 * k, pl.w * 0.64, 80 * k, b.primary, s, e, 0x20, 3),
+            _plain(p.get("text", ""), pl.w / 2, y, s, e, 36 * k, "FFFFFF", 4, "GBody")]
+
+
+def card(p: dict, s: float, e: float, pl: Place, b: Brand) -> list[str]:
+    """A card with the counsellor's line: numbered (Card 1, 2...), larger, or on the left/right."""
+    k = _k(pl)
+    side = p.get("side")
+    cw = pl.w * (0.40 if side else (0.72 if p.get("large") else 0.62))
+    ch = 300 * k if (p.get("sub") or p.get("label")) else 220 * k
+    cx = pl.w * (0.27 if side == "left" else 0.73 if side == "right" else 0.5)
+    cy = pl.h * 0.45
+    out = [_rect(cx - cw / 2, cy - ch / 2, cw, ch, b.primary, s, e, 0x10, 3, POP if not side else "")]
+    top = cy
+    if p.get("label"):
+        out.append(_plain(f"{p['label']}", cx, cy - ch / 2 + 50 * k, s, e, 44 * k, b.accent, 4))
+        top += 25 * k
+    size = (64 if p.get("large") else 52) * k if len(p.get("text", "")) < 40 else 44 * k
+    out.append(_plain(p.get("text", ""), cx, top - (35 * k if p.get("sub") else 0), s, e, size, "FFFFFF", 4))
+    if p.get("sub"):
+        out.append(_plain(p["sub"], cx, top + 70 * k, s + 0.2, e, 34 * k, b.accent, 4, "GBody"))
+    if p.get("source"):
+        out += source({"text": p["source"]}, s, e, pl, b)
+    return out
+
+
+def line(p: dict, s: float, e: float, pl: Place, b: Brand) -> list[str]:
+    """One line in big letters; `full` puts it alone on a plain dark screen."""
+    k = _k(pl)
+    out = [_rect(0, 0, pl.w, pl.h, "0B0F1A", s, e, 0x00, 3)] if p.get("full") else []
+    size = 84 * k if len(p.get("text", "")) < 30 else 60 * k
+    y = pl.h / 2 if p.get("full") else pl.y
+    return out + [_plain(p.get("text", ""), pl.w / 2 if p.get("full") else pl.x, y, s, e, size, "FFFFFF", 4,
+                         "GTitle", POP)]
+
+
+def word_by_word(p: dict, s: float, e: float, pl: Place, b: Brand) -> list[str]:
+    """The spoken line, each word appearing as it is said, on a plain dark screen."""
+    k = _k(pl)
+    words = p.get("words") or []
+    times = p.get("times") or [s + (e - s) * 0.8 * i / max(1, len(words)) for i in range(len(words))]
+    out = [_rect(0, 0, pl.w, pl.h, "0B0F1A", s, e, 0x00, 3)]
+    parts = []
+    for i, w in enumerate(words):
+        delay = max(0, round((times[i] - s) * 1000)) if i < len(times) else 0
+        parts.append(f"{{\\alpha&HFF&\\t({delay},{delay + 120},\\alpha&H00&)}}{escape(w)}")
+    out.append(f"Dialogue: 4,{_ts(s)},{_ts(e)},GTitle,,0,0,0,,{{\\an5\\pos({pl.w / 2:.0f},{pl.h / 2:.0f})\\q0"
+               f"\\fs{round(64 * k)}}}" + " ".join(parts))
+    return out
+
+
+def big_number(p: dict, s: float, e: float, pl: Place, b: Brand) -> list[str]:
+    """A large number in the colour asked for, with an optional small line beside it."""
+    k = _k(pl)
+    colour = COLOURS.get(p.get("colour", ""), b.accent)
+    out = [_plain(p.get("value", ""), pl.x, pl.y, s, e, 200 * k, colour, 4, "GBig", POP)]
+    if p.get("side"):
+        out.append(_plain(p["side"], pl.x, pl.y + 150 * k, s + 0.3, e, 40 * k, "FFFFFF", 4, "GBody"))
+    return out
+
+
+def crossed(p: dict, s: float, e: float, pl: Place, b: Brand) -> list[str]:
+    """Words written, then struck through; what stays appears below."""
+    k = _k(pl)
+    text, strike = p.get("text", ""), p.get("strike", "")
+    y = pl.y - (60 * k if p.get("stays") else 0)
+    out = [_plain(text, pl.x, y, s, e, 70 * k, "FFFFFF", 4)]
+    mid = (e - s) * 0.35
+    if strike:
+        width = min(pl.w * 0.9, len(strike) * 42 * k)
+        offset = (len(text) - len(strike)) * 21 * k if strike != text and text.endswith(strike) else 0
+        x0 = pl.x - width / 2 + offset
+        out.append(_rect(x0, y - 5 * k, width, 10 * k, "FF4D4D", s + mid, e, 0, 5,
+                         f"\\clip({x0:.0f},0,{x0:.0f},9999)\\t(0,300,\\clip({x0:.0f},0,{x0 + width:.0f},9999))"))
+    if p.get("stays"):
+        out.append(_plain(p["stays"], pl.x, y + 130 * k, s + mid + 0.3, e, 64 * k, b.accent, 4, "GTitle", POP))
+    return out
+
+
+def end_screen(p: dict, s: float, e: float, pl: Place, b: Brand) -> list[str]:
+    """YouTube end screen: the next video's title on the left, the right side left empty for YouTube's own
+    end-screen boxes."""
+    k = _k(pl)
+    out = [_rect(0, 0, pl.w, pl.h, b.primary, s, e, 0x00, 3)]
+    x = pl.w * 0.27 if pl.w > pl.h else pl.w / 2
+    y = pl.h * 0.45 if pl.w > pl.h else pl.h * 0.3
+    out.append(_plain("Next video", x, y - 90 * k, s, e, 40 * k, b.accent, 4, "GBody"))
+    if p.get("title"):
+        out.append(_plain(p["title"], x, y, s + 0.2, e, 60 * k, "FFFFFF", 4, "GTitle", POP))
+    return out
+
+
+def helpline(p: dict, s: float, e: float, pl: Place, b: Brand) -> list[str]:
+    """A clean helpline card (numbers from the crisis register only; editlist.py checks them)."""
+    k = _k(pl)
+    return [_rect(0, 0, pl.w, pl.h, "0B0F1A", s, e, 0x00, 3),
+            _plain(p.get("text", ""), pl.w / 2, pl.h / 2, s, e, 60 * k, "FFFFFF", 4)]
+
+
+def chat(p: dict, s: float, e: float, pl: Place, b: Brand) -> list[str]:
+    """Plain message bubbles arriving one after another (no app look, no words)."""
+    k = _k(pl)
+    n = max(2, min(6, int(p.get("count", 4))))
+    out = []
+    for i in range(n):
+        t = s + (e - s) * 0.7 * i / n
+        w = (260 + (i * 97) % 220) * k
+        x = pl.x - pl.zone_w / 2 + (0 if i % 2 == 0 else pl.zone_w - w)
+        y = pl.y - 220 * k + i * 110 * k
+        out.append(_rect(x, y, w, 80 * k, "FFFFFF" if i % 2 == 0 else b.accent, t, e, 0x10, 3, POP))
+    return out
+
+
 CTA = {"follow": "Follow for more", "comment": "Comment below", "share": "Share with someone",
        "save": "Save this for later"}
 
@@ -221,8 +365,11 @@ def end_card(p: dict, s: float, e: float, pl: Place, b: Brand) -> list[str]:
 
 COMPONENTS = {"title": title, "keyword": keyword, "counter": counter, "steps": steps, "comparison": comparison,
               "quote": quote, "question": question, "definition": definition, "progress": progress,
-              "callout": callout, "lower_third": lower_third, "end_card": end_card}
-FULL_SCREEN = {"quote", "end_card"}
+              "callout": callout, "lower_third": lower_third, "end_card": end_card,
+              "source": source, "note": note, "card": card, "line": line, "word_by_word": word_by_word,
+              "big_number": big_number, "crossed": crossed, "end_screen": end_screen, "helpline": helpline,
+              "chat": chat}
+FULL_SCREEN = {"quote", "end_card", "word_by_word", "end_screen", "helpline"}
 TEXT_FIELDS = {"title": ["text"], "keyword": ["text"], "counter": ["label"], "steps": ["items"],
                "comparison": ["left", "right"], "quote": ["text"], "question": ["text"],
                "definition": ["term", "meaning"], "progress": ["label"], "callout": ["text"]}
@@ -230,8 +377,9 @@ TEXT_FIELDS = {"title": ["text"], "keyword": ["text"], "counter": ["label"], "st
 
 def render_events(items: list[dict], pl: Place, brand: Brand) -> list[str]:
     """items: [{"component", "start", "end", "props"}] in output time."""
+    from . import charts                      # charts draw with these helpers, so they are imported late
     out = []
     for it in items:
-        fn = COMPONENTS[it["component"]]
+        fn = COMPONENTS.get(it["component"]) or charts.COMPONENTS[it["component"]]
         out += fn(it["props"], float(it["start"]), float(it["end"]), pl, brand)
     return out

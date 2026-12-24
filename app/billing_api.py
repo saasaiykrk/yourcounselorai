@@ -330,10 +330,13 @@ class BillingService:
         _, cfg = self.config()
         if not (self.store_on() and cfg["enabled"]):
             return {"pricing": False, "locked": False, "daily": False, "daily_used": False, "credits": 0,
-                    "offer": None, "message": None}
+                    "offer": None, "message": None, "own": True}
         f = self.features(c["id"])
         daily = "growth_daily" in f
-        credits = self.store.balance(c["id"])["growth"]
+        bal = self.store.balance(c["id"])
+        credits = bal["growth"]
+        # Own scripts and raw video downloads (owner, 24 Dec 2026): Scale / BYOK Scale, or any credits left.
+        own = daily or any(v > 0 for v in bal.values())
         offer = self.growth_offer(c)
         locked = not (daily or "growth_packs" in f or credits)
         used = daily and self.store.growth_daily_used(c["id"])
@@ -346,7 +349,7 @@ class BillingService:
         else:
             message = ("You've used today's free script. " if daily else "") + GROWTH_BUY
         return {"pricing": True, "locked": locked, "daily": daily, "daily_used": used, "credits": credits,
-                "offer": offer, "message": message}
+                "offer": offer, "message": message, "own": own}
 
     def growth_authorize(self, c: dict, request_key: str) -> Funding:
         """Before an AI script, remake or guide remake: today's free script (Scale, BYOK Scale), else one Growth
@@ -419,6 +422,8 @@ PLAN_MESSAGES = {
     "guided": "AI-Guided Case Taking is in BYOK Scale and Scale, or buy a single guided report.",
     "guided_own_key": "Using your own AI key is part of BYOK Scale.",
     "growth": "Growth Studio is part of Scale (a free script every day). On Practice you can buy Growth credits.",
+    "own_scripts": "Pasting your own script and downloading your recorded videos are in Scale and BYOK Scale, or "
+                   "open while you have credits. Buy a pack or choose a plan to use them.",
 }
 GROWTH_LOCKED = PLAN_MESSAGES["growth"]
 GROWTH_BUY = "Buy Growth credits to write more."

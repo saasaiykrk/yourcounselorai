@@ -78,7 +78,8 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
            frame: Frame, zooms: list[float] | None = None, hold: float = 0.0, colour: str = "",
            logo: Path | None = None, music: Path | None = None,
            sfx: list[tuple[float, Path]] | None = None, stage_bg: Path | None = None,
-           stage_mask: Path | None = None, scenes: list[dict] | None = None, studio_voice: bool = True) -> dict:
+           stage_mask: Path | None = None, scenes: list[dict] | None = None, studio_voice: bool = True,
+           slow_zooms: list[tuple[float, float]] | None = None) -> dict:
     """`hold`: seconds to hold the last frame (with silence) after the speech, for the end card.
     `colour`: an FFmpeg eq filter (finishing.colour_filter). `logo`: an image shown top-right. `music`: a bed as
     long as the reel, ducked under the voice. `sfx`: (time in the edited reel, sound file) cues.
@@ -132,6 +133,9 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
         mask_label = f"[{add_input(stage_mask, loop=True)}:v]"
     video = graph + ";" + frame_filter(m, output, frame, FPS, bg=bg_label, mask=mask_label)
     last = "vf"
+    if slow_zooms:                                 # an edit list's "slow zoom in": up to 8% over the stretch
+        video += f";[{last}]{slow_zoom_filter(slow_zooms, output.w, output.h)}[vz]"
+        last = "vz"
     if colour:
         video += f";[{last}]{colour}[vcol]"
         last = "vcol"
@@ -188,6 +192,14 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
              "-movflags", "+faststart", str(fixed)])
         fixed.replace(out)
     return {"voice_before": meas, "gain_db": round(gain, 2)}
+
+
+def slow_zoom_filter(spans: list[tuple[float, float]], w: int, h: int, amount: float = 0.08) -> str:
+    """A slow push-in during each (start, end) stretch of the edited video, back to normal after it; centred a
+    little above the middle, where the face usually is."""
+    terms = "+".join(f"between(it,{a:.2f},{b:.2f})*{amount}*(it-{a:.2f})/{max(0.5, b - a):.2f}"
+                     for a, b in spans[:60])
+    return (f"zoompan=z='1+{terms}':d=1:x='iw/2-iw/zoom/2':y='(ih-ih/zoom)*0.4':s={w}x{h}:fps={FPS}")
 
 
 def small_copy(src: Path, out: Path) -> Path:
