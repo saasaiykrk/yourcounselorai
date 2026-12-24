@@ -9,7 +9,8 @@ the worker); crisis numbers and websites are shown only if they are in the appro
 
 Step 1 draws text, cards, source lines, notes, big numbers, crossed-out words, word-by-word lines, lists, the end
 screen, the helpline card, chat bubbles and every FACE direction. Charts (bars, lines, dials...) and pictures
-(STOCK, IMAGE, DRAW) are listed as "later" in the report; the speaker stays on screen there.
+Charts and simple drawings (Step 2) come from charts.py; STOCK, IMAGE and other DRAW lines are listed as "later"
+in the report, and the speaker stays on screen there.
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ import re
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 
+from . import charts
 from .translit import word as roman
 
 TYPES = ("TEXT", "FACE", "STOCK", "IMAGE", "DRAW", "CHAT")
@@ -191,6 +193,13 @@ def _clean_helpline(text: str, allowed_numbers: set[str]) -> tuple[str, int]:
     return ". ".join(kept), removed
 
 
+def is_helpline(what: str) -> bool:
+    """A helpline card: it shows only numbers from the crisis register (rule 8)."""
+    low = what.lower()
+    return (low.startswith("clean card") or "tele manas" in low or "findahelpline" in low or "helpline" in low
+            or bool(re.search(r"\d{3}[\d\s-]{4,}", what)))
+
+
 def text_graphic(what: str, spoken_words: list[str], brand_name: str, allowed_numbers: set[str]) -> dict | None:
     """A TEXT line's graphic as {"component", "props"}; None when it is a chart (Step 2)."""
     w = what.strip()
@@ -352,6 +361,12 @@ def directions(rows: list[Row], placed: list[Placed], missing: list[Row], edl, b
                 d.no_effects.append((round(s, 2), round(min(s + p.row.seconds, dur), 2)))
             done += 1
             continue
+        if kind == "DRAW":                     # simple drawings we can make from shapes (a page, a speech bubble)
+            c = charts.parse(p.row.what)
+            if c and c["component"] != "labels":
+                d.graphics.append({**c, "start": round(s, 2), "end": round(e, 2)})
+                done += 1
+                continue
         if kind in ("STOCK", "IMAGE", "DRAW"):
             later[kind.lower()] += 1
             continue
@@ -365,6 +380,8 @@ def directions(rows: list[Row], placed: list[Placed], missing: list[Row], edl, b
                 said = said[:k + 1]
                 break
         g = text_graphic(p.row.what, said, brand_name, allowed)
+        if g is None and not is_helpline(p.row.what):  # a refused helpline card shows nothing, not even its words
+            g = charts.parse(p.row.what)
         if g is None:
             later["chart"] += 1
             continue

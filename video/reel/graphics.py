@@ -377,8 +377,9 @@ TEXT_FIELDS = {"title": ["text"], "keyword": ["text"], "counter": ["label"], "st
 
 def render_events(items: list[dict], pl: Place, brand: Brand) -> list[str]:
     """items: [{"component", "start", "end", "props"}] in output time."""
+    from . import charts                      # charts draw with these helpers, so they are imported late
     out = []
     for it in items:
-        fn = COMPONENTS[it["component"]]
+        fn = COMPONENTS.get(it["component"]) or charts.COMPONENTS[it["component"]]
         out += fn(it["props"], float(it["start"]), float(it["end"]), pl, brand)
     return out

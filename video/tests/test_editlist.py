@@ -124,10 +124,10 @@ class DirectionTests(unittest.TestCase):
         self.assertEqual(len(d.no_music), 1)
         self.assertEqual(d.no_music, d.no_effects)
         kinds = [g["component"] for g in d.graphics]
-        self.assertEqual(kinds, ["card", "crossed", "lower_third", "source", "helpline", "end_screen"])
+        self.assertEqual(kinds, ["two_cards", "card", "crossed", "lower_third", "source", "helpline", "end_screen"])
         end = d.graphics[-1]
         self.assertAlmostEqual(end["end"] - end["start"], 15.0, delta=0.01)
-        self.assertEqual(d.report["later"], {"chart": 1, "stock": 1, "image": 0, "draw": 0})
+        self.assertEqual(d.report["later"], {"chart": 0, "stock": 1, "image": 0, "draw": 0})
         self.assertEqual((d.report["ai_tokens"], d.report["helpline_parts_removed"]), (0, 1))
         held = editlist.keep_pauses(placed, w)
         self.assertEqual(len(held), 1, "Hold through the pause keeps that pause")
@@ -146,6 +146,64 @@ class DirectionTests(unittest.TestCase):
             self.assertTrue(events and all(e.startswith("Dialogue:") for e in events), comp)
 
 
+class ChartTests(unittest.TestCase):
+    """Step 2: charts drawn from the counsellor's own words; no invented numbers."""
+
+    def test_descriptions_become_charts(self):
+        from video.reel import charts
+        cases = {
+            "Two bars: TRUTHS SPOTTED 61%, LIES SPOTTED 47%": ("bars", lambda p: [i["value"] for i in p["items"]]
+                                                                == ["61%", "47%"]),
+            "Two bars: ANDAZA is short, ASLI ANUBHAV is taller": ("bars", lambda p: p["items"][0]["h"]
+                                                                   < p["items"][1]["h"] and not p["items"][0]["value"]),
+            "Two lines: ILAAJ goes down clearly, INTEZAAR stays higher. Note: 12 mahine baad bhi fayda": (
+                "lines", lambda p: p["note"] == "12 mahine baad bhi fayda" and len(p["series"]) == 2),
+            "A simple curve, like a hill. Bottom labels: 0%, 50%, 100%. The top is at 50%": (
+                "curve", lambda p: p["labels"] == ["0%", "50%", "100%"] and p["peak"] == "50%"),
+            "A dial moves from 0% to 100%, then stops at 50%": ("slider", lambda p: (p["from"], p["to"], p["rest"])
+                                                                == (0, 100, 50)),
+            "A line of 60 small boxes. The first 5 are dark, then the dark colour spreads over all of them": (
+                "boxes", lambda p: (p["n"], p["first"], p["spread"]) == (60, 5, True)),
+            "CONFIDENCE, arrow, KAAM. The arrow turns the other way": ("arrow", lambda p: p["flip"]),
+            "Card 3: two numbers side by side, PEHLE 8, 15 MINUTE BAAD 4": ("pair", lambda p: (p["a"], p["b"])
+                                                                            == ("8", "4")),
+            "A circle: PATA NAHI, CHECK, CHAIN, back to PATA NAHI": ("cycle", lambda p: len(p["items"]) == 4),
+            "Two paths. HAAN: ek baar poora karein. NAHI: ab intezaar hai": ("paths", lambda p: p["b"] == "NAHI"),
+            "Tally marks: four lines and one across": ("tally", lambda p: True),
+            "A clock hand moves once around": ("clock", lambda p: True),
+        }
+        for what, (comp, ok) in cases.items():
+            c = charts.parse(what)
+            self.assertEqual(c and c["component"], comp, what)
+            self.assertTrue(ok(c["props"]), (what, c["props"]))
+        self.assertIsNone(charts.parse("A goldfish in a bowl"), "a picture, not a chart (Step 3/4)")
+
+    def test_every_chart_draws(self):
+        from video.reel import charts
+        for shape in ((1920, 1080, 960, 540, 960), (1080, 1920, 540, 760, 900)):
+            pl = graphics.Place(*shape)
+            for name in charts.COMPONENTS:
+                c = {"component": name, "start": 1.0, "end": 4.0, "props": {}}
+                ev = graphics.render_events([c], pl, graphics.Brand())
+                self.assertTrue(all(e.startswith("Dialogue:") for e in ev), name)
+
+    def test_a_refused_helpline_card_never_falls_through_to_a_chart(self):
+        rows = editlist.parse("Tele MANAS, 14416|TEXT|Clean card: Call 98765 43210 ANYTIME|None|None|6")
+        w = words(["Tele", "MANAS", "14416", "hai."])
+        placed, missing = editlist.locate(rows, w)
+        d = editlist.directions(rows, placed, missing, EDL(3, w, []), "", {"14416"})
+        self.assertEqual(d.graphics, [], "nothing shown: not the number, not its words")
+
+    def test_charts_are_used_in_an_edit_list_and_simple_drawings_too(self):
+        rows = editlist.parse("Do situations sochiye|TEXT|Two bars: ANDAZA is short, ASLI ANUBHAV is taller||"
+                              "|4\nInterview ke baad HR|DRAW|A person with a very large speech bubble|||3")
+        w = words("Do situation sochiye. Interview ke baad HR.".split())
+        placed, missing = editlist.locate(rows, w)
+        d = editlist.directions(rows, placed, missing, EDL(4, w, []), "", set())
+        self.assertEqual([g["component"] for g in d.graphics], ["bars", "bubble"])
+        self.assertEqual(d.report["later"], {"chart": 0, "stock": 0, "image": 0, "draw": 0})
+
+
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg not installed")
 class EndToEndTests(unittest.TestCase):
     def test_a_video_with_an_edit_list_uses_no_ai(self):
@@ -158,14 +216,15 @@ class EndToEndTests(unittest.TestCase):
         calls = []
         report = run(src, tmp / "job", FakeTranscriber(said), mode="full", shape="16:9", ai=lambda x: calls.append(x),
                      edit_list="Main psychologist hoon|TEXT|Small name strip, lower left: your name, Psychologist||"
-                               "|3\nDo baatein aur|FACE|Slow zoom in. No music||| 3",
+                               "|3\nDo baatein aur|FACE|Slow zoom in. No music||| 3\n"
+                               "Yeh sach hai|TEXT|Two bars: ANDAZA is short, ASLI is taller|||2",
                      allowed_numbers={"14416"})
         self.assertEqual(calls, [], "no AI call: the list says what to do")
         self.assertTrue(report["quality"]["passed"], report["quality"])
-        self.assertEqual(report["edit_list"]["done"], 2)
+        self.assertEqual(report["edit_list"]["done"], 3)
         plan = json.loads((tmp / "job" / "plan.json").read_text())
         self.assertEqual(plan["source"], "edit_list")
-        self.assertIn("lower_third", [g["component"] for g in plan["timed"]])
+        self.assertLessEqual({"lower_third", "bars"}, {g["component"] for g in plan["timed"]})
 
 
 if __name__ == "__main__":
