@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MAX_SECONDS = 180.0          # owner's decision: reels up to 3 minutes
+LONG_SECONDS = 900.0         # owner, 24 Dec 2026: with an edit list (YouTube videos), up to 15 minutes
 MIN_SECONDS = 3.0
 
 

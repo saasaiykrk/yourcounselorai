@@ -13,11 +13,11 @@ from pathlib import Path
 
 from dataclasses import replace
 
-from . import cover as cover_kit, pipeline
+from . import cover as cover_kit, editlist, pipeline
 from .brain import preset_for
 from .graphics import Brand
 from .jobs import COVER_ERROR
-from .media import MediaError, ToolError, extract_audio, probe, validate
+from .media import LONG_SECONDS, MAX_SECONDS, MediaError, ToolError, extract_audio, probe, validate
 from .transcribe import Word, hints_for, listen
 
 LOG = logging.getLogger("reel.worker")
@@ -50,7 +50,7 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
         if opts.get("review") and not opts.get("reviewed"):
             jobs.step(jid, "transcribe")
             m = probe(src)
-            validate(m)
+            validate(m, LONG_SECONDS if opts.get("edit_list") else MAX_SECONDS)
             audio = extract_audio(src, work / "speech.wav")
             words = listen(transcriber, str(audio), opts.get("language"),
                            hints_for(opts.get("spellings"), opts.get("script"), opts.get("notes")))
@@ -76,7 +76,11 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
                               framing=opts.get("framing", "auto"), layout=opts.get("layout", "auto"),
                               style=opts.get("caption_style") or None,
                               custom_colours=bool(opts.get("custom_colours")), notes=opts.get("notes") or "",
-                              studio_voice=opts.get("studio_voice", True))
+                              studio_voice=opts.get("studio_voice", True), edit_list=opts.get("edit_list"),
+                              allowed_numbers=_crisis_numbers() if opts.get("edit_list") else None)
+        if opts.get("edit_list") and word_guard is not None:     # their own on-screen words: tips, never a block
+            report["edit_list_check"] = word_guard(" ".join(r.what for r in editlist.parse(opts["edit_list"])
+                                                            if r.kind == "TEXT"))
         if opts.get("check_words") and word_guard is not None:
             said = json.loads((work / "job" / "transcript.json").read_text())       # with their corrections
             report["word_check"] = word_guard(" ".join(w["text"] for w in said if w.get("text")))
@@ -191,6 +195,15 @@ def _first_frame(storage, job, prefix: str, made: dict, work: Path, on: bool) ->
         out = (cover_kit.first_frame(plain, made["cover"], made["cover_youtube"], work / f"ff_{name}.mp4",
                                      crf=23 if name == "reel_720" else 18) if on else plain)
         storage.put(key, out, "video/mp4")
+
+
+def _crisis_numbers() -> set[str]:
+    """The only numbers a helpline card may show (CLAUDE.md rule 8); none if the register can't be read."""
+    try:
+        from app.growth.crisis import all_numbers
+        return all_numbers()
+    except Exception:                  # no register: the card shows no number at all
+        return set()
 
 
 def spoken_check(text: str) -> list[dict]:

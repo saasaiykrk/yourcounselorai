@@ -300,6 +300,21 @@ class ApiTests(unittest.TestCase):
               "script": "Hello"}
         self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": ok}).status_code, 200)
 
+    def test_an_edit_list_is_checked_tidied_and_allows_a_long_video(self):
+        el = 'Main psychologist hoon|TEXT|Small name strip, lower left: your name, Psychologist|None|None|4\n'
+        big = {**self.body, "size_bytes": 2 * 1024 ** 3}
+        self.assertEqual(self.c.post("/v1/reels", json=big).status_code, 413, "a reel stays under 600 MB")
+        r = self.c.post("/v1/reels", json={**big, "options": {"edit_list": "# header only\n" + el}})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.j.get(r.json()["id"])["options"]["edit_list"],
+                         "Main psychologist hoon|TEXT|Small name strip, lower left: your name, Psychologist|||4")
+        self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": {"edit_list": "no rows here"}})
+                         .status_code, 422)
+        r = self.c.post("/v1/reels", json={**self.body, "options": {
+            "edit_list": "Call me|TEXT|Riya Sharma 9876543210 riya@example.com|None|None|3"}})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (422, "identifiers_detected"))
+        self.assertNotIn("9876543210", r.text, "identifier values are never returned")
+
     def test_spelling_check_endpoints_and_done(self):
         jid = self.c.post("/v1/reels", json=self.body).json()["id"]
         self.assertEqual(self.c.get(f"/v1/reels/{jid}/transcript").status_code, 409, "not ready yet")

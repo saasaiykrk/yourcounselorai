@@ -95,11 +95,13 @@ def logo_overlay(out_w: int, out_h: int) -> str:
             f"[LOGOBASE][lg]overlay=W-w-{margin}:{margin + int(out_h * (0.05 if out_h > out_w else 0))}")
 
 
-def add_music(video: Path, bed: Path, dest: Path) -> Path:
+def add_music(video: Path, bed: Path, dest: Path, quiet: list[tuple[float, float]] | None = None) -> Path:
     """The same reel with the music bed ducked under the voice: audio re-mixed, video copied (seconds, not a
-    re-render). The music-free file stays as it is, for counsellors who pick a track inside Instagram."""
+    re-render). The music-free file stays as it is, for counsellors who pick a track inside Instagram. `quiet`:
+    stretches with no music at all (an edit list's "No music")."""
+    mute = "".join(f",volume=0:enable='between(t,{a:.2f},{b:.2f})'" for a, b in (quiet or [])[:40])
     run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(video), "-i", str(bed), "-filter_complex",
-         "[0:a]asplit=2[v][sc];[1:a]aresample=48000[m];"
+         f"[0:a]asplit=2[v][sc];[1:a]aresample=48000{mute}[m];"
          "[m][sc]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=350[duck];"
          "[v][duck]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.71:level=false[a]",
          "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",

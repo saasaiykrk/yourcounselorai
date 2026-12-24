@@ -25,7 +25,8 @@ from .vibes import VIBES
 from .layout import FRAMINGS, SHAPES
 from .pipeline import MODES, STEPS
 from .cover import MAX_HEADLINE, MAX_WORDS
-from .storage import MAX_UPLOAD_BYTES, VIDEO_TYPES
+from .editlist import MAX_CHARS as MAX_LIST_CHARS, EditListError, parse as parse_list
+from .storage import MAX_LONG_UPLOAD_BYTES, MAX_UPLOAD_BYTES, VIDEO_TYPES
 from .transcribe import Word
 
 IMAGE_TYPES = ("image/jpeg", "image/png", "image/webp")
@@ -56,7 +57,8 @@ def _view(job: dict, storage=None) -> dict:
             "quality_passed": q.get("passed"), "post_caption": rep.get("post_caption", ""),
             "warnings": rep.get("steps", {}).get("inspect", {}).get("warning_text", []),
             "word_check": rep.get("word_check"),     # None: not chosen; []: checked, nothing found
-            "output": rep.get("steps", {}).get("inspect", {}).get("output_size"), "cover": _cover_view(job)}
+            "output": rep.get("steps", {}).get("inspect", {}).get("output_size"), "cover": _cover_view(job),
+            "edit_list": rep.get("edit_list"), "edit_list_check": rep.get("edit_list_check")}
     if storage is not None and job["status"] == "done" and job.get("outputs"):
         names = {"reel_1080": "reel-1080p.mp4", "reel_720": "reel-720p.mp4", "cover": "cover-instagram.jpg",
                  "cover_youtube": "cover-youtube.jpg", "reel_1080_nomusic": "reel-1080p-no-music.mp4"}
@@ -126,6 +128,7 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         music: str = "auto"              # auto (from the style) | off (they add music on Instagram) | a mood
         script: str | None = Field(default=None, max_length=6000)
         spellings: list[str] = Field(default_factory=list, max_length=20)
+        edit_list: str | None = Field(default=None, max_length=MAX_LIST_CHARS)   # their own shot list (editlist.py)
 
     class CoverIn(BaseModel):
         frame: int | None = Field(default=None, ge=0, le=50)   # one of the moments; None: the best one
@@ -157,9 +160,22 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
             raise HTTPException(422, "Unknown editing mode.")
         if body.content_type not in VIDEO_TYPES:
             raise HTTPException(415, "Please choose a video file (MP4, MOV or WebM).")
-        if body.size_bytes > MAX_UPLOAD_BYTES:
-            raise HTTPException(413, "This video file is too large.")
         o = body.options
+        if body.size_bytes > (MAX_LONG_UPLOAD_BYTES if o.edit_list else MAX_UPLOAD_BYTES):
+            raise HTTPException(413, "This video file is too large.")
+        if o.edit_list:
+            try:
+                o.edit_list = "\n".join(f"{r.spoken}|{r.kind}|{r.what}|{r.search}|{r.backup}|{r.seconds:g}"
+                                         for r in parse_list(o.edit_list))
+                from app.growth.core import clean_input
+                clean_input(o.edit_list)
+            except EditListError as e:
+                raise HTTPException(422, str(e))
+            except Exception as e:                       # client details: refused, values never returned
+                if type(e).__name__ == "IdentifiersInInput":
+                    raise HTTPException(422, {"error": "identifiers_detected", "message":
+                                              "Your edit list looks like it has client details. Remove them."})
+                raise
         if o.language not in (None, *LANGUAGES) or o.end_card not in END_CARDS or (
                 o.handle and not HANDLE.match(o.handle)) or o.shape not in ("original", *SHAPES) or (
                 o.preset not in PRESETS and o.preset not in VIBES) or (
@@ -182,7 +198,8 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
             return _view(job)
         if not storage.exists(job["source_key"]):
             raise HTTPException(409, "The video hasn't finished uploading yet.")
-        if storage.size(job["source_key"]) > MAX_UPLOAD_BYTES:
+        long = bool((job.get("options") or {}).get("edit_list"))
+        if storage.size(job["source_key"]) > (MAX_LONG_UPLOAD_BYTES if long else MAX_UPLOAD_BYTES):
             raise HTTPException(413, "This video file is too large.")
         funding = billing.reel_authorize(c, str(job_id)) if billing else "free"   # 402 with the ₹25 offer
         jobs.queue(job_id, c["id"], {"funding": funding})

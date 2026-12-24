@@ -60,6 +60,7 @@ class ReelOptions {
     this.checkWords = false,
     this.notes = '',
     this.spellings = const [],
+    this.editList = '',
   });
 
   final String mode;
@@ -89,6 +90,10 @@ class ReelOptions {
   final String notes;
   final List<String> spellings;
 
+  /// The counsellor's own shot list (server: video/reel/editlist.py): plain code follows it, no AI; videos up to
+  /// [reelMaxMinutesLong] minutes.
+  final String editList;
+
   ReelOptions copyWith({
     String? mode,
     String? shape,
@@ -107,6 +112,7 @@ class ReelOptions {
     bool? checkWords,
     String? notes,
     List<String>? spellings,
+    String? editList,
   }) => ReelOptions(
     mode: mode ?? this.mode,
     shape: shape ?? this.shape,
@@ -126,6 +132,7 @@ class ReelOptions {
     checkWords: checkWords ?? this.checkWords,
     notes: notes ?? this.notes,
     spellings: spellings ?? this.spellings,
+    editList: editList ?? this.editList,
   );
 
   Map<String, dynamic> toJson() => {
@@ -146,6 +153,7 @@ class ReelOptions {
     'check_words': checkWords,
     if (notes.trim().isNotEmpty) 'notes': notes.trim(),
     if (spellings.isNotEmpty) 'spellings': spellings,
+    if (editList.trim().isNotEmpty) 'edit_list': editList.trim(),
   };
 }
 
@@ -239,6 +247,7 @@ class ReelJob {
     this.toReview = 0,
     this.uploadUrl,
     this.uploadHeaders = const {},
+    this.editList,
   });
 
   factory ReelJob.fromJson(Map<String, dynamic> j) {
@@ -265,6 +274,9 @@ class ReelJob {
       toReview: _int(result['to_review']),
       uploadUrl: upload?['url'] as String?,
       uploadHeaders: {for (final e in ((upload?['headers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
+      editList: result['edit_list'] is Map
+          ? ReelEditListReport.fromJson((result['edit_list'] as Map).cast<String, dynamic>())
+          : null,
     );
   }
 
@@ -294,6 +306,9 @@ class ReelJob {
   final int toReview;
   final String? uploadUrl;
   final Map<String, String> uploadHeaders;
+
+  /// What the editor did with the counsellor's edit list; null without one.
+  final ReelEditListReport? editList;
 
   bool get working => status == 'queued' || status == 'running';
 
@@ -346,6 +361,50 @@ abstract interface class ReelStudioRepository {
 /// The largest video the server accepts (it checks again), and the longest.
 const reelMaxBytes = 600 * 1024 * 1024;
 const reelMaxMinutes = 3;
+
+/// With an edit list (long YouTube videos).
+const reelMaxBytesLong = 3 * 1024 * 1024 * 1024;
+const reelMaxMinutesLong = 15;
+const reelEditListMaxChars = 40000;
+const reelEditTypes = {'TEXT', 'FACE', 'STOCK', 'IMAGE', 'DRAW', 'CHAT'};
+
+/// How many lines of an edit list the editor can read (spoken words | TYPE | what appears | ... | seconds).
+int reelEditListRows(String text) => [
+  for (final line in text.split('\n'))
+    if (!line.trimLeft().startsWith('#'))
+      if (line.split('|') case [final spoken, final type, _, ...]
+          when spoken.trim().isNotEmpty && reelEditTypes.contains(type.trim().toUpperCase()))
+        line,
+].length;
+
+/// What the editor did with an edit list (the report's `edit_list`).
+class ReelEditListReport {
+  const ReelEditListReport({
+    this.rows = 0,
+    this.done = 0,
+    this.later = const {},
+    this.notFound = const [],
+    this.helplineRemoved = 0,
+  });
+
+  factory ReelEditListReport.fromJson(Map<String, dynamic> j) => ReelEditListReport(
+    rows: _int(j['rows']),
+    done: _int(j['done']),
+    later: {for (final e in ((j['later'] as Map?) ?? const {}).entries) '${e.key}': _int(e.value)},
+    notFound: [for (final n in (j['not_found'] as List? ?? const [])) _int(n)],
+    helplineRemoved: _int(j['helpline_parts_removed']),
+  );
+
+  final int rows;
+  final int done;
+
+  /// chart, stock, image, draw → lines that later steps of the editor will draw.
+  final Map<String, int> later;
+
+  /// Line numbers whose spoken words weren't found in the video.
+  final List<int> notFound;
+  final int helplineRemoved;
+}
 
 String reelSize(int bytes) =>
     bytes >= 1024 * 1024 ? '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB' : '${(bytes / 1024).ceil()} KB';

@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -75,6 +76,7 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
   @override
   void dispose() {
     _poll?.cancel();
+    _editList.dispose();
     super.dispose();
   }
 
@@ -94,7 +96,39 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
     f.length().then((n) => mounted && _file == f ? setState(() => _size = n) : null, onError: (_) {});
   }
 
-  bool get _tooBig => (_size ?? 0) > reelMaxBytes;
+  bool get _long => _o.editList.trim().isNotEmpty;
+  int get _maxBytes => _long ? reelMaxBytesLong : reelMaxBytes;
+  int get _maxMinutes => _long ? reelMaxMinutesLong : reelMaxMinutes;
+  bool get _tooBig => (_size ?? 0) > _maxBytes;
+  final _editList = TextEditingController();
+
+  Future<void> _pasteList() async {
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    _setList(text);
+  }
+
+  Future<void> _loadList() async {
+    try {
+      final f = await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'Text', extensions: ['txt', 'csv', 'tsv'], mimeTypes: ['text/plain', 'text/csv']),
+        ],
+      );
+      if (f != null) _setList(await f.readAsString());
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text("Couldn't open that file. Copy its text and use Paste instead.")));
+      }
+    }
+  }
+
+  void _setList(String text) {
+    final t = text.length > reelEditListMaxChars ? text.substring(0, reelEditListMaxChars) : text;
+    _editList.text = t;
+    setState(() => _o = _o.copyWith(editList: t));
+  }
 
   Future<bool> _buy(int quantity) async {
     final flow = PurchaseFlow(ref.read(billingRepositoryProvider), ref.read(paymentGatewayProvider));
@@ -226,7 +260,7 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
       children: [
         const Text(
           'Turn any video (up to 3 minutes) into a professional reel: trimmed pauses, captions, icon scenes, '
-          'graphics and music, from your own words.',
+          'graphics and music, from your own words. With your own edit list, up to 15 minutes (YouTube).',
           style: AppText.bodyMuted,
         ),
         const _Step(1, 'Your video'),
@@ -243,12 +277,12 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
                     const SizedBox(height: 2),
                     Text(
                       file == null
-                          ? 'Up to $reelMaxMinutes minutes, maximum ${reelSize(reelMaxBytes)}'
+                          ? 'Up to $_maxMinutes minutes, maximum ${reelSize(_maxBytes)}'
                           : _size == null
                           ? 'Ready'
                           : _tooBig
-                          ? '${reelSize(_size!)}: too large (maximum ${reelSize(reelMaxBytes)})'
-                          : '${reelSize(_size!)} · ready to send (up to $reelMaxMinutes minutes, max ${reelSize(reelMaxBytes)})',
+                          ? '${reelSize(_size!)}: too large (maximum ${reelSize(_maxBytes)})'
+                          : '${reelSize(_size!)} · ready to send (up to $_maxMinutes minutes, max ${reelSize(_maxBytes)})',
                       key: const ValueKey('rs-size'),
                       style: AppText.caption.copyWith(color: _tooBig ? AppColors.crisis : null),
                     ),
@@ -418,6 +452,49 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
             hintText: 'e.g. Show a pen when I talk about writing',
           ),
           onChanged: (v) => _o = _o.copyWith(notes: v),
+        ),
+        const SizedBox(height: 6),
+        Text('Your edit list (optional)', style: AppText.label),
+        const SizedBox(height: 4),
+        const Text(
+          'One line per moment: spoken words | TEXT, FACE, STOCK, IMAGE, DRAW or CHAT | what appears | search words '
+          '| backup | seconds. The editor follows it exactly, with no AI, for videos up to 15 minutes.',
+          style: AppText.caption,
+        ),
+        Row(
+          children: [
+            TextButton.icon(
+              key: const ValueKey('rs-list-paste'),
+              icon: const Icon(Icons.content_paste_rounded, size: 18),
+              onPressed: _busy ? null : _pasteList,
+              label: const Text('Paste'),
+            ),
+            TextButton.icon(
+              key: const ValueKey('rs-list-file'),
+              icon: const Icon(Icons.upload_file_rounded, size: 18),
+              onPressed: _busy ? null : _loadList,
+              label: const Text('Load .txt file'),
+            ),
+            if (_long)
+              TextButton(
+                key: const ValueKey('rs-list-clear'),
+                onPressed: _busy ? null : () => _setList(''),
+                child: const Text('Clear'),
+              ),
+          ],
+        ),
+        TextField(
+          key: const ValueKey('rs-edit-list'),
+          controller: _editList,
+          minLines: 2,
+          maxLines: 6,
+          maxLength: reelEditListMaxChars,
+          style: AppText.caption,
+          decoration: InputDecoration(
+            hintText: 'Main psychologist hoon|TEXT|Small name strip, lower left: your name, Psychologist|None|None|4',
+            helperText: _long ? '${reelEditListRows(_o.editList)} lines read' : null,
+          ),
+          onChanged: (v) => setState(() => _o = _o.copyWith(editList: v)),
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
@@ -1136,6 +1213,37 @@ class _ResultState extends State<_Result> {
             padding: const EdgeInsets.only(top: 8),
             child: Text('Tip: $w', style: AppText.caption),
           ),
+        if (widget.job.editList case final el?)
+          Container(
+            key: const ValueKey('rs-list-report'),
+            margin: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: AppColors.lavender, borderRadius: BorderRadius.circular(12)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Your edit list: ${el.done} of ${el.rows} lines done', style: AppText.label),
+                if (el.later.values.any((n) => n > 0))
+                  Text(
+                    'Coming in the next editor update: '
+                    '${[for (final e in el.later.entries)
+                      if (e.value > 0) '${e.value} ${_laterName(e.key)}'].join(', ')}.'
+                    ' The video shows you there for now.',
+                    style: AppText.caption,
+                  ),
+                if (el.notFound.isNotEmpty)
+                  Text(
+                    "Not found in what you said (line ${el.notFound.take(10).join(', ')}): check the spoken words.",
+                    style: AppText.caption,
+                  ),
+                if (el.helplineRemoved > 0)
+                  const Text(
+                    'A helpline card showed only the numbers from our approved crisis list; the rest was left out.',
+                    style: AppText.caption,
+                  ),
+              ],
+            ),
+          ),
         if (widget.job.wordCheck case final flags?)
           Container(
             key: const ValueKey('rs-word-check'),
@@ -1666,3 +1774,11 @@ class _PostKitCardState extends ConsumerState<_PostKitCard> {
     );
   }
 }
+
+String _laterName(String kind) => switch (kind) {
+  'chart' => 'charts',
+  'stock' => 'stock clips',
+  'image' => 'pictures',
+  'draw' => 'drawings',
+  _ => kind,
+};

@@ -31,6 +31,8 @@ every piece of their own content before export. Still required: every piece pass
 identifier values never returned (rule 5), and no client information in any content.
 Own scripts (24 December 2026): a counsellor may paste their own script (`POST /v1/growth/scripts/own`). For their own
 words the Ethics Guard runs and only warns, never blocks; the identifier cleaner still refuses client details.
+Edit lists (24 December 2026): in AI Reel Studio a counsellor may give their own shot list (`video/reel/editlist.py`).
+Plain code follows it (no AI, no tokens), videos up to 15 minutes; helpline cards show only register numbers (rule 8).
 Topic banks (`app/growth/rules/topic-banks/`, 13 December 2026): each counsellor confirms a topic's 4 points before
 using it (a sensitive topic needs a second confirmation); an admin can hide any topic for everyone.
 

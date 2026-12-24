@@ -335,6 +335,58 @@ void main() {
     expect(const ReelOptions().toJson()['check_words'], false, reason: 'off unless the counsellor chooses it');
   });
 
+  testWidgets('an edit list is pasted, counted, sent, and lifts the limit to 15 minutes', (tester) async {
+    _tall(tester);
+    final fake = FakeReels();
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(fake, path!));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Up to 3 minutes').evaluate().isNotEmpty ||
+          find.textContaining('max 600.0 MB').evaluate().isNotEmpty,
+      isTrue,
+    );
+    const list =
+        '# spoken | type | what | search | backup | seconds\n'
+        'Main psychologist hoon|TEXT|Small name strip, lower left: your name, Psychologist|None|None|4\n'
+        'Do baatein aur|FACE|Face only. No music, no effects|None|None|9\n'
+        'not a row at all';
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-edit-list')));
+    await tester.enterText(find.byKey(const ValueKey('rs-edit-list')), list);
+    await tester.pump();
+    expect(find.text('2 lines read'), findsOneWidget);
+    expect(find.textContaining('up to 15 minutes, max 3072.0 MB'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-no-client')));
+    await tester.tap(find.byKey(const ValueKey('rs-no-client')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-make')));
+    await tester.tap(find.byKey(const ValueKey('rs-make')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(fake.created!.toJson()['edit_list'], startsWith('# spoken'));
+    expect(const ReelOptions().toJson().containsKey('edit_list'), isFalse);
+  });
+
+  test('the edit-list report is read from the result', () {
+    final j = ReelJob.fromJson({
+      'id': 'j1',
+      'status': 'done',
+      'result': {
+        'edit_list': {
+          'rows': 60,
+          'done': 40,
+          'later': {'chart': 8, 'stock': 10, 'image': 1, 'draw': 1},
+          'not_found': [7, 9],
+          'helpline_parts_removed': 1,
+        },
+      },
+    });
+    expect((j.editList!.done, j.editList!.rows, j.editList!.later['stock']), (40, 60, 10));
+    expect(j.editList!.notFound, [7, 9]);
+    expect(reelEditListRows('a|TEXT|b\nc|WRONG|d\n#x|FACE|y'), 1);
+  });
+
   testWidgets('cover: pick a moment, edit the headline, first frame; then it is made and both sizes saved', (
     tester,
   ) async {
