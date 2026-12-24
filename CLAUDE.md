@@ -29,6 +29,8 @@ Counsellors' marketing content (reels, captions, free guides, lead pages, Google
 every piece of their own content before export. Still required: every piece passes the Ethics Guard
 (`app/growth/guard.py`; never weaken it, failing test first), crisis numbers only from the register (rule 8),
 identifier values never returned (rule 5), and no client information in any content.
+Own scripts (24 December 2026): a counsellor may paste their own script (`POST /v1/growth/scripts/own`). For their own
+words the Ethics Guard runs and only warns, never blocks; the identifier cleaner still refuses client details.
 Topic banks (`app/growth/rules/topic-banks/`, 13 December 2026): each counsellor confirms a topic's 4 points before
 using it (a sensitive topic needs a second confirmation); an admin can hide any topic for everyone.
 

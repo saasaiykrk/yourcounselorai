@@ -7,6 +7,11 @@ Growth Studio script endpoints (step 5; growth-studio-kit/phase-1/P1-04). Instal
   PUT  /v1/growth/scripts/{id}               save my edits (cleaner + guard again; no re-grading)
   POST /v1/growth/scripts/{id}/regenerate    new hooks, a new caption, or a whole new script
   POST /v1/growth/scripts/{id}/approve       approve (guard must pass; keyword unique) → ready to record
+  POST /v1/growth/scripts/own                paste my own script, or save changes to my own draft (free)
+  POST /v1/growth/scripts/own/suggest        AI writes the caption, pinned comment, DM reply and keyword (1 credit)
+
+My own scripts (owner, 24 December 2026): the Ethics Guard runs and only warns, never blocks; the identifier
+cleaner still refuses client details.
 
 Every route needs a complete Brand Kit (brand_kit_required) and Growth Studio switched on.
 """
@@ -23,8 +28,11 @@ PARTS = {"hooks": "Write 3 new hook options; keep every other field exactly as i
 def view(row: dict) -> dict:
     s = row["script"]
     score = row.get("score") or {}
-    return {"id": str(row["id"]), "topic_id": row["topic_id"], "status": row["status"],
-            "hook_family": row["hook_family"], "language": row["language"], "keyword": row["keyword"],
+    keyword = row["keyword"]
+    if scripts.is_own(row) and not s.get("keyword_chosen"):
+        keyword, s = "", {**s, "keyword": ""}             # a hidden placeholder: the counsellor chose no keyword
+    return {"id": str(row["id"]), "topic_id": row["topic_id"], "status": row["status"], "own": scripts.is_own(row),
+            "hook_family": row["hook_family"], "language": row["language"], "keyword": keyword,
             "script": s, "guard": row.get("guard") or {"block": False, "blocks": [], "warnings": []},
             "score": {"scores": score.get("scores") or {}, "average": core._average(score) if score else None,
                       "pass": core.score_passes(score) if score else False,
@@ -55,6 +63,39 @@ def install(app, store, ai, brand_kit_required, credits=None):
 
     class RegenerateIn(BaseModel):
         part: str = "all"
+
+    class OwnIn(BaseModel):
+        id: str | None = None             # a draft of my own to change; none = a new one
+        title: str
+        text: str
+        caption: str = ""
+        keyword: str = ""
+        pinned_comment: str = ""
+        dm_reply: str = ""
+        language: str | None = None
+
+    class SuggestIn(BaseModel):
+        title: str
+        text: str
+        language: str | None = None
+
+    def warn_only(checked) -> dict:
+        """The Ethics Guard's answer for my own words: every finding is a warning; nothing blocks."""
+        j = checked.to_json()
+        return {**j, "block": False, "blocks": [], "warnings": j["blocks"] + j["warnings"]}
+
+    def own_guard(c: dict, s: dict) -> dict:
+        checked = guard.check("script", scripts.guard_fields(s), sensitive=False, hook_family=None,
+                              language=s["language"], brand=c["brand_kit"])
+        out = warn_only(checked)
+        store.log_guard(c["id"], "script", [(w["rule"], "warned") for w in out["warnings"]], checked.rules_version)
+        return out
+
+    def no_identifiers(*texts: str) -> None:
+        try:
+            core.clean_input("\n".join(t for t in texts if t))
+        except core.IdentifiersInInput as e:
+            raise HTTPException(422, {"error": "identifiers_detected", "types": sorted(e.counts)})
 
     def topic_for(c: dict, topic_id: str):
         t = topic_bank.bank().get(topic_id)
@@ -134,6 +175,8 @@ def install(app, store, ai, brand_kit_required, credits=None):
         if row["status"] == "approved":
             raise HTTPException(409, {"error": "approved", "message": "This script is approved; write a new one "
                                                                     "to change it."})
+        if scripts.is_own(row):
+            raise HTTPException(422, {"error": "invalid", "message": "Change your own script by pasting it again."})
         new = scripts.apply_edits(row["script"], body.script)
         problems = core.validate(new, core.schema("script"))
         if problems:
@@ -153,7 +196,7 @@ def install(app, store, ai, brand_kit_required, credits=None):
     @app.post("/v1/growth/scripts/{sid}/regenerate")
     def growth_script_regenerate(sid: str, body: RegenerateIn, c: dict = Depends(brand_kit_required)):
         row = mine(c, sid)
-        if body.part not in PARTS or row["status"] == "approved":
+        if body.part not in PARTS or row["status"] == "approved" or scripts.is_own(row):
             raise HTTPException(422, {"error": "invalid", "message": "That can't be rewritten."})
         if store.scripts_today(c["id"]) >= scripts.DAILY_LIMIT:
             raise HTTPException(429, {"error": "too_many", "message": "That's today's limit. Try again tomorrow."})
@@ -175,6 +218,13 @@ def install(app, store, ai, brand_kit_required, credits=None):
         row = mine(c, sid)
         if row["status"] == "approved":
             return view(row)
+        if scripts.is_own(row):
+            s = row["script"]
+            if s.get("keyword_chosen") and row["keyword"] in store.taken_keywords(c["id"]):
+                raise HTTPException(409, {"error": "keyword_taken",
+                                          "message": f"You already used the keyword {row['keyword']}. Choose "
+                                                     "another one."})
+            return view(store.update_script(c["id"], sid, {"status": "approved", "guard": own_guard(c, s)}))
         t = topic_bank.bank().get(row["topic_id"])
         checked = guard.check("script", scripts.guard_fields(row["script"]), sensitive=bool(t and t.sensitive),
                               hook_family=row["hook_family"], language=row["language"], brand=c["brand_kit"])
@@ -189,3 +239,51 @@ def install(app, store, ai, brand_kit_required, credits=None):
         approved = store.update_script(c["id"], sid, {"status": "approved", "guard": checked.to_json()})
         store.record_use(c["id"], row["topic_id"], row["hook_family"], c["brand_kit"].get("city"))
         return view(approved)
+
+    @app.post("/v1/growth/scripts/own")
+    def growth_script_own(body: OwnIn, c: dict = Depends(brand_kit_required)):
+        problems = scripts.own_problems(body.title, body.text, body.caption, body.keyword, body.pinned_comment,
+                                        body.dm_reply)
+        if problems:
+            raise HTTPException(422, {"error": "invalid", "message": problems[0], "problems": problems})
+        no_identifiers(body.title, body.text, body.caption, body.pinned_comment, body.dm_reply)
+        row = mine(c, body.id) if body.id else None
+        if row is not None and (not scripts.is_own(row) or row["status"] == "approved"):
+            raise HTTPException(409, {"error": "approved", "message": "That script can't be changed here."})
+        language = scripts.own_language(body.text, body.language)
+        keyword, chosen = scripts.own_keyword(body.keyword, store.taken_keywords(c["id"]))
+        if row is not None and not chosen and not row["script"].get("keyword_chosen"):
+            keyword = row["keyword"]                      # keep the hidden placeholder
+        s = scripts.own_script(title=body.title, text=body.text, caption=body.caption, keyword=keyword,
+                               keyword_chosen=chosen, pinned_comment=body.pinned_comment, dm_reply=body.dm_reply,
+                               language=language)
+        g = own_guard(c, s)
+        if row is not None:
+            return view(store.update_script(c["id"], row["id"], {"script": s, "guard": g, "language": language,
+                                                                 "keyword": keyword}))
+        return view(store.create_script(c["id"], {"topic_id": scripts.OWN_TOPIC, "topic_version": 0,
+                                                  "hook_family": scripts.OWN_HOOK, "language": language,
+                                                  "keyword": keyword, "script": s, "score": None, "guard": g,
+                                                  "skill_version": "own", "rules_version": g["rules_version"]}))
+
+    @app.post("/v1/growth/scripts/own/suggest")
+    def growth_script_own_suggest(body: SuggestIn, c: dict = Depends(brand_kit_required)):
+        problems = scripts.own_problems(body.title, body.text, "", "", "", "")
+        if problems:
+            raise HTTPException(422, {"error": "invalid", "message": problems[0], "problems": problems})
+        no_identifiers(body.title, body.text)
+        language = scripts.own_language(body.text, body.language)
+        with charged(credits, c):
+            try:
+                out = ai.generate("own-script-post", {"title": body.title, "script": body.text, "language": language,
+                                                      "taken_keywords": store.taken_keywords(c["id"])},
+                                  "own-post", brand=c["brand_kit"], cid=c["id"])
+            except core.GrowthAIError as e:
+                raise HTTPException(502, {"error": "generation_failed", "message": e.message})
+        cap = out["caption"]
+        caption = "\n".join([cap["first_line"], cap["body"], " ".join(cap.get("hashtags") or [])]).strip()
+        s = scripts.own_script(title=body.title, text=body.text, caption=caption, keyword=out["keyword"],
+                               keyword_chosen=True, pinned_comment=out["pinned_comment"], dm_reply=out["dm_reply"],
+                               language=language)
+        return {"caption": caption, "keyword": out["keyword"], "pinned_comment": out["pinned_comment"],
+                "dm_reply": out["dm_reply"], "guard": own_guard(c, s)}

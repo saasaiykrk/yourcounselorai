@@ -99,3 +99,72 @@ def edited_text(s: dict) -> str:
 
 def sensitive_line(topic, language: str) -> str | None:
     return crisis.short_line(language) if topic.sensitive else None
+
+
+# --- The counsellor's own script, pasted (owner, 24 December 2026) ----------------------------------------------
+# Their own words, for Reels or any other channel. Stored like a generated script so the teleprompter, the AI editor
+# and the Post kit work the same, under a reserved topic id. The Ethics Guard runs and only warns (never blocks);
+# the identifier cleaner still refuses client details. No topic, so no free guide.
+OWN_TOPIC = "OWN-000"
+OWN_HOOK = "own"
+OWN_MAX_TEXT = 8000
+OWN_MAX_PARTS = 40
+OWN_LIMITS = {"title": 120, "caption": 2200, "pinned_comment": 500, "dm_reply": 1000}
+_KEYWORD = re.compile(r"^[A-Z]{3,10}$")
+
+
+def is_own(row: dict) -> bool:
+    return row.get("topic_id") == OWN_TOPIC
+
+
+def own_language(text: str, asked: str | None) -> str:
+    if asked in ("en", "hi", "hinglish"):
+        return asked
+    return "hi" if re.search(r"[\u0900-\u097F]", text) else "en"
+
+
+def own_keyword(asked: str | None, taken: list[str]) -> tuple[str, bool]:
+    """(keyword, chosen by the counsellor). A blank keyword gets a hidden placeholder the database accepts."""
+    k = (asked or "").strip().upper()
+    if k:
+        return k, True
+    import secrets
+    while True:
+        k = "OWN" + "".join(secrets.choice("ABCDEFGHIJKLMNOPQRSTUVWXYZ") for _ in range(5))
+        if k not in taken:
+            return k, False
+
+
+def own_script(*, title: str, text: str, caption: str = "", keyword: str, keyword_chosen: bool,
+               pinned_comment: str = "", dm_reply: str = "", language: str = "en") -> dict:
+    """The stored script for pasted text: each paragraph (blank line between) is one teleprompter part."""
+    parts = [p.strip() for p in re.split(r"\n\s*\n", text.strip()) if p.strip()]
+    if len(parts) > OWN_MAX_PARTS:
+        parts = parts[:OWN_MAX_PARTS - 1] + ["\n\n".join(parts[OWN_MAX_PARTS - 1:])]
+    first, _, rest = caption.strip().partition("\n")
+    s = {"own": True, "hook_family": OWN_HOOK, "language": language, "title": title.strip(), "label": "",
+         "source": None, "hooks": [],
+         "beats": [{"beat": f"P{i + 1}", "seconds": "", "spoken": p, "visual": "", "onscreen": ""}
+                   for i, p in enumerate(parts)],
+         "points": [], "keyword": keyword, "keyword_chosen": keyword_chosen, "guide_name": "",
+         "caption": {"first_line": first.strip(), "body": rest.strip(), "hashtags": []},
+         "pinned_comment": pinned_comment.strip(), "dm_reply": dm_reply.strip(), "filming_notes": "", "end_card": "",
+         "honesty_notes": []}
+    s["estimated_seconds"] = estimate_seconds(s, language)
+    return s
+
+
+def own_problems(title: str, text: str, caption: str, keyword: str, pinned: str, dm: str) -> list[str]:
+    out = []
+    if not title.strip():
+        out.append("Give your script a title.")
+    if not text.strip():
+        out.append("Paste your script.")
+    if len(text) > OWN_MAX_TEXT:
+        out.append(f"The script is too long (up to {OWN_MAX_TEXT} characters).")
+    for name, v in (("title", title), ("caption", caption), ("pinned_comment", pinned), ("dm_reply", dm)):
+        if len(v) > OWN_LIMITS[name]:
+            out.append(f"The {name.replace('_', ' ')} is too long (up to {OWN_LIMITS[name]} characters).")
+    if keyword.strip() and not _KEYWORD.match(keyword.strip().upper()):
+        out.append("The keyword is one word of 3 to 10 letters (A to Z), e.g. CALM.")
+    return out

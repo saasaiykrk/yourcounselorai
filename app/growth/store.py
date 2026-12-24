@@ -154,7 +154,8 @@ class MemoryStore:
     def scripts_today(self, cid) -> int:
         since = datetime.now(timezone.utc) - timedelta(days=1)
         with self._lock:
-            return sum(1 for r in self._scripts.values() if r["clinician_id"] == str(cid) and r["created_at"] >= since)
+            return sum(1 for r in self._scripts.values() if r["clinician_id"] == str(cid) and r["created_at"] >= since
+                       and r["topic_id"] != "OWN-000")      # pasted scripts of my own don't count (no AI)
 
     # free guides (migration 026)
     def booking_slug(self, cid) -> str | None:
@@ -330,7 +331,7 @@ class DbStore:
                                 order by created_at desc limit %s""", (str(cid), limit)).fetchall()
 
     def update_script(self, cid, sid, changes: dict) -> dict | None:
-        allowed = {"script", "guard", "status", "keyword"}
+        allowed = {"script", "guard", "status", "keyword", "language"}
         sets = [f"{k}=%s" for k in changes if k in allowed]
         vals = [json.dumps(v) if k in ("script", "guard") else v for k, v in changes.items() if k in allowed]
         if changes.get("status") == "approved":
@@ -347,7 +348,7 @@ class DbStore:
 
     def scripts_today(self, cid) -> int:
         with self._conn() as c:
-            return c.execute("""select count(*) n from growth_scripts where clinician_id=%s
+            return c.execute("""select count(*) n from growth_scripts where clinician_id=%s and topic_id <> 'OWN-000'
                                 and created_at > now() - interval '1 day'""", (str(cid),)).fetchone()["n"]
 
     # free guides (migration 026)

@@ -215,6 +215,22 @@ abstract interface class GrowthRepository {
 
   Future<GrowthScript> approveScript(String id);
 
+  /// Pastes the counsellor's own script, or saves changes to their own draft ([id]). Free; no AI. Throws
+  /// IdentifiersDetected when it holds client details.
+  Future<GrowthScript> saveOwnScript({
+    String? id,
+    required String title,
+    required String text,
+    String caption = '',
+    String keyword = '',
+    String pinnedComment = '',
+    String dmReply = '',
+  });
+
+  /// AI writes the caption, keyword, pinned comment and DM reply for the counsellor's own script (1 Growth
+  /// credit). Nothing is saved.
+  Future<OwnPostSuggestion> suggestOwnPost({required String title, required String text});
+
   /// The free guide for an approved script: the existing one, or a new one (can take a minute); [remake] writes it
   /// again. Throws BillingRefused with the server's message (e.g. Hindi script not yet supported).
   Future<GrowthHandout> handout(
@@ -343,6 +359,37 @@ class ApiGrowthRepository implements GrowthRepository {
   @override
   Future<GrowthScript> approveScript(String id) async =>
       GrowthScript.fromJson(await _api.growth('POST', 'scripts/$id/approve'));
+
+  @override
+  Future<GrowthScript> saveOwnScript({
+    String? id,
+    required String title,
+    required String text,
+    String caption = '',
+    String keyword = '',
+    String pinnedComment = '',
+    String dmReply = '',
+  }) async => GrowthScript.fromJson(
+    await _api.growth(
+      'POST',
+      'scripts/own',
+      body: {
+        'id': ?id,
+        'title': title,
+        'text': text,
+        'caption': caption,
+        'keyword': keyword.trim().toUpperCase(),
+        'pinned_comment': pinnedComment,
+        'dm_reply': dmReply,
+      },
+    ),
+  );
+
+  @override
+  Future<OwnPostSuggestion> suggestOwnPost({required String title, required String text}) async =>
+      OwnPostSuggestion.fromJson(
+        await _api.growth('POST', 'scripts/own/suggest', body: {'title': title, 'text': text}),
+      );
 
   @override
   Future<GrowthHandout> handout(
@@ -587,8 +634,62 @@ class PreviewGrowthRepository implements GrowthRepository {
   @override
   Future<GrowthScript> approveScript(String id) async {
     final old = _scripts[id]!;
-    return _save({...previewScriptJson(id, old.topicId, status: 'approved'), 'script': old.script});
+    return _save({
+      ...previewScriptJson(id, old.topicId, status: 'approved'),
+      'script': old.script,
+      'own': old.own,
+      'keyword': old.keyword,
+    });
   }
+
+  @override
+  Future<GrowthScript> saveOwnScript({
+    String? id,
+    required String title,
+    required String text,
+    String caption = '',
+    String keyword = '',
+    String pinnedComment = '',
+    String dmReply = '',
+  }) async {
+    final parts = [
+      for (final p in text.trim().split(RegExp(r'\n\s*\n')))
+        if (p.trim().isNotEmpty) p.trim(),
+    ];
+    final lines = caption.trim().split('\n');
+    return _save({
+      'id': id ?? 'preview-${_next++}',
+      'topic_id': 'OWN-000',
+      'status': 'draft',
+      'own': true,
+      'hook_family': 'own',
+      'language': 'en',
+      'keyword': keyword.trim().toUpperCase(),
+      'script': {
+        'own': true,
+        'title': title.trim(),
+        'hooks': <String>[],
+        'beats': [
+          for (final (i, p) in parts.indexed) {'beat': 'P${i + 1}', 'spoken': p, 'visual': '', 'onscreen': ''},
+        ],
+        'keyword': keyword.trim().toUpperCase(),
+        'caption': {'first_line': lines.first, 'body': lines.skip(1).join('\n').trim(), 'hashtags': <String>[]},
+        'pinned_comment': pinnedComment.trim(),
+        'dm_reply': dmReply.trim(),
+      },
+      'guard': {'block': false, 'blocks': <Object>[], 'warnings': <Object>[]},
+      'estimated_seconds': (text.split(RegExp(r'\s+')).length / 2.3).round(),
+    });
+  }
+
+  @override
+  Future<OwnPostSuggestion> suggestOwnPost({required String title, required String text}) async =>
+      const OwnPostSuggestion(
+        caption: "Comment CALM and I'll send you more on this 🌿\nSmall steps help.\n#mentalhealth #pune",
+        keyword: 'CALM',
+        pinnedComment: 'Comment CALM 🌿',
+        dmReply: 'Thank you! One small step: breathe slowly for a minute. Book a call: {BOOKING_LINK}',
+      );
 }
 
 /// One rule the Ethics Guard applied (server: app/growth/guard.py).

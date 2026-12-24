@@ -20,6 +20,7 @@ import 'features/education/education_screen.dart';
 import 'features/gallery/gallery_screen.dart';
 import 'features/growth/brand_kit_screen.dart';
 import 'features/growth/growth_home_screen.dart';
+import 'features/growth/own_script_screen.dart';
 import 'features/growth/script_screens.dart';
 import 'features/growth/topics_screen.dart';
 import 'core/growth/topics.dart';
@@ -76,6 +77,7 @@ GoRouter buildRouter({String initialLocation = '/'}) {
         builder: (_, state) =>
             state.extra is GrowthTopic ? ScriptSetupScreen(topic: state.extra! as GrowthTopic) : const TopicsScreen(),
       ),
+      GoRoute(path: '/growth/scripts/own', builder: (_, _) => const OwnScriptScreen()),
       GoRoute(
         path: '/growth/scripts/:id',
         builder: (_, state) => ScriptScreen(id: state.pathParameters['id']!),

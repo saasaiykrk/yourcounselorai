@@ -1,0 +1,20 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "Own script post text",
+ "type": "object",
+ "required": ["keyword", "caption", "pinned_comment", "dm_reply"],
+ "properties": {
+  "keyword": {"type": "string", "pattern": "^[A-Z]{3,10}$"},
+  "caption": {
+   "type": "object",
+   "required": ["first_line", "body", "hashtags"],
+   "properties": {
+    "first_line": {"type": "string", "maxLength": 150},
+    "body": {"type": "string", "maxLength": 600},
+    "hashtags": {"type": "array", "maxItems": 6, "items": {"type": "string", "maxLength": 40}}
+   }
+  },
+  "pinned_comment": {"type": "string", "maxLength": 300},
+  "dm_reply": {"type": "string", "maxLength": 600}
+ }
+}
