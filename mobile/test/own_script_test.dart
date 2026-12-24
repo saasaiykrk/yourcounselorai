@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:your_counselor/core/api/api_exceptions.dart';
 import 'package:your_counselor/core/growth/brand_kit.dart';
+import 'package:your_counselor/core/growth/credits.dart';
 import 'package:your_counselor/core/growth/scripts.dart';
 import 'package:your_counselor/core/providers.dart';
 import 'package:your_counselor/features/growth/own_script_screen.dart';
@@ -14,6 +15,11 @@ import 'package:your_counselor/features/growth/script_screens.dart';
 
 class _Repo extends PreviewGrowthRepository {
   bool refuse = false;
+  GrowthCredits status = const GrowthCredits();
+
+  @override
+  Future<GrowthCredits> credits() async => status;
+
   int suggested = 0;
   Map<String, String>? saved;
 
@@ -164,6 +170,16 @@ void main() {
     await _tap(tester, 'own-save');
     expect(repo.saved!['id'], isNotEmpty, reason: 'the same draft is changed');
     expect(find.text('Breathe in for four, out for six.'), findsOneWidget);
+  });
+
+  testWidgets('no Scale, BYOK or credits: pasting is closed and explains why', (tester) async {
+    final repo = await _pump(tester);
+    repo.status = const GrowthCredits(pricing: true, own: false);
+    await tester.enterText(find.byKey(const ValueKey('own-title')), 'Breathing');
+    await tester.enterText(find.byKey(const ValueKey('own-text')), 'Breathe in for four.');
+    await _tap(tester, 'own-save');
+    expect(repo.saved, isNull);
+    expect(find.text('In Scale, or with credits'), findsOneWidget);
   });
 
   testWidgets('client details are refused with a clear message', (tester) async {

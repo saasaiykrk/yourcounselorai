@@ -57,10 +57,10 @@ class FakeCredits:
     """Records what the routes charge; `refuse` makes the next authorize raise the 402 billing would."""
 
     def __init__(self):
-        self.held, self.settled, self.refuse = [], [], False
+        self.held, self.settled, self.refuse, self.own = [], [], False, True
 
     def status(self, c):
-        return {"pricing": True, "credits": 7}
+        return {"pricing": True, "credits": 7, "own": self.own}
 
     def authorize(self, c, key):
         if self.refuse:
@@ -196,6 +196,14 @@ class ScriptApiTests(unittest.TestCase):
         self.assertEqual(ok["status"], "approved")
         self.assertEqual(self.store.uses("c1"), [], "no topic was used")
 
+    def test_pasting_needs_scale_byok_or_credits(self):
+        self.credits.own = False
+        r = self.own()
+        self.assertEqual((r.status_code, r.json()["detail"]["error"], r.json()["detail"]["feature"]),
+                         (402, "plan_required", "own_scripts"))
+        self.assertIn("Scale", r.json()["detail"]["message"])
+        self.assertEqual(self.store.list_scripts("c1"), [], "nothing saved")
+
     def test_the_ethics_guard_only_warns_on_my_own_words(self):
         r = self.own(text="This will cure your anxiety in 7 days.", caption="Guaranteed results.").json()
         g = r["guard"]
@@ -288,7 +296,7 @@ class ScriptApiTests(unittest.TestCase):
         self.client.put(f"/v1/growth/scripts/{first['id']}", json={"script": {"title": "Why listening matters"}})
         self.client.post(f"/v1/growth/scripts/{first['id']}/regenerate", json={"part": "hooks"})
         self.assertEqual(len(self.credits.held), 2, "the edit cost nothing; the remake one")
-        self.assertEqual(self.client.get("/v1/growth/credits").json(), {"pricing": True, "credits": 7})
+        self.assertEqual(self.client.get("/v1/growth/credits").json(), {"pricing": True, "credits": 7, "own": True})
 
     def test_the_script_is_built_on_the_counsellors_own_points(self):
         mine = ["Say what you heard", "Ask before you fix", "Lower your voice", "Agree a pause word"]

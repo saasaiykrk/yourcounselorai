@@ -8,6 +8,7 @@ import '../../../core/growth/scripts.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../growth_credits_card.dart';
 import 'reel_studio_screen.dart';
 
 /// What the review screen hands back to the teleprompter.
@@ -161,7 +162,8 @@ class _ReelReviewScreenState extends ConsumerState<ReelReviewScreen> {
   }
 
   Future<void> _share() async {
-    if (_unsaved && !await _save()) return;
+    if (!await ownFeaturesOpen(context, ref)) return;
+    if (!mounted || (_unsaved && !await _save())) return;
     final v = _saved!;
     setState(() {
       _busy = true;
@@ -190,7 +192,8 @@ class _ReelReviewScreenState extends ConsumerState<ReelReviewScreen> {
 
   /// The raw video, as recorded, into the phone's gallery (album YourCounselor): no editing needed.
   Future<void> _toGallery() async {
-    if (_unsaved && !await _save()) return;
+    if (!await ownFeaturesOpen(context, ref)) return;
+    if (!mounted || (_unsaved && !await _save())) return;
     final v = _saved!;
     setState(() {
       _busy = true;

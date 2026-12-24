@@ -12,6 +12,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/surfaces.dart';
 import '../guide_pdf.dart';
+import '../growth_credits_card.dart';
 import 'reel_review_screen.dart';
 import 'reel_studio_screen.dart';
 import 'teleprompter_screen.dart';
@@ -78,7 +79,7 @@ class ReelWorkspaceCard extends ConsumerWidget {
 
     Future<void> toGallery() async {
       final messenger = ScaffoldMessenger.of(context);
-      if (video == null) return;
+      if (video == null || !await ownFeaturesOpen(context, ref)) return;
       try {
         await ref.read(reelPosterProvider).save(video.path, video: true);
         messenger.showSnackBar(const SnackBar(content: Text('Saved to your gallery (album YourCounselor).')));
@@ -95,6 +96,7 @@ class ReelWorkspaceCard extends ConsumerWidget {
         messenger.showSnackBar(const SnackBar(content: Text('Record and save a video first.')));
         return;
       }
+      if (!await ownFeaturesOpen(context, ref)) return;
       try {
         final r = await ref
             .read(reelSharerProvider)

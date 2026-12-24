@@ -41,6 +41,7 @@ class GrowthCredits {
     this.credits = 0,
     this.offer,
     this.message,
+    this.own = true,
   });
 
   factory GrowthCredits.fromJson(Map<String, dynamic> j) => GrowthCredits(
@@ -51,6 +52,7 @@ class GrowthCredits {
     credits: _int(j['credits']),
     offer: j['offer'] is Map ? GrowthPackOffer.fromJson((j['offer'] as Map).cast<String, dynamic>()) : null,
     message: j['message'] as String?,
+    own: j['own'] != false,
   );
 
   /// Plans are switched on (otherwise Growth Studio is free and nothing is shown).
@@ -66,6 +68,15 @@ class GrowthCredits {
   final GrowthPackOffer? offer;
   final String? message;
 
+  /// Pasting your own script and downloading or sharing a recorded video (owner, 24 Dec 2026): Scale or BYOK
+  /// Scale, or any credits left.
+  final bool own;
+
   /// Something can be written right now without paying.
   bool get canWrite => !pricing || (daily && !dailyUsed) || credits > 0;
 }
+
+/// Why own scripts and raw video downloads are closed (server: app/growth/scripts_api.OWN_LOCKED).
+const ownLockedMessage =
+    'Pasting your own script and downloading your recorded videos are in Scale and BYOK Scale, or open while you '
+    'have credits. Buy a pack or choose a plan to use them.';

@@ -592,6 +592,20 @@ class BillingApiTests(unittest.TestCase):
         st = self.growth_status()
         self.assertEqual((st["daily"], st["credits"], st["locked"]), (False, 49, False))
 
+    def test_own_scripts_and_raw_downloads_need_scale_or_credits(self):
+        # Owner, 24 Dec 2026: Scale / BYOK Scale (the free script a day), or anyone with credits left.
+        self.assertTrue(main.BILLING.growth_status({"id": self.cid})["own"], "pricing off: open")
+        self.configure({"enabled": True})
+        self.paid(self.buy("practice"))
+        self.assertFalse(self.growth_status()["own"], "Practice with no credits: closed")
+        self.paid(self.buy("growth_pack"))
+        self.assertTrue(self.growth_status()["own"], "credits left: open")
+
+    def test_scale_opens_own_scripts(self):
+        self.configure({"enabled": True})
+        self.paid(self.buy("scale"))
+        self.assertTrue(self.growth_status()["own"])
+
     def test_scale_gets_one_free_script_a_day_that_does_not_carry_over(self):
         self.configure({"enabled": True})
         self.paid(self.buy("scale"))

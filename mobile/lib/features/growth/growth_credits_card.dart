@@ -128,11 +128,34 @@ Future<bool> buyGrowthCredits(BuildContext context, WidgetRef ref) async {
 
 /// True when [e] is Growth Studio saying "nothing to pay with" (402): no free script left and no credits, or Learn.
 bool isGrowthPayment(Object e) =>
-    (e is PaymentRequired && e.plan == 'growth_pack') || (e is PlanRequired && e.feature == 'growth');
+    (e is PaymentRequired && e.plan == 'growth_pack') ||
+    (e is PlanRequired && (e.feature == 'growth' || e.feature == 'own_scripts'));
+
+/// Own scripts and downloading or sharing a recorded video (owner, 24 Dec 2026): Scale, BYOK Scale or any credits
+/// left. True when open; otherwise explains and offers a pack or the plans, and returns false.
+Future<bool> ownFeaturesOpen(BuildContext context, WidgetRef ref) async {
+  final GrowthCredits c;
+  try {
+    c = await ref.read(growthRepositoryProvider).credits();
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't reach YourCounselor. Check your connection and try again.")),
+      );
+    }
+    return false;
+  }
+  if (c.own) return true;
+  if (context.mounted) {
+    await askForGrowthCredits(context, ref, const PlanRequired(feature: 'own_scripts', message: ownLockedMessage));
+  }
+  return false;
+}
 
 /// After a 402 from a Growth action: explains and offers the pack (or the plans, on Learn). True if bought.
 Future<bool> askForGrowthCredits(BuildContext context, WidgetRef ref, Object e) async {
-  final locked = e is PlanRequired;
+  final locked = e is PlanRequired && e.feature == 'growth';
+  final own = e is PlanRequired && e.feature == 'own_scripts';
   final message = switch (e) {
     PaymentRequired(:final message) => message,
     PlanRequired(:final message) => message,
@@ -152,7 +175,14 @@ Future<bool> askForGrowthCredits(BuildContext context, WidgetRef ref, Object e) 
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(locked ? 'Growth Studio is part of Scale' : 'Get more scripts', style: AppText.sectionTitle),
+            Text(
+              locked
+                  ? 'Growth Studio is part of Scale'
+                  : own
+                  ? 'In Scale, or with credits'
+                  : 'Get more scripts',
+              style: AppText.sectionTitle,
+            ),
             const SizedBox(height: 8),
             Text(message, style: AppText.body),
             if (offer != null) ...[

@@ -96,6 +96,7 @@ class _OwnScriptScreenState extends ConsumerState<OwnScriptScreen> {
       setState(() => _error = problem);
       return;
     }
+    if (!await ownFeaturesOpen(context, ref) || !mounted) return;
     setState(() {
       _busy = 'save';
       _error = null;
@@ -120,6 +121,7 @@ class _OwnScriptScreenState extends ConsumerState<OwnScriptScreen> {
       }
     } catch (e) {
       if (mounted) setState(() => _error = _errorText(e));
+      if (mounted && isGrowthPayment(e)) await askForGrowthCredits(context, ref, e);
     } finally {
       if (mounted) setState(() => _busy = null);
     }

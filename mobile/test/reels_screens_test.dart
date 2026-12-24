@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:your_counselor/core/growth/brand_kit.dart';
+import 'package:your_counselor/core/growth/credits.dart';
 import 'package:your_counselor/core/growth/post_kit.dart';
 import 'package:your_counselor/core/growth/reels.dart';
 import 'package:your_counselor/core/growth/scripts.dart';
@@ -162,6 +163,12 @@ class FakeGallery implements ReelPoster {
   Future<ShareOutcome> share(String path, {required String text}) async => ShareOutcome.chosen;
 }
 
+class _CreditsRepo extends PreviewGrowthRepository {
+  GrowthCredits status = const GrowthCredits();
+  @override
+  Future<GrowthCredits> credits() async => status;
+}
+
 class FakeAwake implements ScreenAwake {
   final calls = <bool>[];
   @override
@@ -178,7 +185,7 @@ class Fakes {
   final sharer = FakeSharer();
   final awake = FakeAwake();
   final gallery = FakeGallery();
-  final repo = PreviewGrowthRepository();
+  final repo = _CreditsRepo();
   List<Override> extra = const [];
 
   List<Override> get overrides => [
@@ -461,8 +468,9 @@ void main() {
   });
 
   group('Review', () {
-    Future<Fakes> openTake(WidgetTester tester, {bool aiEditor = false}) async {
+    Future<Fakes> openTake(WidgetTester tester, {bool aiEditor = false, GrowthCredits? credits}) async {
       final f = Fakes();
+      if (credits != null) f.repo.status = credits;
       if (aiEditor) f.extra = [reelCreditsProvider.overrideWith((ref) async => const ReelCredits())];
       await _pump(
         tester,
@@ -550,6 +558,20 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('rv-gallery')));
       await tester.pumpAndSettle();
       expect(find.textContaining("Couldn't save to the gallery"), findsOneWidget);
+    });
+
+    testWidgets('no Scale, BYOK or credits: download and share are closed', (tester) async {
+      final f = await openTake(tester, credits: const GrowthCredits(pricing: true, own: false));
+      await tester.ensureVisible(find.byKey(const ValueKey('rv-gallery')));
+      await tester.tap(find.byKey(const ValueKey('rv-gallery')));
+      await tester.pumpAndSettle();
+      expect(f.gallery.saved, isEmpty);
+      expect(find.text('In Scale, or with credits'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rv-share')));
+      await tester.pumpAndSettle();
+      expect(f.sharer.shared, isEmpty);
     });
 
     testWidgets('a storage failure keeps the take, and replacing a saved video asks first', (tester) async {

@@ -42,6 +42,10 @@ def view(row: dict) -> dict:
             str(row["created_at"])}
 
 
+OWN_LOCKED = ("Pasting your own script and downloading your recorded videos are in Scale and BYOK Scale, or open "
+              "while you have credits. Buy a pack or choose a plan to use them.")
+
+
 def install(app, store, ai, brand_kit_required, credits=None):
     """`credits`: app/growth/credits.Billed in the server (a new script or a remake costs one Growth credit, or
     today's free script); Free when not given."""
@@ -242,6 +246,8 @@ def install(app, store, ai, brand_kit_required, credits=None):
 
     @app.post("/v1/growth/scripts/own")
     def growth_script_own(body: OwnIn, c: dict = Depends(brand_kit_required)):
+        if not credits.status(c).get("own", True):        # Scale / BYOK Scale, or any credits left (owner)
+            raise HTTPException(402, {"error": "plan_required", "feature": "own_scripts", "message": OWN_LOCKED})
         problems = scripts.own_problems(body.title, body.text, body.caption, body.keyword, body.pinned_comment,
                                         body.dm_reply)
         if problems:
