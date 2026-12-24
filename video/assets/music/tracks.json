@@ -1,0 +1,67 @@
+{
+ "tracks": [
+  {
+   "id": "soft_piano",
+   "name": "Soft piano",
+   "mood": "calm",
+   "bpm": 72,
+   "seconds": 53.33,
+   "file": "soft_piano.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "warm_glow",
+   "name": "Warm glow",
+   "mood": "calm",
+   "bpm": 66,
+   "seconds": 58.18,
+   "file": "warm_glow.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "quiet_morning",
+   "name": "Quiet morning",
+   "mood": "calm",
+   "bpm": 76,
+   "seconds": 50.53,
+   "file": "quiet_morning.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "new_day",
+   "name": "New day",
+   "mood": "uplifting",
+   "bpm": 96,
+   "seconds": 40.0,
+   "file": "new_day.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "bright_steps",
+   "name": "Bright steps",
+   "mood": "uplifting",
+   "bpm": 104,
+   "seconds": 36.92,
+   "file": "bright_steps.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "steady_focus",
+   "name": "Steady focus",
+   "mood": "focus",
+   "bpm": 84,
+   "seconds": 45.71,
+   "file": "steady_focus.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "deep_thought",
+   "name": "Deep thought",
+   "mood": "focus",
+   "bpm": 70,
+   "seconds": 54.86,
+   "file": "deep_thought.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  }
+ ]
+}

@@ -320,6 +320,12 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('rs-spellings')), 'Meera, pen');
     await tester.enterText(find.byKey(const ValueKey('rs-notes')), 'Show a pen when I say write');
     await tester.tap(find.byKey(const ValueKey('rs-voice')));
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-music-soft_piano')));
+    await tester.tap(find.byKey(const ValueKey('rs-music-soft_piano')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-music-level-low')));
+    await tester.tap(find.byKey(const ValueKey('rs-music-level-low')));
+    await tester.pump();
     await tester.ensureVisible(find.byKey(const ValueKey('rs-check-words')));
     await tester.tap(find.byKey(const ValueKey('rs-check-words')));
     await tester.ensureVisible(find.byKey(const ValueKey('rs-no-client')));
@@ -337,6 +343,8 @@ void main() {
     expect(j['notes'], 'Show a pen when I say write');
     expect(j['studio_voice'], false);
     expect(j['check_words'], true);
+    expect((j['music'], j['music_level']), ('soft_piano', 'low'));
+    expect(const ReelOptions().toJson().containsKey('music_level'), isFalse, reason: 'medium is the default');
     expect(const ReelOptions().toJson()['check_words'], false, reason: 'off unless the counsellor chooses it');
   });
 

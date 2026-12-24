@@ -296,6 +296,10 @@ class ApiTests(unittest.TestCase):
         for bad in ({"shape": "2:1"}, {"preset": "nope"}, {"intensity": "max"}, {"spellings": ["x" * 41]},
                     {"music": "rock"}, {"framing": "wide"}):
             self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": bad}).status_code, 422, bad)
+        for bad in ({"music": "rock_song"}, {"music_level": "max"}):
+            self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": bad}).status_code, 422, bad)
+        r = self.c.post("/v1/reels", json={**self.body, "options": {"music": "soft_piano", "music_level": "low"}})
+        self.assertEqual(r.status_code, 200, "a track from our library, at a chosen volume")
         ok = {"shape": "9:16", "preset": "calm_counsellor", "intensity": "natural", "spellings": ["Meera"], "music": "off",
               "script": "Hello"}
         self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": ok}).status_code, 200)

@@ -37,7 +37,8 @@ END_CARDS = ("follow", "comment", "share", "save", "none")
 LANGUAGES = ("en", "hi", "hinglish")
 LAYOUTS = ("auto", "stage", "full")
 COLOUR = re.compile(r"^#?[0-9A-Fa-f]{6}$")
-MUSIC_CHOICES = ("auto", "off", "calm", "uplifting", "focus")
+from .finishing import MUSIC_LEVELS, library as _library  # noqa: E402  (tracks and volumes a counsellor can choose)
+MUSIC_CHOICES = ("auto", "off", "calm", "uplifting", "focus", *(t["id"] for t in _library()))
 HANDLE = re.compile(r"^@?[A-Za-z0-9._]{1,30}$")
 STEP_LABELS = {"review": "Your spelling check", "inspect": "Checking your video", "transcribe": "Writing down every word",
                "plan": "Trimming pauses and retakes", "render": "Making your reel in full HD",
@@ -125,7 +126,8 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         intensity: str = "dynamic"
         review: bool = True                          # the spelling check before editing
         framing: str = "auto"            # auto | zoom ("zoom in on me") | fit (whole picture)
-        music: str = "auto"              # auto (from the style) | off (they add music on Instagram) | a mood
+        music: str = "auto"              # auto (from the style) | off (they add music on Instagram) | a mood | a track
+        music_level: str = "medium"      # low | medium | high: how loud the music sits under the voice
         script: str | None = Field(default=None, max_length=6000)
         spellings: list[str] = Field(default_factory=list, max_length=20)
         edit_list: str | None = Field(default=None, max_length=MAX_LIST_CHARS)   # their own shot list (editlist.py)
@@ -179,7 +181,7 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         if o.language not in (None, *LANGUAGES) or o.end_card not in END_CARDS or (
                 o.handle and not HANDLE.match(o.handle)) or o.shape not in ("original", *SHAPES) or (
                 o.preset not in PRESETS and o.preset not in VIBES) or (
-                o.caption_style and o.caption_style not in CAPTION_STYLES) or o.layout not in LAYOUTS or o.intensity not in INTENSITIES or o.music not in MUSIC_CHOICES or o.framing not in FRAMINGS or any(
+                o.caption_style and o.caption_style not in CAPTION_STYLES) or o.layout not in LAYOUTS or o.intensity not in INTENSITIES or o.music not in MUSIC_CHOICES or o.music_level not in MUSIC_LEVELS or o.framing not in FRAMINGS or any(
                 len(x) > 40 for x in o.spellings):
             raise HTTPException(422, "Please check the reel options.")
         if sum(_in_progress(j) for j in jobs.mine(c["id"])) >= MAX_ACTIVE:

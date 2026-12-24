@@ -416,6 +416,11 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
         _chips('rs-intensity', reelIntensities, _o.intensity, (v) => _o = _o.copyWith(intensity: v)),
         const SizedBox(height: 8),
         _chips('rs-music', reelMusic, _o.music, (v) => _o = _o.copyWith(music: v)),
+        if (_o.music != 'off') ...[
+          const SizedBox(height: 6),
+          Text('Music volume', style: AppText.caption),
+          _chips('rs-music-level', reelMusicLevels, _o.musicLevel, (v) => _o = _o.copyWith(musicLevel: v)),
+        ],
         const _Step(6, 'Instagram handle and end card'),
         TextField(
           key: const ValueKey('rs-handle'),

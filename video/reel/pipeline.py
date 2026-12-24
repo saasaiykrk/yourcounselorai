@@ -9,7 +9,7 @@ from pathlib import Path
 
 from dataclasses import replace
 
-from . import captions, cover as cover_kit, editlist, finishing, render, scenes as scene_kit, vibes
+from . import captions, cover as cover_kit, editlist, finishing, render, scenes as scene_kit, spoken_notes, vibes
 from .align import apply_corrections, apply_spellings, compare
 from .analyze import WARNING_TEXT, analyze
 from .brain import END_CARD_SECONDS, Plan, make_plan, preset_for, timed_graphics, timed_scenes, zooms
@@ -82,6 +82,7 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
         preset: str = "clean_expert", intensity: str = "dynamic", end_card: dict | None = None,
         brand: Brand | None = None, script: str | None = None, spellings: list[str] | None = None,
         corrections: dict | None = None, ai=None, guard=None, analyse: bool = True, music: str | None = "auto",
+        music_level: str = "medium",
         logo: Path | None = None, keep_colour: bool = False, framing: str = "auto", layout: str = "auto",
         custom_colours: bool = False, notes: str = "", studio_voice: bool = True,
         edit_list: str | None = None, allowed_numbers: set[str] | None = None) -> dict:
@@ -144,6 +145,9 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
 
     edl = (plan(words, m.duration, settings) if mode == "edited"
            else EDL(m.duration, sorted(words, key=lambda w: w.start), []))
+    spoken = spoken_notes.apply(edl, spoken_notes.find(edl.words), settings)   # "Editor, cut that" etc.
+    if spoken.report["notes"]:
+        report["spoken_notes"] = spoken.report
     (job / "edl.json").write_text(json.dumps(edl.to_json(), ensure_ascii=False))
     direct = None
     if rows:
@@ -198,11 +202,14 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
     if direct is not None:                            # an end screen that runs past the last word: hold the frame
         hold = max([hold] + [g["end"] - edl.output_duration() for g in direct.graphics])
     total = edl.output_duration() + hold
-    mood = (finishing.PRESET_MUSIC.get(preset, vibe.music) if music == "auto"
+    chosen = next((t for t in finishing.library() if t["id"] == music), None)     # a track from our library
+    mood = (chosen["mood"] if chosen else finishing.PRESET_MUSIC.get(preset, vibe.music) if music == "auto"
             else (music if music in finishing.MUSIC_MOODS else None))
     if intensity == "natural" and music == "auto":
         mood = None                                   # natural: no music unless asked for
-    bed = finishing.music(mood, total, job / "music.wav") if mood else None
+    bed = (finishing.music(mood, total, job / "music.wav", track=music, seed=str(job), level=music_level)
+           if mood else None)
+    track = finishing.pick(music, mood, str(job)) if mood else None
     cues = []
     for t, kind in finishing.sfx_cues(items, intensity, preset, shots, quiet=not vibe.sfx):
         if direct is not None and any(a <= t <= b for a, b in direct.no_effects):
@@ -216,10 +223,13 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
     plain = job / "reel_1080_nomusic.mp4" if bed else final
     info = render.render(src, m, edl, ass_path, plain, out, frame, zooms(editing, edl), hold=hold, colour=colour,
                          logo=logo, sfx=cues, stage_bg=stage_bg, stage_mask=stage_mask, scenes=overlays,
-                         studio_voice=studio_voice, slow_zooms=direct.slow_zooms if direct else None)
+                         studio_voice=studio_voice,
+                         slow_zooms=((direct.slow_zooms if direct else []) + spoken_notes.to_output(edl, spoken.zooms))
+                         or None)
     if bed:                                           # with our music; the music-free copy is kept for Instagram
-        finishing.add_music(plain, bed, final, quiet=direct.no_music if direct else None)
-    info.update(music=mood, sound_effects=len(cues), colour=bool(colour), logo=logo is not None)
+        finishing.add_music(plain, bed, final, quiet=((direct.no_music if direct else [])
+                                                      + spoken_notes.to_output(edl, spoken.quiet)) or None)
+    info.update(music=mood, track=track["name"] if track else None, sound_effects=len(cues), colour=bool(colour), logo=logo is not None)
     for f in [job / "music.wav", *job.glob("sfx_*.wav"), job / "stage_bg.png", job / "stage_mask.png",
               job / "scene_bg.png"]:
         f.unlink(missing_ok=True)

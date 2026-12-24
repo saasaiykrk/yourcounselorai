@@ -48,6 +48,7 @@ class ReelOptions {
     this.preset = 'clean_explainer',
     this.intensity = 'dynamic',
     this.music = 'auto',
+    this.musicLevel = 'medium',
     this.endCard = 'follow',
     this.handle = '',
     this.review = true,
@@ -71,6 +72,9 @@ class ReelOptions {
   final String preset;
   final String intensity;
   final String music;
+
+  /// low · medium · high: how loud the music sits under the voice.
+  final String musicLevel;
   final String endCard;
   final String handle;
   final bool review;
@@ -101,6 +105,7 @@ class ReelOptions {
     String? preset,
     String? intensity,
     String? music,
+    String? musicLevel,
     String? endCard,
     String? handle,
     bool? review,
@@ -120,6 +125,7 @@ class ReelOptions {
     preset: preset ?? this.preset,
     intensity: intensity ?? this.intensity,
     music: music ?? this.music,
+    musicLevel: musicLevel ?? this.musicLevel,
     endCard: endCard ?? this.endCard,
     handle: handle ?? this.handle,
     review: review ?? this.review,
@@ -141,6 +147,7 @@ class ReelOptions {
     'preset': preset,
     'intensity': intensity,
     'music': music,
+    if (musicLevel != 'medium') 'music_level': musicLevel,
     'end_card': endCard,
     if (handle.trim().isNotEmpty) 'handle': handle.trim(),
     'review': review,
@@ -221,7 +228,21 @@ const reelShapeUse = {
 };
 const reelFramings = {'auto': 'Auto', 'zoom': 'Zoom in on me', 'fit': 'Show whole picture'};
 const reelIntensities = {'natural': 'Natural', 'dynamic': 'Dynamic', 'viral': 'Viral'};
-const reelMusic = {'auto': 'Soft music (from the vibe)', 'off': "No music (I'll add music on Instagram)"};
+
+/// Music: chosen for the vibe, a track from our own library (original music, free to use: video/assets/music/tracks.json), or none.
+const reelMusicLevels = {'low': 'Low', 'medium': 'Medium', 'high': 'High'};
+
+const reelMusic = {
+  'auto': 'Chosen for the vibe',
+  'soft_piano': 'Soft piano · calm',
+  'warm_glow': 'Warm glow · calm',
+  'quiet_morning': 'Quiet morning · calm',
+  'new_day': 'New day · uplifting',
+  'bright_steps': 'Bright steps · uplifting',
+  'steady_focus': 'Steady focus · focus',
+  'deep_thought': 'Deep thought · focus',
+  'off': "No music (I'll add music on Instagram)",
+};
 const reelEndCards = {
   'follow': 'Follow',
   'comment': 'Comment',

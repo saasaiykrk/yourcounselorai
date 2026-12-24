@@ -6,6 +6,8 @@ Defaults are restrained: natural intensity and calm presets get no sound effects
 voice and dips further while someone speaks; colour is corrected only when the picture is clearly too dark or bright."""
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 
 from .media import run, tool
@@ -26,8 +28,38 @@ SFX_FOR = {"title": "whoosh", "quote": "whoosh", "end_card": "whoosh", "keyword"
            "progress": "tick"}
 
 
-def music(mood: str, seconds: float, dest: Path) -> Path:
-    """A soft, original ambient bed of `seconds` length (fades in and out)."""
+TRACKS = Path(__file__).resolve().parent.parent / "assets" / "music"   # our own library (tools/compose_tracks.py)
+BED_LUFS = -22                    # music about 8 dB under the voice (-14): clearly heard, never over the words
+                                  # (was -28 with hard ducking: almost silent on phone speakers)
+MUSIC_LEVELS = {"low": -26, "medium": BED_LUFS, "high": -19}   # the counsellor's choice; high stays under the voice
+
+
+def library() -> list[dict]:
+    """The music library: [{"id", "name", "mood", "file", "licence", ...}]."""
+    try:
+        return json.loads((TRACKS / "tracks.json").read_text())["tracks"]
+    except (OSError, ValueError, KeyError):
+        return []
+
+
+def pick(choice: str | None, mood: str | None, seed: str = "") -> dict | None:
+    """A track: the one the counsellor chose, or one of the mood's tracks (the same job always gets the same)."""
+    tracks = [t for t in library() if (TRACKS / t["file"]).exists()]
+    chosen = next((t for t in tracks if t["id"] == choice), None)
+    if chosen:
+        return chosen
+    pool = [t for t in tracks if t["mood"] == mood]
+    return pool[int(hashlib.sha256(seed.encode()).hexdigest(), 16) % len(pool)] if pool else None
+
+
+def music(mood: str, seconds: float, dest: Path, track: str | None = None, seed: str = "",
+          level: str = "medium") -> Path:
+    """The music bed, `seconds` long: a track from our library (chosen, or picked for the mood) looped smoothly;
+    without the library, a soft synthesised bed."""
+    t = pick(track, mood, seed)
+    lufs = MUSIC_LEVELS.get(level, BED_LUFS)
+    if t:
+        return loop_bed(TRACKS / t["file"], seconds, dest, lufs=lufs)
     tones, pulse = MUSIC_MOODS.get(mood, MUSIC_MOODS["calm"])
     inputs, mix = [], []
     for i, f in enumerate(tones):
@@ -36,7 +68,7 @@ def music(mood: str, seconds: float, dest: Path) -> Path:
     graph = ";".join(mix) + ";" + "".join(f"[t{i}]" for i in range(len(tones))) + \
         f"amix=inputs={len(tones)}:normalize=0,lowpass=f=1800,aecho=0.8:0.7:120|240:0.25|0.15," \
         f"afade=t=in:d=2,afade=t=out:st={max(0.0, seconds - 2.5):.2f}:d=2.5,atrim=0:{seconds:.2f}," \
-        f"loudnorm=I=-28:TP=-8,aformat=channel_layouts=stereo[m]"      # ~14 dB under the voice (-34 was too faint)
+        f"loudnorm=I={lufs}:TP=-6,aformat=channel_layouts=stereo[m]"
     run([tool("ffmpeg"), "-v", "error", "-y", *inputs, "-filter_complex", graph, "-map", "[m]", "-ar", "48000",
          str(dest)])
     return dest
@@ -95,14 +127,43 @@ def logo_overlay(out_w: int, out_h: int) -> str:
             f"[LOGOBASE][lg]overlay=W-w-{margin}:{margin + int(out_h * (0.05 if out_h > out_w else 0))}")
 
 
+FADE = 0.6                        # music fades out and back in over this, around a quiet stretch
+
+
+def quiet_filter(quiet: list[tuple[float, float]] | None) -> str:
+    """No music in each stretch, with a short fade on both sides instead of a hard cut."""
+    return "".join(f",volume='clip(max(({a:.2f}-t)/{FADE},(t-{b:.2f})/{FADE}),0,1)':eval=frame"
+                   for a, b in (quiet or [])[:40])
+
+
+def loop_bed(track: Path, seconds: float, dest: Path, xfade: float = 6.0, lufs: float = BED_LUFS) -> Path:
+    """A music bed of any length from one licensed track: it loops with long equal-power crossfades, so the join
+    isn't heard, and fades out at the end (idea from an MIT-licensed editor the owner shared)."""
+    length = float(run([tool("ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                        str(track)], timeout=60).stdout.strip() or 0)
+    xfade = max(0.5, min(xfade, length / 3))
+    n = 1 if length >= seconds else 1 + int((seconds - length) // (length - xfade)) + 1
+    inputs = [x for _ in range(n) for x in ("-i", str(track))]
+    chain, last = [], "[0:a]"
+    for i in range(1, n):
+        chain.append(f"{last}[{i}:a]acrossfade=d={xfade:.2f}:c1=qsin:c2=qsin[x{i}]")
+        last = f"[x{i}]"
+    graph = ";".join(chain + [f"{last}atrim=0:{seconds:.2f},afade=t=in:d=1.5,"
+                              f"afade=t=out:st={max(0.0, seconds - 3):.2f}:d=3,loudnorm=I={lufs}:TP=-6,"
+                              "aformat=channel_layouts=stereo[m]"])
+    run([tool("ffmpeg"), "-v", "error", "-y", *inputs, "-filter_complex", graph, "-map", "[m]", "-ar", "48000",
+         str(dest)])
+    return dest
+
+
 def add_music(video: Path, bed: Path, dest: Path, quiet: list[tuple[float, float]] | None = None) -> Path:
     """The same reel with the music bed ducked under the voice: audio re-mixed, video copied (seconds, not a
     re-render). The music-free file stays as it is, for counsellors who pick a track inside Instagram. `quiet`:
     stretches with no music at all (an edit list's "No music")."""
-    mute = "".join(f",volume=0:enable='between(t,{a:.2f},{b:.2f})'" for a, b in (quiet or [])[:40])
+    mute = quiet_filter(quiet)
     run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(video), "-i", str(bed), "-filter_complex",
          f"[0:a]asplit=2[v][sc];[1:a]aresample=48000{mute}[m];"
-         "[m][sc]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=350[duck];"
+         "[m][sc]sidechaincompress=threshold=0.05:ratio=2.5:attack=30:release=500[duck];"
          "[v][duck]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.71:level=false[a]",
          "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
          "-movflags", "+faststart", str(dest)])
