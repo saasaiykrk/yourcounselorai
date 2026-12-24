@@ -217,10 +217,10 @@ def master(src: Path, dest: Path, lufs: float = -14.0) -> Path:
     out = run([tool("ffmpeg"), "-hide_banner", "-nostats", "-i", str(src), "-af",
                f"loudnorm=I={lufs}:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"]).stderr
     m = json.loads(out[out.rindex("{"):out.rindex("}") + 1])
+    gain = max(-20.0, min(20.0, lufs - float(m["input_i"])))     # exactly what is missing, the same on any FFmpeg
     run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(src), "-af",
-         f"loudnorm=I={lufs}:TP=-1.5:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:"
-         f"measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:"
-         "linear=true,aresample=48000",
+         f"volume={gain:.2f}dB,alimiter=limit={10 ** (-1.5 / 20):.3f}:level=false:attack=5:release=50,"
+         "aresample=48000",
          "-map", "0:v", "-map", "0:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
          "-movflags", "+faststart", str(dest)])
     return dest
