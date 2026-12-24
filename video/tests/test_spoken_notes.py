@@ -114,8 +114,10 @@ class MusicTests(unittest.TestCase):
 
     def test_the_library_is_ours_and_every_track_loops_at_the_chosen_volume(self):
         tracks = finishing.library()
-        self.assertGreaterEqual(len(tracks), 6)
-        self.assertEqual({t["mood"] for t in tracks}, {"calm", "uplifting", "focus"})
+        self.assertEqual(len(tracks), 50)
+        self.assertEqual({t["mood"] for t in tracks}, {"calm", "soothing", "emotional", "hopeful", "lofi",
+                                                       "uplifting", "focus", "intro"})
+        self.assertTrue(all(9 <= t["seconds"] <= 40 for t in tracks), "short loops")
         for t in tracks:
             self.assertTrue((finishing.TRACKS / t["file"]).exists(), t["id"])
             self.assertIn("Original music", t["licence"])
@@ -133,6 +135,27 @@ class MusicTests(unittest.TestCase):
         self.assertAlmostEqual(levels["low"], finishing.MUSIC_LEVELS["low"], delta=1.5)
         self.assertAlmostEqual(levels["high"], finishing.MUSIC_LEVELS["high"], delta=1.5)
         self.assertLess(levels["high"], -14, "even high stays under the voice")
+
+    def test_the_editor_chooses_the_mood_from_what_is_said(self):
+        pick = finishing.choose_mood
+        self.assertEqual(pick("after my loss I felt so alone and sad".split(), 4, "uplifting")[0], "emotional",
+                         "a heavy topic never gets upbeat music")
+        self.assertEqual(pick("when anxiety and panic come breathe slowly".split(), 4, "uplifting")[0], "soothing")
+        self.assertEqual(pick("build confidence and motivation every day start now go".split(), 3, None)[0],
+                         "uplifting")
+        self.assertEqual(pick("build confidence and motivation".split(), 4, None)[0], "hopeful", "slower speech")
+        self.assertEqual(pick("three study tips for your exam".split(), 4, None)[0], "lofi")
+        self.assertEqual(pick("chinta aur ghabrahat mein saans lijiye".split(), 4, None)[0], "soothing")
+        self.assertEqual(pick("hello everyone welcome back".split(), 4, "focus"), ("focus", "the style of the reel"))
+
+    def test_an_intro_plays_once_then_the_voice_carries_on(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        intro = next(t for t in finishing.library() if t["mood"] == "intro")
+        bed = finishing.music("intro", 40.0, tmp / "bed.wav", track=intro["id"])
+        out = subprocess.run(["ffmpeg", "-hide_banner", "-ss", str(intro["seconds"] + 2), "-i", str(bed), "-af",
+                              "volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr
+        self.assertIn("max_volume: -91", out, "silent after the opener")
 
     def test_quiet_stretches_fade(self):
         f = finishing.quiet_filter([(2.0, 5.0)])

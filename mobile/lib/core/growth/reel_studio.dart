@@ -229,19 +229,65 @@ const reelShapeUse = {
 const reelFramings = {'auto': 'Auto', 'zoom': 'Zoom in on me', 'fit': 'Show whole picture'};
 const reelIntensities = {'natural': 'Natural', 'dynamic': 'Dynamic', 'viral': 'Viral'};
 
-/// Music: chosen for the vibe, a track from our own library (original music, free to use: video/assets/music/tracks.json), or none.
+/// How loud the music sits under the voice.
 const reelMusicLevels = {'low': 'Low', 'medium': 'Medium', 'high': 'High'};
 
-const reelMusic = {
-  'auto': 'Chosen for the vibe',
-  'soft_piano': 'Soft piano · calm',
-  'warm_glow': 'Warm glow · calm',
+/// Music: the editor chooses it from what is said (default), or none.
+const reelMusic = {'auto': 'Chosen by the editor', 'off': "No music (I'll add music on Instagram)"};
+
+/// Our own library (original music, free to use: video/assets/music/tracks.json, made by
+/// video/tools/compose_tracks.py): a counsellor may pick one instead of the editor's choice.
+const reelTracks = {
+  'calm_03': 'Calm 03 · Piano · calm',
+  'calm_04': 'Calm 04 · Pluck · calm',
+  'calm_05': 'Calm 05 · Bells · calm',
+  'calm_06': 'Calm 06 · Piano · calm',
+  'calm_07': 'Calm 07 · Pluck · calm',
   'quiet_morning': 'Quiet morning · calm',
-  'new_day': 'New day · uplifting',
-  'bright_steps': 'Bright steps · uplifting',
+  'soft_piano': 'Soft piano · calm',
+  'soothing_01': 'Soothing 01 · Pluck · soothing',
+  'soothing_02': 'Soothing 02 · Piano · soothing',
+  'soothing_03': 'Soothing 03 · Piano · soothing',
+  'soothing_04': 'Soothing 04 · Bells · soothing',
+  'soothing_05': 'Soothing 05 · Piano · soothing',
+  'deep_thought': 'Deep thought · emotional',
+  'emotional_02': 'Emotional 02 · Bells · emotional',
+  'emotional_03': 'Emotional 03 · Pluck · emotional',
+  'emotional_04': 'Emotional 04 · Pluck · emotional',
+  'emotional_05': 'Emotional 05 · Pluck · emotional',
+  'emotional_06': 'Emotional 06 · Piano · emotional',
+  'emotional_07': 'Emotional 07 · Pluck · emotional',
+  'hopeful_02': 'Hopeful 02 · Piano · hopeful',
+  'hopeful_03': 'Hopeful 03 · Pluck · hopeful',
+  'hopeful_04': 'Hopeful 04 · Bells · hopeful',
+  'hopeful_05': 'Hopeful 05 · Bells · hopeful',
+  'hopeful_06': 'Hopeful 06 · Bells · hopeful',
+  'warm_glow': 'Warm glow · hopeful',
+  'lofi_01': 'Lo-fi 01 · Piano · lo-fi',
+  'lofi_02': 'Lo-fi 02 · Bells · lo-fi',
+  'lofi_03': 'Lo-fi 03 · Pluck · lo-fi',
+  'lofi_04': 'Lo-fi 04 · Bells · lo-fi',
+  'lofi_05': 'Lo-fi 05 · Pluck · lo-fi',
+  'lofi_06': 'Lo-fi 06 · Bells · lo-fi',
+  'lofi_07': 'Lo-fi 07 · Piano · lo-fi',
+  'bright_steps': 'Bright steps · upbeat',
+  'new_day': 'New day · upbeat',
+  'uplifting_03': 'Upbeat 03 · Bells · upbeat',
+  'uplifting_04': 'Upbeat 04 · Piano · upbeat',
+  'uplifting_05': 'Upbeat 05 · Bells · upbeat',
+  'uplifting_06': 'Upbeat 06 · Pluck · upbeat',
+  'uplifting_07': 'Upbeat 07 · Piano · upbeat',
+  'focus_02': 'Focus 02 · Piano · focus',
+  'focus_03': 'Focus 03 · Bells · focus',
+  'focus_04': 'Focus 04 · Pluck · focus',
+  'focus_05': 'Focus 05 · Piano · focus',
   'steady_focus': 'Steady focus · focus',
-  'deep_thought': 'Deep thought · focus',
-  'off': "No music (I'll add music on Instagram)",
+  'intro_01': 'Intro 01 · Pluck · intro',
+  'intro_02': 'Intro 02 · Piano · intro',
+  'intro_03': 'Intro 03 · Bells · intro',
+  'intro_04': 'Intro 04 · Pluck · intro',
+  'intro_05': 'Intro 05 · Bells · intro',
+  'intro_06': 'Intro 06 · Bells · intro',
 };
 const reelEndCards = {
   'follow': 'Follow',

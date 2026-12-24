@@ -5,16 +5,16 @@
    "name": "Soft piano",
    "mood": "calm",
    "bpm": 72,
-   "seconds": 53.33,
+   "seconds": 26.67,
    "file": "soft_piano.m4a",
    "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
   },
   {
    "id": "warm_glow",
    "name": "Warm glow",
-   "mood": "calm",
+   "mood": "hopeful",
    "bpm": 66,
-   "seconds": 58.18,
+   "seconds": 29.09,
    "file": "warm_glow.m4a",
    "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
   },
@@ -23,7 +23,7 @@
    "name": "Quiet morning",
    "mood": "calm",
    "bpm": 76,
-   "seconds": 50.53,
+   "seconds": 25.26,
    "file": "quiet_morning.m4a",
    "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
   },
@@ -32,7 +32,7 @@
    "name": "New day",
    "mood": "uplifting",
    "bpm": 96,
-   "seconds": 40.0,
+   "seconds": 20.0,
    "file": "new_day.m4a",
    "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
   },
@@ -41,7 +41,7 @@
    "name": "Bright steps",
    "mood": "uplifting",
    "bpm": 104,
-   "seconds": 36.92,
+   "seconds": 18.46,
    "file": "bright_steps.m4a",
    "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
   },
@@ -50,17 +50,404 @@
    "name": "Steady focus",
    "mood": "focus",
    "bpm": 84,
-   "seconds": 45.71,
+   "seconds": 22.86,
    "file": "steady_focus.m4a",
    "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
   },
   {
    "id": "deep_thought",
    "name": "Deep thought",
-   "mood": "focus",
+   "mood": "emotional",
    "bpm": 70,
-   "seconds": 54.86,
+   "seconds": 27.43,
    "file": "deep_thought.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "calm_03",
+   "name": "Calm 03 \u00b7 Piano",
+   "mood": "calm",
+   "bpm": 71,
+   "seconds": 27.04,
+   "file": "calm_03.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "calm_04",
+   "name": "Calm 04 \u00b7 Pluck",
+   "mood": "calm",
+   "bpm": 67,
+   "seconds": 28.66,
+   "file": "calm_04.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "calm_05",
+   "name": "Calm 05 \u00b7 Bells",
+   "mood": "calm",
+   "bpm": 64,
+   "seconds": 30.0,
+   "file": "calm_05.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "calm_06",
+   "name": "Calm 06 \u00b7 Piano",
+   "mood": "calm",
+   "bpm": 76,
+   "seconds": 25.26,
+   "file": "calm_06.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "calm_07",
+   "name": "Calm 07 \u00b7 Pluck",
+   "mood": "calm",
+   "bpm": 73,
+   "seconds": 26.3,
+   "file": "calm_07.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "soothing_01",
+   "name": "Soothing 01 \u00b7 Pluck",
+   "mood": "soothing",
+   "bpm": 60,
+   "seconds": 32.0,
+   "file": "soothing_01.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "soothing_02",
+   "name": "Soothing 02 \u00b7 Piano",
+   "mood": "soothing",
+   "bpm": 58,
+   "seconds": 33.1,
+   "file": "soothing_02.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "soothing_03",
+   "name": "Soothing 03 \u00b7 Piano",
+   "mood": "soothing",
+   "bpm": 63,
+   "seconds": 30.48,
+   "file": "soothing_03.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "soothing_04",
+   "name": "Soothing 04 \u00b7 Bells",
+   "mood": "soothing",
+   "bpm": 60,
+   "seconds": 32.0,
+   "file": "soothing_04.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "soothing_05",
+   "name": "Soothing 05 \u00b7 Piano",
+   "mood": "soothing",
+   "bpm": 60,
+   "seconds": 32.0,
+   "file": "soothing_05.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "emotional_02",
+   "name": "Emotional 02 \u00b7 Bells",
+   "mood": "emotional",
+   "bpm": 69,
+   "seconds": 27.83,
+   "file": "emotional_02.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "emotional_03",
+   "name": "Emotional 03 \u00b7 Pluck",
+   "mood": "emotional",
+   "bpm": 65,
+   "seconds": 29.54,
+   "file": "emotional_03.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "emotional_04",
+   "name": "Emotional 04 \u00b7 Pluck",
+   "mood": "emotional",
+   "bpm": 70,
+   "seconds": 27.43,
+   "file": "emotional_04.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "emotional_05",
+   "name": "Emotional 05 \u00b7 Pluck",
+   "mood": "emotional",
+   "bpm": 63,
+   "seconds": 30.48,
+   "file": "emotional_05.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "emotional_06",
+   "name": "Emotional 06 \u00b7 Piano",
+   "mood": "emotional",
+   "bpm": 62,
+   "seconds": 30.97,
+   "file": "emotional_06.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "emotional_07",
+   "name": "Emotional 07 \u00b7 Pluck",
+   "mood": "emotional",
+   "bpm": 62,
+   "seconds": 30.97,
+   "file": "emotional_07.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "hopeful_02",
+   "name": "Hopeful 02 \u00b7 Piano",
+   "mood": "hopeful",
+   "bpm": 88,
+   "seconds": 21.82,
+   "file": "hopeful_02.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "hopeful_03",
+   "name": "Hopeful 03 \u00b7 Pluck",
+   "mood": "hopeful",
+   "bpm": 86,
+   "seconds": 22.33,
+   "file": "hopeful_03.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "hopeful_04",
+   "name": "Hopeful 04 \u00b7 Bells",
+   "mood": "hopeful",
+   "bpm": 86,
+   "seconds": 22.33,
+   "file": "hopeful_04.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "hopeful_05",
+   "name": "Hopeful 05 \u00b7 Bells",
+   "mood": "hopeful",
+   "bpm": 85,
+   "seconds": 22.59,
+   "file": "hopeful_05.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "hopeful_06",
+   "name": "Hopeful 06 \u00b7 Bells",
+   "mood": "hopeful",
+   "bpm": 86,
+   "seconds": 22.33,
+   "file": "hopeful_06.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "lofi_01",
+   "name": "Lo-fi 01 \u00b7 Piano",
+   "mood": "lofi",
+   "bpm": 83,
+   "seconds": 23.13,
+   "file": "lofi_01.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "lofi_02",
+   "name": "Lo-fi 02 \u00b7 Bells",
+   "mood": "lofi",
+   "bpm": 79,
+   "seconds": 24.3,
+   "file": "lofi_02.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "lofi_03",
+   "name": "Lo-fi 03 \u00b7 Pluck",
+   "mood": "lofi",
+   "bpm": 86,
+   "seconds": 22.33,
+   "file": "lofi_03.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "lofi_04",
+   "name": "Lo-fi 04 \u00b7 Bells",
+   "mood": "lofi",
+   "bpm": 82,
+   "seconds": 23.41,
+   "file": "lofi_04.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "lofi_05",
+   "name": "Lo-fi 05 \u00b7 Pluck",
+   "mood": "lofi",
+   "bpm": 78,
+   "seconds": 24.62,
+   "file": "lofi_05.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "lofi_06",
+   "name": "Lo-fi 06 \u00b7 Bells",
+   "mood": "lofi",
+   "bpm": 85,
+   "seconds": 22.59,
+   "file": "lofi_06.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "lofi_07",
+   "name": "Lo-fi 07 \u00b7 Piano",
+   "mood": "lofi",
+   "bpm": 86,
+   "seconds": 22.33,
+   "file": "lofi_07.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "uplifting_03",
+   "name": "Upbeat 03 \u00b7 Bells",
+   "mood": "uplifting",
+   "bpm": 100,
+   "seconds": 19.2,
+   "file": "uplifting_03.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "uplifting_04",
+   "name": "Upbeat 04 \u00b7 Piano",
+   "mood": "uplifting",
+   "bpm": 97,
+   "seconds": 19.79,
+   "file": "uplifting_04.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "uplifting_05",
+   "name": "Upbeat 05 \u00b7 Bells",
+   "mood": "uplifting",
+   "bpm": 104,
+   "seconds": 18.46,
+   "file": "uplifting_05.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "uplifting_06",
+   "name": "Upbeat 06 \u00b7 Pluck",
+   "mood": "uplifting",
+   "bpm": 111,
+   "seconds": 17.3,
+   "file": "uplifting_06.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "uplifting_07",
+   "name": "Upbeat 07 \u00b7 Piano",
+   "mood": "uplifting",
+   "bpm": 112,
+   "seconds": 17.14,
+   "file": "uplifting_07.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "focus_02",
+   "name": "Focus 02 \u00b7 Piano",
+   "mood": "focus",
+   "bpm": 85,
+   "seconds": 22.59,
+   "file": "focus_02.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "focus_03",
+   "name": "Focus 03 \u00b7 Bells",
+   "mood": "focus",
+   "bpm": 79,
+   "seconds": 24.3,
+   "file": "focus_03.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "focus_04",
+   "name": "Focus 04 \u00b7 Pluck",
+   "mood": "focus",
+   "bpm": 78,
+   "seconds": 24.62,
+   "file": "focus_04.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "focus_05",
+   "name": "Focus 05 \u00b7 Piano",
+   "mood": "focus",
+   "bpm": 87,
+   "seconds": 22.07,
+   "file": "focus_05.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "intro_01",
+   "name": "Intro 01 \u00b7 Pluck",
+   "mood": "intro",
+   "bpm": 98,
+   "seconds": 9.8,
+   "file": "intro_01.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "intro_02",
+   "name": "Intro 02 \u00b7 Piano",
+   "mood": "intro",
+   "bpm": 95,
+   "seconds": 10.11,
+   "file": "intro_02.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "intro_03",
+   "name": "Intro 03 \u00b7 Bells",
+   "mood": "intro",
+   "bpm": 86,
+   "seconds": 11.16,
+   "file": "intro_03.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "intro_04",
+   "name": "Intro 04 \u00b7 Pluck",
+   "mood": "intro",
+   "bpm": 85,
+   "seconds": 11.29,
+   "file": "intro_04.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "intro_05",
+   "name": "Intro 05 \u00b7 Bells",
+   "mood": "intro",
+   "bpm": 92,
+   "seconds": 10.43,
+   "file": "intro_05.m4a",
+   "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
+  },
+  {
+   "id": "intro_06",
+   "name": "Intro 06 \u00b7 Bells",
+   "mood": "intro",
+   "bpm": 90,
+   "seconds": 10.67,
+   "file": "intro_06.m4a",
    "licence": "Original music composed by YourCounselor's own code (video/tools/compose_tracks.py); free to use in any video, no attribution needed."
   }
  ]

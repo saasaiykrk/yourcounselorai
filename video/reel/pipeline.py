@@ -203,10 +203,15 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
         hold = max([hold] + [g["end"] - edl.output_duration() for g in direct.graphics])
     total = edl.output_duration() + hold
     chosen = next((t for t in finishing.library() if t["id"] == music), None)     # a track from our library
-    mood = (chosen["mood"] if chosen else finishing.PRESET_MUSIC.get(preset, vibe.music) if music == "auto"
-            else (music if music in finishing.MUSIC_MOODS else None))
-    if intensity == "natural" and music == "auto":
-        mood = None                                   # natural: no music unless asked for
+    why = "chosen by the counsellor"
+    if chosen:
+        mood = chosen["mood"]
+    elif music == "auto":                             # the editor chooses from what is said (no AI)
+        mood, why = finishing.choose_mood([w.text for w, _, _ in edl.kept_words()], edl.output_duration(),
+                                          finishing.PRESET_MUSIC.get(preset, vibe.music))
+    else:
+        mood = music if music in finishing.MUSIC_MOODS or any(t["mood"] == music for t in finishing.library()) \
+            else None
     bed = (finishing.music(mood, total, job / "music.wav", track=music, seed=str(job), level=music_level)
            if mood else None)
     track = finishing.pick(music, mood, str(job)) if mood else None
@@ -229,7 +234,7 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
     if bed:                                           # with our music; the music-free copy is kept for Instagram
         finishing.add_music(plain, bed, final, quiet=((direct.no_music if direct else [])
                                                       + spoken_notes.to_output(edl, spoken.quiet)) or None)
-    info.update(music=mood, track=track["name"] if track else None, sound_effects=len(cues), colour=bool(colour), logo=logo is not None)
+    info.update(music=mood, music_why=why if mood else None, track=track["name"] if track else None, sound_effects=len(cues), colour=bool(colour), logo=logo is not None)
     for f in [job / "music.wav", *job.glob("sfx_*.wav"), job / "stage_bg.png", job / "stage_mask.png",
               job / "scene_bg.png"]:
         f.unlink(missing_ok=True)

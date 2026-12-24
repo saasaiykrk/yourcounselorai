@@ -264,9 +264,10 @@ class PolishTests(unittest.TestCase):
         self.assertGreaterEqual(st.size, round(base.size * 1.4))
         self.assertLess(st.max_chars, base.max_chars, "bigger words, fewer per line: still one line")
 
-    def test_music_bed_sits_about_14_db_under_the_voice(self):
+    def test_music_bed_sits_under_the_voice_and_is_heard(self):
+        # Owner, 24 Dec 2026: at -28 LUFS with hard ducking the music was almost silent on phones.
         import inspect
         from video.reel import finishing
-        src = inspect.getsource(finishing.music)
-        self.assertIn("loudnorm=I=-28", src)
-        self.assertIn("ratio=6", inspect.getsource(finishing.add_music))
+        self.assertEqual(finishing.BED_LUFS, -22, "about 8 dB under the voice (-14)")
+        self.assertEqual(finishing.MUSIC_LEVELS, {"low": -26, "medium": -22, "high": -19})
+        self.assertIn("ratio=2.5", inspect.getsource(finishing.add_music), "gentle dip while speaking")

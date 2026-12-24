@@ -4,6 +4,8 @@ video/assets/music/*.m4a and tracks.json:
 
     python video/tools/compose_tracks.py
 
+100 instrumental tracks in 7 moods (calm, soothing, warm, reflective, hopeful, focus, uplifting), each a seamless
+loop of 8 bars (about 18-35 seconds).
 Each track is a seamless loop (the editor crossfades it to any length, finishing.loop_bed). Mid-range parts (piano,
 pluck, pad around 200-2000 Hz) so it is heard on phone speakers, not only on headphones.
 """
@@ -127,6 +129,24 @@ def compose(spec: dict) -> np.ndarray:
                 f = notes[deg % len(notes)] * (4 if deg < 4 else 8)
                 place(buf, tone(f, 2.5, "bell" if spec["lead"] == "bell" else "piano"),
                       t0 + sum(d for _, d in melody[b % len(melody)][:k]) * beat, 0.07)
+        if "lofi" in spec["parts"]:                       # laid-back: kick on 1 and the "and" of 3, swung hats
+            for q in range(4):
+                if q == 0:
+                    place(buf, drum("kick"), t0, 0.30)
+                if q == 2:
+                    place(buf, drum("kick"), t0 + 2.5 * beat, 0.24)
+                if q in (1, 3):
+                    place(buf, drum("snap"), t0 + q * beat, 0.14)
+                place(buf, drum("hat"), t0 + q * beat, 0.12, pan=-0.15)
+                place(buf, drum("hat"), t0 + q * beat + beat * 0.62, 0.10, pan=0.2)
+        if "rise" in spec["parts"]:                       # an opener: everything grows, then a lift on the last bar
+            if b == bars - 1:
+                n = int(bar * SR)
+                noise = np.random.default_rng(b).standard_normal(n)
+                noise = np.convolve(noise, np.ones(4) / 4, "same") * np.linspace(0, 1, n) ** 2
+                place(buf, noise, t0, 0.10)
+                for q in range(4):
+                    place(buf, drum("kick"), t0 + q * beat, 0.18 + 0.05 * q)
         if "drums" in spec["parts"]:
             for q in range(4):
                 if q in (0, 2):
@@ -137,6 +157,8 @@ def compose(spec: dict) -> np.ndarray:
     n = int(total * SR)
     out = buf[:, :n].copy()
     out[:, :buf.shape[1] - n] += buf[:, n:]          # ringing tail wraps to the start: no click at the loop point
+    if "rise" in spec["parts"]:                       # the opener grows from soft to full over its bars
+        out *= np.linspace(0.45, 1.0, n)
     out /= max(1e-6, np.abs(out).max()) / 0.8
     return out
 
@@ -145,7 +167,7 @@ TRACKS = [
     {"id": "soft_piano", "name": "Soft piano", "mood": "calm", "bpm": 72, "bars": 16, "seed": 1,
      "chords": [("C", "maj7"), ("A", "min7"), ("F", "maj7"), ("G", "sus2")], "parts": ["pad", "bass"],
      "arp": "up_down", "lead": "piano", "arp_gain": 0.12},
-    {"id": "warm_glow", "name": "Warm glow", "mood": "calm", "bpm": 66, "bars": 16, "seed": 2,
+    {"id": "warm_glow", "name": "Warm glow", "mood": "hopeful", "bpm": 66, "bars": 16, "seed": 2,
      "chords": [("D", "maj"), ("B", "min"), ("G", "maj"), ("A", "sus2")], "parts": ["pad", "bass"],
      "lead": "bell", "melody": [[(2, 2), (1, 1), (0, 1)], [(None, 2), (3, 2)], [(1, 3), (2, 1)], [(0, 4)]]},
     {"id": "quiet_morning", "name": "Quiet morning", "mood": "calm", "bpm": 76, "bars": 16, "seed": 3,
@@ -160,10 +182,58 @@ TRACKS = [
     {"id": "steady_focus", "name": "Steady focus", "mood": "focus", "bpm": 84, "bars": 16, "seed": 6,
      "chords": [("A", "min7"), ("F", "maj7"), ("C", "maj7"), ("G", "maj")], "parts": ["pad", "bass", "drums"],
      "arp": "spread", "lead": "bell", "arp_gain": 0.08},
-    {"id": "deep_thought", "name": "Deep thought", "mood": "focus", "bpm": 70, "bars": 16, "seed": 7,
+    {"id": "deep_thought", "name": "Deep thought", "mood": "emotional", "bpm": 70, "bars": 16, "seed": 7,
      "chords": [("E", "min7"), ("C", "maj7"), ("G", "maj"), ("D", "sus2")], "parts": ["pad", "bass"],
      "arp": "up_down", "lead": "pluck", "arp_gain": 0.11},
 ]
+
+
+# The library: the 7 hand-made tracks above, plus variations to 100, in moods that suit psychology videos.
+MOODS = {             # mood: (tempo range, chord kinds, parts, how many): 50 tracks in the styles popular on reels
+    "calm": ((62, 76), ("maj7", "sus2", "maj"), ["pad", "bass"], 7),            # soft ambient piano/pads
+    "soothing": ((56, 66), ("sus2", "maj7"), ["pad"], 5),                       # breathing, sleep, grounding
+    "emotional": ((58, 70), ("min", "min7", "maj7"), ["pad", "bass"], 7),       # emotional piano
+    "hopeful": ((78, 92), ("maj", "sus2"), ["pad", "bass"], 6),                 # warm, gentle lift
+    "lofi": ((72, 86), ("min7", "maj7"), ["pad", "bass", "lofi"], 7),           # lo-fi chill beat
+    "uplifting": ((96, 112), ("maj",), ["pad", "bass", "drums"], 7),            # upbeat, positive
+    "focus": ((76, 90), ("min7", "maj7"), ["pad", "bass", "drums"], 5),         # tips, study
+    "intro": ((84, 100), ("maj", "sus2"), ["pad", "bass", "rise"], 6),          # short opener that builds
+}
+PROGRESSIONS = [(0, 9, 5, 7), (0, 5, 9, 7), (9, 5, 0, 7), (0, 7, 9, 5), (0, 4, 5, 7), (5, 0, 7, 9), (0, 2, 5, 7),
+                (9, 7, 5, 7)]
+KEYS = ["C", "D", "E", "F", "G", "A", "D#", "A#"]
+NAMES = list(NOTE)
+LEADS = {"piano": "Piano", "pluck": "Pluck", "bell": "Bells"}
+
+
+def variations() -> list[dict]:
+    out = [dict(t, bars=8) for t in TRACKS]
+    have = {}
+    for t in out:
+        have[t["mood"]] = have.get(t["mood"], 0) + 1
+    rng = np.random.default_rng(2026)
+    for mood, ((lo, hi), kinds, parts, want) in MOODS.items():
+        for n in range(have.get(mood, 0), want):
+            key = KEYS[int(rng.integers(len(KEYS)))]
+            prog = PROGRESSIONS[int(rng.integers(len(PROGRESSIONS)))]
+            lead = list(LEADS)[int(rng.integers(3))]
+            minor = kinds[0].startswith("min")
+            chords = []
+            for k, step in enumerate(prog):
+                root = NAMES[(NOTE[key] + step) % 12]
+                kind = kinds[k % len(kinds)] if not (minor and step in (5, 7)) else "maj7"
+                chords.append((root, kind))
+            label = {"lofi": "Lo-fi", "uplifting": "Upbeat"}.get(mood, mood.capitalize())
+            spec = {"id": f"{mood}_{n + 1:02d}", "name": f"{label} {n + 1:02d} · {LEADS[lead]}",
+                    "mood": mood, "bpm": int(rng.integers(lo, hi + 1)), "bars": 4 if mood == "intro" else 8, "seed": 100 + len(out),
+                    "chords": chords, "parts": parts, "lead": lead, "arp_gain": 0.11}
+            if mood == "emotional" or (mood == "hopeful" and rng.random() < 0.5):
+                spec["lead"] = "piano" if mood == "emotional" else "bell"
+                spec["melody"] = [[(2, 2), (1, 1), (0, 1)], [(None, 2), (3, 2)], [(1, 3), (2, 1)], [(0, 4)]]
+            else:
+                spec["arp"] = "up_down" if rng.random() < 0.5 else "spread"
+            out.append(spec)
+    return out
 
 
 def write(track: dict, dest: Path) -> float:
@@ -176,7 +246,7 @@ def write(track: dict, dest: Path) -> float:
             w.setframerate(SR)
             w.writeframes((audio.T * 32767).astype("<i2").tobytes())
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-af",
-                        "aecho=0.8:0.6:60|130:0.18|0.10,loudnorm=I=-16:TP=-1.5", "-c:a", "aac", "-b:a", "96k",
+                        "aecho=0.8:0.6:60|130:0.18|0.10,loudnorm=I=-16:TP=-1.5", "-c:a", "aac", "-b:a", "64k",
                         str(dest)], check=True)
     return round(audio.shape[1] / SR, 2)
 
@@ -184,7 +254,9 @@ def write(track: dict, dest: Path) -> float:
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     manifest = []
-    for t in TRACKS:
+    for old in OUT.glob("*.m4a"):
+        old.unlink()
+    for t in variations():
         secs = write(t, OUT / f"{t['id']}.m4a")
         manifest.append({"id": t["id"], "name": t["name"], "mood": t["mood"], "bpm": t["bpm"], "seconds": secs,
                          "file": f"{t['id']}.m4a",

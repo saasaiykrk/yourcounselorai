@@ -39,7 +39,9 @@ class RenderTests(unittest.TestCase):
     def test_generated_music_and_effects_are_ours_and_quiet(self):
         bed = finishing.music("calm", 6.0, self.tmp / "m.wav")
         self.assertAlmostEqual(probe_audio_seconds(bed), 6.0, delta=0.1)
-        self.assertLess(loudness(bed)["lufs"], -28, "well under the voice")
+        lufs = loudness(bed)["lufs"]               # owner, 24 Dec 2026: -28 was almost silent on phones
+        self.assertLess(lufs, -18, "still well under the voice (-14)")
+        self.assertGreater(lufs, -27, "and heard")
         for kind in finishing.SFX_SOURCES:
             self.assertGreater(finishing.sfx(kind, self.tmp / f"{kind}.wav").stat().st_size, 1000)
 

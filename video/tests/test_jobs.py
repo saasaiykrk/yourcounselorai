@@ -82,7 +82,7 @@ class WorkerTests(unittest.TestCase):
         for key in done["outputs"].values():
             self.assertTrue(self.s.exists(key), key)
         self.assertTrue(self.s.exists(job["source_key"]), "the original is kept")
-        self.assertTrue(done["report"]["quality"]["passed"])
+        self.assertTrue(done["report"]["quality"]["passed"], done["report"]["quality"])
         self.assertEqual(list(self.tmp.glob("reel-*")), [], "work folder cleaned up")
         self.assertIsNone(process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp), "queue empty")
 

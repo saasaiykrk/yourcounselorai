@@ -415,7 +415,26 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
         const SizedBox(height: 8),
         _chips('rs-intensity', reelIntensities, _o.intensity, (v) => _o = _o.copyWith(intensity: v)),
         const SizedBox(height: 8),
-        _chips('rs-music', reelMusic, _o.music, (v) => _o = _o.copyWith(music: v)),
+        _chips(
+          'rs-music',
+          reelMusic,
+          reelMusic.containsKey(_o.music) ? _o.music : '',
+          (v) => _o = _o.copyWith(music: v),
+        ),
+        DropdownButtonFormField<String>(
+          key: const ValueKey('rs-track'),
+          initialValue: reelTracks.containsKey(_o.music) ? _o.music : null,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Or choose a track (optional)'),
+          items: [
+            for (final e in reelTracks.entries)
+              DropdownMenuItem(
+                value: e.key,
+                child: Text(e.value, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: _busy ? null : (v) => setState(() => _o = _o.copyWith(music: v ?? 'auto')),
+        ),
         if (_o.music != 'off') ...[
           const SizedBox(height: 6),
           Text('Music volume', style: AppText.caption),

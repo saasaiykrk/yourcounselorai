@@ -320,9 +320,11 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('rs-spellings')), 'Meera, pen');
     await tester.enterText(find.byKey(const ValueKey('rs-notes')), 'Show a pen when I say write');
     await tester.tap(find.byKey(const ValueKey('rs-voice')));
-    await tester.ensureVisible(find.byKey(const ValueKey('rs-music-soft_piano')));
-    await tester.tap(find.byKey(const ValueKey('rs-music-soft_piano')));
-    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-track')));
+    await tester.tap(find.byKey(const ValueKey('rs-track')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(reelTracks['soft_piano']!).last);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('rs-music-level-low')));
     await tester.tap(find.byKey(const ValueKey('rs-music-level-low')));
     await tester.pump();
@@ -345,6 +347,8 @@ void main() {
     expect(j['check_words'], true);
     expect((j['music'], j['music_level']), ('soft_piano', 'low'));
     expect(const ReelOptions().toJson().containsKey('music_level'), isFalse, reason: 'medium is the default');
+    expect(reelTracks.length, 50);
+    expect(const ReelOptions().music, 'auto', reason: 'the editor chooses unless the counsellor picks');
     expect(const ReelOptions().toJson()['check_words'], false, reason: 'off unless the counsellor chooses it');
   });
 
