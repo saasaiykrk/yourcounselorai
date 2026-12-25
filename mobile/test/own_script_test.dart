@@ -139,6 +139,9 @@ void main() {
       find.byKey(const ValueKey('own-text')),
       'Exams are close and sleep feels optional.\n\nIt is not: sleep is when memory sets.',
     );
+    expect(find.byKey(const ValueKey('own-ai')), findsNothing, reason: 'post texts wait under one closed section');
+    await tester.tap(find.text('Add caption and comment reply (optional)'));
+    await tester.pumpAndSettle();
     await _tap(tester, 'own-ai');
     expect(repo.suggested, 1);
     expect(find.text('CALM'), findsOneWidget, reason: 'the AI keyword is filled in, still editable');

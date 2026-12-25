@@ -2,6 +2,9 @@ import 'package:camera/camera.dart';
 import 'package:flutter/widgets.dart';
 import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+
+import 'dart:js_interop';
+
 import 'package:web/web.dart' as web;
 
 import 'reels.dart';
@@ -179,7 +182,11 @@ class _WebRecorder implements ReelRecorder {
   Future<void> close() async {
     final c = _c;
     _c = null;
-    await c?.dispose();
+    try {
+      await c?.dispose();
+    } finally {
+      stopAllCameraStreams();
+    }
   }
 
   String _message(CameraException e) {
@@ -271,5 +278,22 @@ class _Wakelock implements ScreenAwake {
     } catch (e) {
       debugPrint('wakelock: $e'); // keeping the screen on is a convenience, never a blocker
     }
+  }
+}
+
+/// Turns the camera and microphone light off for good: stops every live stream a video element on the page still
+/// holds (the camera plugin can leave one running after it is disposed). Owner, 25 Dec 2026: the camera stayed on.
+void stopAllCameraStreams() {
+  final videos = web.document.querySelectorAll('video');
+  for (var i = 0; i < videos.length; i++) {
+    final v = videos.item(i);
+    if (v == null || !v.isA<web.HTMLVideoElement>()) continue;
+    final el = v as web.HTMLVideoElement;
+    final src = el.srcObject;
+    if (src == null || !src.isA<web.MediaStream>()) continue;
+    for (final t in (src as web.MediaStream).getTracks().toDart) {
+      t.stop();
+    }
+    el.srcObject = null;
   }
 }

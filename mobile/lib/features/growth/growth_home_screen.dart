@@ -9,6 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
 import 'growth_credits_card.dart';
+import 'reels/reel_access.dart';
 import 'reels/reel_studio_screen.dart';
 
 /// Growth Studio's home (the Growth tab). Step 1 is the Brand Kit; the other tools follow
@@ -20,104 +21,142 @@ class GrowthHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final kit = ref.watch(brandKitProvider);
+    final brandKit = kit.when(
+      data: (k) => _BrandKitCard(kit: k),
+      loading: () => const AppCard(
+        child: SizedBox(height: 56, child: Center(child: CircularProgressIndicator())),
+      ),
+      error: (e, _) => AppCard(
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(e is BillingRefused ? e.message : "Couldn't load your Brand Kit.", style: AppText.smallMuted),
+            ),
+            TextButton(onPressed: () => ref.invalidate(brandKitProvider), child: const Text('Retry')),
+          ],
+        ),
+      ),
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Growth Studio')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
           const Text(
-            'Grow your practice with your own content: scripts in your voice, reels, free guides and a lead page. '
-            'Start with your Brand Kit; everything you make uses it.',
+            'Make reels in your own voice, with free guides for the people who comment. Start with your Brand Kit; '
+            'everything you make uses it.',
             style: AppText.bodyMuted,
           ),
           const SizedBox(height: 16),
-          const GrowthCreditsCard(),
-          const _ReelStudioCard(),
-          kit.when(
-            data: (k) => _BrandKitCard(kit: k),
-            loading: () => const AppCard(
-              child: SizedBox(height: 56, child: Center(child: CircularProgressIndicator())),
-            ),
-            error: (e, _) => AppCard(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      e is BillingRefused ? e.message : "Couldn't load your Brand Kit.",
-                      style: AppText.smallMuted,
-                    ),
-                  ),
-                  TextButton(onPressed: () => ref.invalidate(brandKitProvider), child: const Text('Retry')),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          ListTile(
-            key: const ValueKey('growth-topics'),
-            contentPadding: EdgeInsets.zero,
-            enabled: kit.value?.complete == true,
-            leading: const Icon(Icons.lightbulb_outline, color: AppColors.royalPurple),
-            title: const Text("Today's topics", style: AppText.label),
-            subtitle: Text(
-              kit.value?.complete == true
-                  ? 'Five topics for your specialties every day, and search across 1,200.'
-                  : 'Opens when your Brand Kit is complete.',
-              style: AppText.caption,
-            ),
-            trailing: Icon(
-              kit.value?.complete == true ? Icons.chevron_right_rounded : Icons.lock_outline,
-              color: AppColors.muted,
-            ),
-            onTap: () => context.push('/growth/topics'),
-          ),
+          // A new counsellor finishes the Brand Kit first; after that it moves down out of the way.
+          if (kit.value?.complete != true) brandKit,
+          // Owner, 25 Dec 2026: one clear start, two paths. AI or by hand, each with its cost shown up front.
+          _MakeReelCard(ready: kit.value?.complete == true),
+          const SizedBox(height: 12),
           ListTile(
             key: const ValueKey('growth-scripts'),
             contentPadding: EdgeInsets.zero,
             enabled: kit.value?.complete == true,
             leading: const Icon(Icons.description_outlined, color: AppColors.royalPurple),
             title: const Text('My scripts', style: AppText.label),
-            subtitle: const Text('Drafts and approved reel scripts.', style: AppText.caption),
+            subtitle: const Text('Your drafts and approved scripts, with their videos.', style: AppText.caption),
             trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
             onTap: () => context.push('/growth/scripts'),
           ),
-          ListTile(
-            key: const ValueKey('growth-paste'),
-            contentPadding: EdgeInsets.zero,
-            enabled: kit.value?.complete == true,
-            leading: const Icon(Icons.content_paste_rounded, color: AppColors.royalPurple),
-            title: const Text('Paste my own script', style: AppText.label),
-            subtitle: const Text('Your own words, for Reels or any channel. Free.', style: AppText.caption),
-            trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-            onTap: () => context.push('/growth/scripts/own'),
-          ),
           const SizedBox(height: 8),
-          const Text('Coming next', style: AppText.sectionTitle),
-          const SizedBox(height: 8),
-          for (final (icon, title, text) in const [
-            (Icons.link_rounded, 'Lead page', 'Your bio link that turns viewers into enquiries.'),
-          ])
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(icon, color: AppColors.muted),
-              title: Text(title, style: AppText.label),
-              subtitle: Text(text, style: AppText.caption),
-              trailing: const Icon(Icons.lock_outline, size: 18, color: AppColors.muted),
-            ),
+          const _ReelStudioCard(),
+          if (kit.value?.complete == true) brandKit,
+          const SizedBox(height: 12),
+          const GrowthCreditsCard(),
         ],
       ),
     );
   }
 }
 
-/// AI Reel Studio: shown once the server offers it.
+/// "Make a reel": do it with AI (a topic, AI writes the script) or by hand (paste your own words, free).
+class _MakeReelCard extends StatelessWidget {
+  const _MakeReelCard({required this.ready});
+
+  final bool ready;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    key: const ValueKey('growth-make-reel'),
+    color: AppColors.lavender,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('Make a reel', style: AppText.sectionTitle),
+        const SizedBox(height: 4),
+        Text(
+          ready
+              ? 'Script → record with the teleprompter → edit → post. Choose how to write it:'
+              : 'Opens when your Brand Kit is complete.',
+          style: AppText.smallMuted,
+        ),
+        const SizedBox(height: 10),
+        _PathTile(
+          key: const ValueKey('growth-topics'),
+          enabled: ready,
+          icon: Icons.auto_awesome_rounded,
+          title: 'Do it with AI',
+          text: "Pick one of today's topics; AI writes the script in your voice. 1 credit (one free script a day).",
+          onTap: () => context.push('/growth/topics'),
+        ),
+        const SizedBox(height: 8),
+        _PathTile(
+          key: const ValueKey('growth-paste'),
+          enabled: ready,
+          icon: Icons.edit_note_rounded,
+          title: "I'll write it myself",
+          text: 'Paste or type your own words. Free.',
+          onTap: () => context.push('/growth/scripts/own'),
+        ),
+      ],
+    ),
+  );
+}
+
+class _PathTile extends StatelessWidget {
+  const _PathTile({
+    super.key,
+    required this.enabled,
+    required this.icon,
+    required this.title,
+    required this.text,
+    required this.onTap,
+  });
+
+  final bool enabled;
+  final IconData icon;
+  final String title;
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(14),
+    child: ListTile(
+      enabled: enabled,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      leading: Icon(icon, color: AppColors.royalPurple),
+      title: Text(title, style: AppText.label),
+      subtitle: Text(text, style: AppText.caption),
+      trailing: Icon(enabled ? Icons.chevron_right_rounded : Icons.lock_outline, color: AppColors.muted),
+      onTap: onTap,
+    ),
+  );
+}
+
+/// AI Reel Studio: always shown; when editing can't open, the tap says why (owner, 25 Dec 2026).
 class _ReelStudioCard extends ConsumerWidget {
   const _ReelStudioCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = ref.watch(reelCreditsProvider).asData?.value;
-    if (c == null || !c.available) return const SizedBox.shrink();
+    ref.watch(reelCreditsProvider);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppCard(
@@ -127,16 +166,19 @@ class _ReelStudioCard extends ConsumerWidget {
             const Text('AI Reel Studio', style: AppText.sectionTitle),
             const SizedBox(height: 4),
             const Text(
-              'Turn any video into a professional reel: trimmed pauses, captions, graphics and music, '
-              'from your own words.',
+              'Already have a video (up to 1 minute)? AI edits it: trimmed pauses, captions, graphics and music. '
+              'Uses 1 reel edit.',
               style: AppText.smallMuted,
             ),
             const SizedBox(height: 10),
             FilledButton.icon(
               key: const ValueKey('growth-reel-studio'),
               icon: const Icon(Icons.auto_awesome_rounded),
-              onPressed: () =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReelStudioScreen())),
+              onPressed: () => openReelStudio(
+                context,
+                ref,
+                () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReelStudioScreen())),
+              ),
               label: const Text('Edit a video'),
             ),
           ],

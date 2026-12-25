@@ -13,6 +13,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/surfaces.dart';
 import '../guide_pdf.dart';
 import '../growth_credits_card.dart';
+import 'reel_access.dart';
 import 'reel_review_screen.dart';
 import 'reel_studio_screen.dart';
 import 'teleprompter_screen.dart';
@@ -45,7 +46,7 @@ class ReelWorkspaceCard extends ConsumerWidget {
     final pdfReady = guide != null;
     final dmReady = script.keyword.isNotEmpty && dmReply(script).isNotEmpty;
     final canRecord = script.approved && store.supported && hasText;
-    final aiEditor = ref.watch(reelCreditsProvider).asData?.value.available ?? false;
+    ref.watch(reelCreditsProvider); // checked when "Edit with AI" is tapped
 
     String? recordHint;
     if (!script.approved) {
@@ -115,13 +116,13 @@ class ReelWorkspaceCard extends ConsumerWidget {
 
     // Any video (the teleprompter's, or one recorded another way) goes to the AI editor with this script: its
     // words are compared with what was said, and its caption, pinned comment and keyword reply fill the Post kit.
-    Future<void> aiEdit() async {
+    Future<void> aiEdit() => openReelStudio(context, ref, () async {
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
           builder: (_) => ReelStudioScreen(initialPath: video?.path, script: script),
         ),
       );
-    }
+    });
 
     void editScript() {
       if (!script.approved) {
@@ -251,25 +252,40 @@ class ReelWorkspaceCard extends ConsumerWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
+                // Owner, 25 Dec 2026: the next step is the big button: record first, then edit once recorded.
+                if (video == null) ...[
+                  FilledButton.icon(
+                    key: const ValueKey('rw-record'),
+                    icon: const Icon(Icons.videocam_rounded, size: 18),
+                    onPressed: canRecord ? record : null,
+                    label: const Text('Record with teleprompter'),
+                  ),
+                  FilledButton.tonalIcon(
+                    key: const ValueKey('rw-ai-edit'),
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                    onPressed: aiEdit,
+                    label: const Text('Edit a video with AI'),
+                  ),
+                ] else ...[
+                  FilledButton.icon(
+                    key: const ValueKey('rw-ai-edit'),
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                    onPressed: aiEdit,
+                    label: const Text('Edit this video with AI'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('rw-record'),
+                    icon: const Icon(Icons.videocam_rounded, size: 18),
+                    onPressed: canRecord ? record : null,
+                    label: const Text('Record again'),
+                  ),
+                ],
                 OutlinedButton.icon(
                   key: const ValueKey('rw-edit'),
                   icon: const Icon(Icons.edit_outlined, size: 18),
                   onPressed: editScript,
                   label: const Text('Edit script'),
                 ),
-                FilledButton.icon(
-                  key: const ValueKey('rw-record'),
-                  icon: const Icon(Icons.videocam_rounded, size: 18),
-                  onPressed: canRecord ? record : null,
-                  label: Text(video == null ? 'Record with teleprompter' : 'Record again'),
-                ),
-                if (aiEditor)
-                  FilledButton.tonalIcon(
-                    key: const ValueKey('rw-ai-edit'),
-                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                    onPressed: aiEdit,
-                    label: Text(video == null ? 'Edit a video with AI' : 'Edit this video with AI'),
-                  ),
                 if (!script.own)
                   OutlinedButton.icon(
                     key: const ValueKey('rw-pdf'),

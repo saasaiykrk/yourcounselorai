@@ -179,6 +179,28 @@ void main() {
     expect((await repo.brandKit()).complete, isTrue);
   });
 
+  testWidgets('empty required fields turn red and the page waits (owner, 25 Dec 2026)', (tester) async {
+    final repo = await _pump(tester, const BrandKitScreen());
+    await tester.pumpAndSettle();
+    final before = repo.saves.length;
+    await _type(tester, 'display_name', 'Meera Shah');
+    await _next(tester);
+    expect(find.text('Brand Kit · You'), findsOneWidget, reason: 'does not move on');
+    expect(repo.saves.length, before, reason: 'nothing half-done is sent');
+    expect(find.textContaining('Please fill the fields marked in red'), findsOneWidget);
+    expect(find.text('Required: please fill this in'), findsWidgets);
+    expect(find.byKey(const ValueKey('bk-need-specialties')), findsOneWidget);
+    await _type(tester, 'qualification', 'M.A. Clinical Psychology');
+    await _type(tester, 'city', 'Pune');
+    await tester.tap(find.byKey(const ValueKey('bk-chip-counselling')));
+    await tester.tap(find.byKey(const ValueKey('bk-chip-en')));
+    await tester.pump();
+    await tester.pumpAndSettle(); // the red fades out
+    expect(find.text('Required: please fill this in'), findsNothing, reason: 'red goes once filled');
+    await _next(tester);
+    expect(find.text('Brand Kit · Look'), findsOneWidget);
+  });
+
   testWidgets('the home card says what is still missing', (tester) async {
     final repo = await _pump(tester, const GrowthHomeScreen());
     expect(find.text('Set up Brand Kit'), findsOneWidget);
@@ -188,6 +210,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Still needed: Qualification, Specialties'), findsOneWidget);
     expect(find.text('Continue'), findsOneWidget);
+    // Owner, 25 Dec 2026: one clear start with two paths, each with its cost; locked until the kit is complete.
+    expect(find.text('Make a reel'), findsOneWidget);
+    expect(find.text('Do it with AI'), findsOneWidget);
+    expect(find.text("I'll write it myself"), findsOneWidget);
+    expect(find.textContaining('1 credit'), findsOneWidget);
+    expect(find.text('Paste or type your own words. Free.'), findsOneWidget);
+    expect(
+      tester
+          .widget<ListTile>(
+            find.descendant(of: find.byKey(const ValueKey('growth-topics')), matching: find.byType(ListTile)),
+          )
+          .enabled,
+      isFalse,
+    );
+    expect(find.text('Coming next'), findsNothing);
   });
 
   test('contrast matches the server', () {

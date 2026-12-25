@@ -193,7 +193,7 @@ class ReelVibe {
 
 /// The 11 vibes (server: video/reel/vibes.py). Pictures are drawn by the editing engine (video/tools/vibe_cards.py).
 const reelVibes = [
-  ReelVibe('clean_explainer', 'Clean Explainer', 'You in a box, clean title, icon scenes', suggested: true),
+  ReelVibe('clean_explainer', 'Clean Explainer', 'Clean title and icon scenes; full screen', suggested: true),
   ReelVibe('hype_punch', 'Hype Punch', 'Full screen, bold boxed words, fast'),
   ReelVibe('calm_story', 'Calm Story', 'Deep green, gentle serif, no sound effects'),
   ReelVibe('noor', 'Noor', 'Deep teal and gold, calm and graceful'),
@@ -217,7 +217,11 @@ const reelCaptionStyles = {
 };
 const reelLanguages = {'hinglish': 'Hinglish', 'hi': 'Hindi', 'en': 'English'};
 const reelLanguageSamples = {'hinglish': 'Aap kaise ho', 'hi': 'आप कैसे हो', 'en': 'How are you'};
-const reelLayouts = {'auto': "The vibe's choice", 'stage': 'Me in a box on top', 'full': 'Me full screen'};
+const reelLayouts = {
+  'auto': 'Auto (full screen for upright videos)',
+  'stage': 'Me in a box on top',
+  'full': 'Me full screen',
+};
 
 /// Named by where the video is posted, with its exact size (server: video/reel/layout.py SHAPES).
 const reelShapes = {
@@ -237,7 +241,7 @@ const reelShapeUse = {
   '16:9': 'Wide. For a normal YouTube video, LinkedIn or your website.',
 };
 const reelFramings = {'auto': 'Auto', 'zoom': 'Zoom in on me', 'fit': 'Show whole picture'};
-const reelIntensities = {'natural': 'Natural', 'dynamic': 'Dynamic', 'viral': 'Viral'};
+const reelIntensities = {'natural': 'Few effects', 'dynamic': 'Some effects', 'viral': 'Lots of effects'};
 
 /// How loud the music sits under the voice.
 const reelMusicLevels = {'low': 'Low', 'medium': 'Medium', 'high': 'High'};

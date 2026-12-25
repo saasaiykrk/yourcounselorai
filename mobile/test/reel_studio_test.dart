@@ -192,13 +192,41 @@ Future<void> _toResult(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// Opens "More options" (and "Advanced" for the edit list): owner, 25 Dec 2026, a first-time counsellor sees only
+/// the video and "Make my reel".
+Future<void> _more(WidgetTester tester, {bool advanced = false}) async {
+  await tester.ensureVisible(find.text('More options'));
+  await tester.tap(find.text('More options'));
+  await tester.pumpAndSettle();
+  if (advanced) {
+    await tester.ensureVisible(find.text('Advanced: your own edit list'));
+    await tester.tap(find.text('Advanced: your own edit list'));
+    await tester.pumpAndSettle();
+  }
+}
+
 void main() {
+  testWidgets('a first-time counsellor sees only the video and Make my reel', (tester) async {
+    _tall(tester);
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(FakeReels(), path!));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rs-make')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rs-vibes')), findsNothing, reason: 'under More options');
+    expect(find.byKey(const ValueKey('rs-edit-list')), findsNothing);
+    expect(find.text('More options'), findsOneWidget);
+    await _more(tester);
+    expect(find.byKey(const ValueKey('rs-vibes')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rs-edit-list')), findsNothing, reason: 'the edit list waits under Advanced');
+  });
+
   testWidgets('sizes are named by platform with their pixels; the choice is sent and explained', (tester) async {
     _tall(tester);
     final fake = FakeReels();
     final path = await tester.runAsync(_video);
     await tester.pumpWidget(_app(fake, path!));
     await tester.pumpAndSettle();
+    await _more(tester);
 
     expect(find.text('Reel / Short · 1080×1920'), findsOneWidget);
     expect(find.text('YouTube video · 1920×1080'), findsOneWidget);
@@ -307,6 +335,7 @@ void main() {
     final path = await tester.runAsync(_video);
     await tester.pumpWidget(_app(fake, path!));
     await tester.pumpAndSettle();
+    await _more(tester);
     expect(find.text('Suggested'), findsOneWidget);
     final noor = find.byKey(const ValueKey('rs-vibe-noor'));
     await tester.scrollUntilVisible(
@@ -361,6 +390,7 @@ void main() {
     await tester.pumpWidget(_app(fake, path!));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
+    await _more(tester, advanced: true);
     expect(
       find.textContaining('Up to 1 minute').evaluate().isNotEmpty ||
           find.textContaining('max 600.0 MB').evaluate().isNotEmpty,
@@ -396,6 +426,7 @@ void main() {
     await tester.pumpWidget(_app(fake, path!, script: script, planAsked: asked));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
+    await _more(tester, advanced: true);
     expect(asked, isEmpty, reason: 'nothing changes unless the counsellor asks');
     expect(find.textContaining('ready to send (up to 1 minute'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('rs-list-script')));

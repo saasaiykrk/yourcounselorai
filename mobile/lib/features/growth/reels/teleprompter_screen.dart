@@ -196,6 +196,7 @@ class _TeleprompterScreenState extends ConsumerState<TeleprompterScreen>
     try {
       final take = await rec.stop();
       p.stopped();
+      await rec.close(); // the camera light goes off as soon as the take ends (reopened for a retake)
       return take;
     } on ReelCameraError catch (e) {
       p.stopped();
