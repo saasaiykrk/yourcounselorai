@@ -3,10 +3,10 @@
 Runs our own editor on one sample clip, once per look x format and once per caption style, and saves a frame from
 each finished reel. Nothing is drawn by hand: each picture is the editor's real output.
 
-    python -m video.tools.make_style_previews PHOTO_OR_VIDEO OUT_DIR
+    python -m video.tools.make_style_previews PHOTO_OR_VIDEO OUT_DIR [WIDE_PHOTO_OR_VIDEO]
 
-PHOTO_OR_VIDEO: a person facing the camera. A photo is turned into an 8-second upright clip. The default sample is
-NASA's portrait of astronaut Eileen Collins (public domain, from scikit-image's sample data)."""
+PHOTO_OR_VIDEO: a person facing the camera. A photo is turned into an 8-second upright clip. The app's pictures use
+photos the owner supplied (25 Dec 2026). WIDE_PHOTO_OR_VIDEO (optional) shows the "As recorded" format."""
 from __future__ import annotations
 
 import shutil
@@ -45,14 +45,16 @@ def words() -> list[Word]:
     return out
 
 
-def clip(src: Path, dest: Path, ws: list[Word]) -> None:
+def clip(src: Path, dest: Path, ws: list[Word], size: str = "720:1280") -> None:
     seconds = ws[-1].end + 0.8
+    w, h = size.split(":")
     on = "+".join(f"between(t,{w.start},{w.end})" for w in ws)
-    picture = (["-loop", "1", "-i", str(src)] if src.suffix.lower() in (".png", ".jpg", ".jpeg") else ["-i", str(src)])
+    photo = src.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")
+    picture = ["-loop", "1", "-i", str(src)] if photo else ["-i", str(src)]
     subprocess.run([tool("ffmpeg"), "-v", "error", "-y", *picture,
                     "-f", "lavfi", "-i", f"sine=frequency=200:sample_rate=48000:duration={seconds}",
                     "-filter_complex",
-                    "[0:v]scale=-2:1280,crop=720:1280,fps=25,format=yuv420p[v];"
+                    f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps=25,format=yuv420p[v];"
                     f"[1:a]volume=0.3,volume=enable='not({on})':volume=0[a]",
                     "-map", "[v]", "-map", "[a]", "-t", f"{seconds}", "-c:v", "libx264", "-preset", "ultrafast",
                     "-c:a", "aac", str(dest)], check=True, capture_output=True)
@@ -60,10 +62,10 @@ def clip(src: Path, dest: Path, ws: list[Word]) -> None:
 
 def frame(video: Path, dest: Path, at: float = GRAB_AT) -> None:
     subprocess.run([tool("ffmpeg"), "-v", "error", "-y", "-ss", f"{at}", "-i", str(video), "-frames:v", "1",
-                    "-vf", "scale=360:-2", str(dest)], check=True, capture_output=True)
+                    "-vf", "scale='if(gt(iw,ih),640,360)':-2", str(dest)], check=True, capture_output=True)
 
 
-def main(src: str, out: str) -> None:
+def main(src: str, out: str, wide: str | None = None) -> None:
     out_dir = Path(out)
     out_dir.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp())
@@ -73,9 +75,14 @@ def main(src: str, out: str) -> None:
         clip(Path(src), sample, ws)
         jobs = [(f"look_{lk}_{fm}", dict(preset=lk, layout=fm)) for lk in LOOKS for fm in FORMATS]
         jobs += [(f"caption_{c}", dict(preset="clean_explainer", layout="full", style=c)) for c in CAPTIONS]
-        for name, kw in jobs:
+        runs = [(sample, name, kw) for name, kw in jobs]
+        if wide:                                   # "As recorded": a wide video keeps its own shape
+            wide_clip = tmp / "wide.mp4"
+            clip(Path(wide), wide_clip, ws, size="1280:720")
+            runs.append((wide_clip, "format_original", dict(preset="clean_explainer", layout="full", shape="original")))
+        for video, name, kw in runs:
             job = tmp / name
-            run(sample, job, Script(ws), music="off", studio_voice=False, mode="full", **kw)
+            run(video, job, Script(ws), music="off", studio_voice=False, mode="full", **kw)
             frame(job / "reel_1080.mp4", out_dir / f"{name}.jpg")
             shutil.rmtree(job, ignore_errors=True)
             print("made", name, flush=True)
@@ -84,4 +91,4 @@ def main(src: str, out: str) -> None:
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    main(*sys.argv[1:4])
