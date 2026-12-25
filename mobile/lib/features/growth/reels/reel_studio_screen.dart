@@ -96,6 +96,23 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
     f.length().then((n) => mounted && _file == f ? setState(() => _size = n) : null, onError: (_) {});
   }
 
+  /// The format the counsellor picked (asked every time): full screen, half and half, or the video's own shape.
+  String? _format;
+  static const _formats = [
+    ('full', 'Full screen', 'You fill the 9:16 reel; captions over the video'),
+    ('stage', 'Half and half', 'You on top; title and captions below'),
+    ('original', 'As recorded', "Your video's own shape, no cropping"),
+  ];
+
+  void _setFormat(String f) {
+    _format = f;
+    _o = switch (f) {
+      'full' => _o.copyWith(shape: '9:16', layout: 'full'),
+      'stage' => _o.copyWith(shape: '9:16', layout: 'stage'),
+      _ => _o.copyWith(shape: 'original', layout: 'full'),
+    };
+  }
+
   bool get _long => _o.editList.trim().isNotEmpty; // an edit list is filled in
   int get _maxSeconds => ref.read(reelCreditsProvider).asData?.value.maxSeconds ?? reelMaxMinutes * 60;
   int get _maxBytes => _maxSeconds > reelMaxMinutes * 60 ? reelMaxBytesLong : reelMaxBytes;
@@ -318,29 +335,90 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
             ],
           ),
         ),
+        // Owner, 25 Dec 2026: asked every time before editing: the format, the look and the caption style.
+        const _Step(null, 'Format'),
+        Row(
+          children: [
+            for (final f in _formats) ...[
+              Expanded(
+                child: _FormatTile(
+                  key: ValueKey('rs-format-${f.$1}'),
+                  kind: f.$1,
+                  title: f.$2,
+                  text: f.$3,
+                  selected: _format == f.$1,
+                  onTap: _busy ? null : () => setState(() => _setFormat(f.$1)),
+                ),
+              ),
+              if (f != _formats.last) const SizedBox(width: 8),
+            ],
+          ],
+        ),
+        const _Step(null, 'Look'),
+        SizedBox(
+          height: 262,
+          child: ListView.separated(
+            key: const ValueKey('rs-vibes'),
+            scrollDirection: Axis.horizontal,
+            itemCount: reelVibes.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (_, i) => _VibeCard(
+              vibe: reelVibes[i],
+              selected: _o.preset == reelVibes[i].key,
+              onTap: _busy ? null : () => setState(() => _o = _o.copyWith(preset: reelVibes[i].key)),
+            ),
+          ),
+        ),
+        const _Step(null, 'Caption style'),
+        GridView.count(
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 1.25,
+          children: [
+            for (final e in reelCaptionStyles.entries)
+              _CaptionTile(
+                key: ValueKey('rs-cap-${e.key}'),
+                style: e.key,
+                label: e.value,
+                selected: _o.captionStyle == e.key,
+                note: e.key == 'clean' ? 'Suggested for English' : null,
+                onTap: _busy
+                    ? null
+                    : () =>
+                          setState(() => _o = _o.copyWith(captionStyle: () => _o.captionStyle == e.key ? null : e.key)),
+              ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            _o.captionStyle == null ? "Not chosen: the vibe's own caption style." : 'Tap again to use the vibe\'s own.',
+            style: AppText.caption,
+          ),
+        ),
+        if (widget.script != null && !_long) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const ValueKey('rs-list-script'),
+            icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+            onPressed: _busy ? null : _planFromScript,
+            label: const Text('Use the edit plan from my script (optional)'),
+          ),
+          const Text(
+            'Adds the on-screen words and cards your script planned, by plain code. Open Advanced below to see it.',
+            style: AppText.caption,
+          ),
+        ],
         const SizedBox(height: 12),
-        // Owner, 25 Dec 2026: a first-time counsellor only chooses the video and taps "Make my reel"; the editor
-        // picks the rest. Every choice is still here, one tap away.
+        // Everything else waits here, one tap away.
         _Fold(
           key: const ValueKey('rs-more'),
           title: 'More options',
-          subtitle: 'Look, captions, shape, music and your handle. The editor chooses well for you.',
+          subtitle: 'Language, music, effects, your handle and more. The editor chooses well for you.',
           children: [
-            const _Step(null, 'Look'),
-            SizedBox(
-              height: 262,
-              child: ListView.separated(
-                key: const ValueKey('rs-vibes'),
-                scrollDirection: Axis.horizontal,
-                itemCount: reelVibes.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 10),
-                itemBuilder: (_, i) => _VibeCard(
-                  vibe: reelVibes[i],
-                  selected: _o.preset == reelVibes[i].key,
-                  onTap: _busy ? null : () => setState(() => _o = _o.copyWith(preset: reelVibes[i].key)),
-                ),
-              ),
-            ),
             const _Step(null, 'Captions'),
             const Text('Language', style: AppText.label),
             const SizedBox(height: 6),
@@ -366,40 +444,6 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
               padding: const EdgeInsets.only(top: 4, bottom: 10),
               child: Text(
                 _o.language == null ? "Not chosen: we'll detect the language." : 'Tap again to let us detect it.',
-                style: AppText.caption,
-              ),
-            ),
-            const Text('Caption style', style: AppText.label),
-            const SizedBox(height: 6),
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 1.25,
-              children: [
-                for (final e in reelCaptionStyles.entries)
-                  _CaptionTile(
-                    key: ValueKey('rs-cap-${e.key}'),
-                    style: e.key,
-                    label: e.value,
-                    selected: _o.captionStyle == e.key,
-                    note: e.key == 'clean' ? 'Suggested for English' : null,
-                    onTap: _busy
-                        ? null
-                        : () => setState(
-                            () => _o = _o.copyWith(captionStyle: () => _o.captionStyle == e.key ? null : e.key),
-                          ),
-                  ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                _o.captionStyle == null
-                    ? "Not chosen: the vibe's own caption style."
-                    : 'Tap again to use the vibe\'s own.',
                 style: AppText.caption,
               ),
             ),
@@ -528,16 +572,6 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
                   '| backup | seconds. The editor follows it exactly, with no AI.',
                   style: AppText.caption,
                 ),
-                if (widget.script != null && !_long)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                      key: const ValueKey('rs-list-script'),
-                      icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
-                      onPressed: _busy ? null : _planFromScript,
-                      label: const Text('Use the edit plan from my script'),
-                    ),
-                  ),
                 Wrap(
                   children: [
                     TextButton.icon(
@@ -609,9 +643,14 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
         FilledButton.icon(
           key: const ValueKey('rs-make'),
           icon: const Icon(Icons.auto_awesome_rounded),
-          onPressed: _busy || file == null || !_noClient || _tooBig ? null : _make,
+          onPressed: _busy || file == null || !_noClient || _tooBig || _format == null ? null : _make,
           label: const Text('Make my reel'),
         ),
+        if (file != null && _format == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text('Choose a format above first.', key: ValueKey('rs-need-format'), style: AppText.caption),
+          ),
         const SizedBox(height: 8),
         const Text(
           'Your video is edited on our secure server and deleted within 24 hours, or as soon as you tap Done. '
@@ -781,6 +820,97 @@ class _Tile extends StatelessWidget {
           Text(title, style: AppText.label),
           const SizedBox(height: 2),
           Text(sample, style: AppText.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ],
+      ),
+    ),
+  );
+}
+
+/// A format choice with a small drawing of how the reel is laid out.
+class _FormatTile extends StatelessWidget {
+  const _FormatTile({
+    super.key,
+    required this.kind,
+    required this.title,
+    required this.text,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String kind;
+  final String title;
+  final String text;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  Widget _bar(double w) => Container(
+    width: w,
+    height: 4,
+    margin: const EdgeInsets.only(top: 3),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(2)),
+  );
+
+  Widget _phone() {
+    const person = Icon(Icons.person_rounded, color: Colors.white70, size: 26);
+    final inner = switch (kind) {
+      'stage' => Column(
+        children: [
+          const SizedBox(height: 6),
+          Container(
+            width: 36,
+            height: 30,
+            decoration: BoxDecoration(color: AppColors.royalPurple, borderRadius: BorderRadius.circular(6)),
+            child: const Icon(Icons.person_rounded, color: Colors.white70, size: 20),
+          ),
+          const SizedBox(height: 6),
+          _bar(30),
+          _bar(24),
+          _bar(28),
+        ],
+      ),
+      'original' => Center(
+        child: Container(
+          width: 44,
+          height: 25,
+          color: AppColors.royalPurple,
+          child: const Icon(Icons.person_rounded, color: Colors.white70, size: 18),
+        ),
+      ),
+      _ => Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(color: AppColors.royalPurple),
+          person,
+          Positioned(bottom: 10, child: Column(children: [_bar(30), _bar(22)])),
+        ],
+      ),
+    };
+    return Container(
+      width: 50,
+      height: 88,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(8)),
+      child: inner,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(12),
+    child: Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: selected ? AppColors.deepPurple.withValues(alpha: 0.08) : null,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: selected ? AppColors.deepPurple : AppColors.muted.withValues(alpha: 0.3), width: 2),
+      ),
+      child: Column(
+        children: [
+          _phone(),
+          const SizedBox(height: 6),
+          Text(title, style: AppText.label, textAlign: TextAlign.center),
+          Text(text, style: AppText.caption, textAlign: TextAlign.center, maxLines: 3),
         ],
       ),
     ),
