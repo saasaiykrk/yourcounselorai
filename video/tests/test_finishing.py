@@ -85,3 +85,22 @@ def probe_audio_seconds(path):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
+class MasterTests(unittest.TestCase):
+    def test_a_peaky_mix_still_reaches_minus_14(self):
+        # Review, 25 Dec 2026: master() measured once and its -2.5 dBFS limiter then held a peaky bell bed back, so
+        # finished reels with music came out at -15 to -17 LUFS (CI: -15.01, -15.22) and failed the quality check.
+        with tempfile.TemporaryDirectory() as d:
+            src, out = Path(d) / "mix.mov", Path(d) / "out.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-y",
+                            "-f", "lavfi", "-i", "aevalsrc='0.08*sin(2*PI*180*t)*(0.6+0.4*sin(2*PI*3*t))':d=10:s=48000",
+                            "-f", "lavfi", "-i", "aevalsrc='0.9*sin(2*PI*1320*t)*exp(-25*mod(t,0.7))':d=10:s=48000",
+                            "-f", "lavfi", "-i", "color=c=black:s=320x240:d=10",
+                            "-filter_complex", "[0][1]amix=inputs=2:normalize=0[a]", "-map", "2:v", "-map", "[a]",
+                            "-c:v", "libx264", "-c:a", "pcm_s16le", "-t", "10", str(src)], check=True)
+            finishing.master(src, out)
+            lv = loudness(out)
+            self.assertLessEqual(abs(lv["lufs"] + 14.0), 1.0, lv)      # the reel's own quality check (pipeline.py)
+            self.assertLessEqual(lv["true_peak"], -1.0, lv)

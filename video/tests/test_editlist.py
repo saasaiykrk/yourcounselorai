@@ -112,6 +112,19 @@ class TextTests(unittest.TestCase):
         self.assertEqual(g["removed"], 1, "the website is not in the crisis register")
         self.assertIsNone(self.g("Clean card: Call 98765 43210, free"), "a number outside the register: no card")
 
+    def test_a_spaced_number_is_checked_whole(self):
+        # Review, 25 Dec 2026: digit groups of 1-2 were never checked, and "116 123" (a register number, spaced)
+        # was split into "116" and "123" and removed.
+        allowed = {"14416", "112", "116 123", "999", "13 11 14", "0800 111 0 111"}
+        text, removed = editlist._clean_helpline("Call my helpline 98 76 54 32 10.", allowed)
+        self.assertEqual((text, removed), ("", 1), "a spaced number outside the register: removed")
+        text, _ = editlist._clean_helpline("Samaritans 116 123. Emergency 999.", allowed)
+        self.assertEqual(text, "Samaritans 116 123. Emergency 999")
+        self.assertEqual(editlist._clean_helpline("Lifeline 13 11 14.", allowed)[0], "Lifeline 13 11 14")
+        self.assertEqual(editlist._clean_helpline("TelefonSeelsorge 0800 111 0 111.", allowed)[0],
+                         "TelefonSeelsorge 0800 111 0 111")
+        self.assertEqual(editlist._clean_helpline("Call 9-8-7-6-5 4-3-2-1-0.", allowed)[1], 1)
+
 
 class DirectionTests(unittest.TestCase):
     def test_face_directions_graphics_and_report(self):

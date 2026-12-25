@@ -181,12 +181,15 @@ def _clean_helpline(text: str, allowed_numbers: set[str]) -> tuple[str, int]:
     text and how many parts were removed."""
     text = re.sub(r"(?i)keep it for \d+ seconds\.?", "", text)
     parts = [p.strip() for p in re.split(r"(?<=[.])\s+|\.\s*Below it:\s*", text) if p.strip()]
+    known = {re.sub(r"[\s-]", "", n) for n in allowed_numbers}
     kept, removed = [], 0
     for p in parts:
         p = re.sub(r"(?i)^below it:\s*", "", p).strip()
-        nums = re.findall(r"\d[\d-]{2,}", p)
+        # A number may be written in groups ("116 123", "98 76 54 32 10"): each run of digits joined by spaces or
+        # hyphens is one number, checked whole against the register with its spaces and hyphens removed.
+        nums = [re.sub(r"[\s-]", "", n) for n in re.findall(r"\d(?:[\s-]?\d)+", p)]
         sites = re.findall(r"[a-z0-9-]+\.(?:com|org|in|net|gov)\b", p, re.I)
-        if sites or any(n not in allowed_numbers for n in nums):
+        if sites or any(len(n) >= 3 and n not in known for n in nums):
             removed += 1
             continue
         kept.append(p.rstrip("."))

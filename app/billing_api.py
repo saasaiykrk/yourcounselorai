@@ -577,7 +577,17 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
             raise HTTPException(400, {"error": "payment_mismatch"})
         st = payment.get("status")
         if st == "captured":
-            svc.store.fulfil(order["id"], payment["id"], cfg)
+            done = svc.store.fulfil(order["id"], payment["id"], cfg)
+            if done.get("refund_due"):
+                # A second Launch Trial payment (two checkouts were open): nothing granted, refunded in full.
+                try:
+                    r = svc.razorpay.refund(payment["id"], order["amount"],
+                                            {"order": str(order["id"]), "reason": "once per account"})
+                    svc.store.note_auto_refund(order["id"], r["id"])
+                    if r.get("status") == "processed":
+                        svc.store.refund_settled(r["id"], order["amount"], "processed")
+                except RazorpayError:
+                    svc.store.note_auto_refund(order["id"], None)      # shows in /admin → Payments to refund
         elif st in ("authorized", "created"):
             svc.store.mark_order(order["id"], "pending", payment.get("id"))
         elif st == "failed":

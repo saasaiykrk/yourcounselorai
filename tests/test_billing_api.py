@@ -391,6 +391,26 @@ class BillingApiTests(unittest.TestCase):
         r = self.client.post("/v1/billing/orders", json={"plan": "launch", "period": "month"})
         self.assertEqual((r.status_code, r.json()["detail"]["error"]), (409, "already_used"))
 
+    def test_two_open_launch_checkouts_give_one_trial_and_refund_the_second(self):
+        # Found in the owner's end-to-end check (25 Dec 2026): two checkouts opened before paying (two tabs, or
+        # back and pay again) gave two trial months for two payments. The second payment grants nothing and is
+        # refunded in full, once, however often Razorpay reports it.
+        self.configure(billing.validate({"enabled": True}))
+        o1 = self.client.post("/v1/billing/orders", json={"plan": "launch", "period": "month"}).json()
+        o2 = self.client.post("/v1/billing/orders", json={"plan": "launch", "period": "month"}).json()
+        self.paid(o1)
+        p2 = self.rzp.pay(o2["checkout"]["order_id"])
+        second = self.verify(o2, p2)
+        self.assertEqual(second.status_code, 200, second.text)
+        self.verify(o2, p2)                                                   # reported again
+        self.webhook("payment.captured", "payment", self.rzp.payments[p2])   # and by the webhook
+        self.assertEqual(self.balance()["guided"], 2, "one trial's reports, not two")
+        trials = [e for e in billing_db.entitlements(self.cid) if e["plan"] == "launch" and not e.get("parent_id")]
+        self.assertEqual(len(trials), 1, "one trial month, not two")
+        self.assertEqual([r["amount"] for r in self.rzp.refunds], [59900], "the second payment refunded once")
+        o = billing_db.get_order(o2["order"]["id"])
+        self.assertEqual((o["status"], o["refund_status"]), ("paid", "refunded"))
+
     # --- single print (education pages) -------------------------------------------------------
     def paid(self, order):
         r = self.verify(order, self.rzp.pay(order["checkout"]["order_id"]))
