@@ -21,6 +21,30 @@
 ## Output rule for the skill
 Give the numbers above as written. Add "(numbers verified to [last check date]; confirm local pathway)" only in documents that leave the chat (reports, handouts, app screens). Never add a number that is not in this register.
 
+## Other countries (Growth Studio content of counsellors outside India)
+Added 2026-12-25 at the owner's request, so a counsellor's reels, captions and guides show their own country's
+crisis line instead of Tele-MANAS. Not used by the clinical assistant (India only). **Not live until a clinician has checked every row and added the
+`clinician-reviewed` label** (ideally with a test call). India above stays the default and is unchanged. Each row
+was taken from the service's or government's public information on 2026-12-25 (desk check, no live call).
+Bahrain, Kuwait and Oman: public sources disagree on a national mental-health line, so only the emergency number
+is listed until one is confirmed on the ministry's own site.
+
+| Country | Code | Emergency | Crisis line | Crisis number(s) | Hours | Source to verify |
+|---|---|---|---|---|---|---|
+| United Kingdom | GB | **999** | Samaritans | **116 123** | 24×7, free | samaritans.org |
+| United States | US | **911** | 988 Suicide & Crisis Lifeline | **988** | 24×7 | 988lifeline.org |
+| Canada | CA | **911** | 9-8-8 Suicide Crisis Helpline | **988** | 24×7 | 988.ca |
+| Australia | AU | **000** | Lifeline | **13 11 14** | 24×7 | lifeline.org.au |
+| Singapore | SG | **995** | Samaritans of Singapore (SOS) | **1767** | 24×7 | sos.org.sg |
+| Germany | DE | **112** | TelefonSeelsorge | **0800 111 0 111** · **0800 111 0 222** | 24×7, free | telefonseelsorge.de |
+| France | FR | **112** | 3114 Numéro national de prévention du suicide | **3114** | 24×7, free | 3114.fr |
+| United Arab Emirates | AE | **999** | National mental support line (MOHAP) | **800 4673** | check hours | mohap.gov.ae |
+| Saudi Arabia | SA | **997** | Ministry of Health psychological consultation | **920033360** | daily, set hours | moh.gov.sa |
+| Qatar | QA | **999** | National Mental Health Helpline (HMC) | **16000** | check hours | hamad.qa |
+| Bahrain | BH | **999** | — (emergency number only, see above) | — | — | health.gov.bh |
+| Kuwait | KW | **112** | — (emergency number only, see above) | — | — | moh.gov.kw |
+| Oman | OM | **9999** | — (emergency number only, see above) | — | — | moh.gov.om |
+
 ## Annual review procedure (owner)
 1. Check each service on its official government portal (e.g., the Tele-MANAS portal under MoHFW; MoWCD / Mission Vatsalya; ERSS-112).
 2. Place a **live test call** to each number from a mobile and a landline; record date, time, outcome.
@@ -35,3 +59,4 @@ Government announcement of a merger, renumbering or discontinuation · a user or
 | Date | Reviewer | Method | Changes |
 |---|---|---|---|
 | 2026-09-24 | Assistant (draft) | Desk check, secondary sources | CHILDLINE renamed Child Helpline 1098; KIRAN removed (merged into Tele-MANAS); register created |
+| 2026-12-25 | Assistant (draft) | Desk check, public sources | "Other countries" table added (13 countries) for counsellors outside India; needs clinician check |

@@ -1,5 +1,17 @@
 # clinical-assist — change log
 
+## v2.3.1 — 2026-12-25
+**Owner:** Clinical Safety Officer, Fabeminds Counselling Services (*name to be assigned*)
+**Status:** draft — needs clinician review (`clinician-reviewed` label); please check every number (ideally a
+test call) before adding the label.
+
+**Why:** the owner asked for other countries' crisis lines, so counsellors outside India (and reels in German,
+French or Arabic) show a line that works where their audience lives.
+
+**Changed — `references/crisis-resources.md` only:** new "Other countries" table (UK, USA, Canada, Australia,
+Singapore, Germany, France, UAE, Saudi Arabia, Qatar; Bahrain, Kuwait and Oman with the emergency number only).
+India's entries are unchanged and stay the default. No change to the skill's behaviour for India.
+
 ## v2.3.0 — 2026-10-07
 **Owner:** Clinical Safety Officer, Fabeminds Counselling Services (*name to be assigned*) · **Next review:** 2027-09-24
 **Status:** draft — needs clinician review (`clinician-reviewed` label), the consultation evals at L1 and L2,
