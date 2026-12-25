@@ -394,3 +394,32 @@ class ScriptDbTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SpeakableTests(unittest.TestCase):
+    """Owner, 25 December 2026: scripts must sound natural to speak (no dashes or written punctuation)."""
+
+    def test_owner_example_has_no_dashes(self):
+        from app.growth.scripts import _say
+        line = ("One – set end times – fix a non-negotiable hour when your workday officially stops. "
+                "Two – separate spaces – never work where you rest or sleep.")
+        said = _say(line)
+        self.assertNotIn("–", said)
+        self.assertEqual(said, "One, set end times, fix a non-negotiable hour when your workday officially stops. "
+                               "Two, separate spaces, never work where you rest or sleep.")
+
+    def test_words_never_change_and_times_stay(self):
+        from app.growth.scripts import _say
+        self.assertEqual(_say("Tip: sleep by 10:30; wake at 6—every day."), "Tip, sleep by 10:30. Wake at 6, every day.")
+        self.assertEqual(_say("A well-known step-by-step plan"), "A well-known step-by-step plan", "hyphenated words stay")
+        self.assertEqual(_say("चिंता – शरीर का अलार्म है।"), "चिंता, शरीर का अलार्म है।")
+
+    def test_only_spoken_parts_change(self):
+        from app.growth.scripts import speakable
+        s = {"hooks": ["Stop – read this"], "beats": [{"beat": "H", "spoken": "Never – ever", "onscreen": "A – B"}],
+             "points": [{"title": "Set end times", "spoken": "One – set end times"}], "caption": {"body": "x – y"}}
+        out = speakable(s)
+        self.assertEqual(out["hooks"], ["Stop, read this"])
+        self.assertEqual(out["beats"][0], {"beat": "H", "spoken": "Never, ever", "onscreen": "A – B"})
+        self.assertEqual(out["points"][0]["spoken"], "One, set end times")
+        self.assertEqual(out["caption"], {"body": "x – y"}, "captions and on-screen text are not touched")

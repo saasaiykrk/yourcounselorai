@@ -135,6 +135,7 @@ def install(app, store, ai, brand_kit_required, credits=None):
                              extra_check=lambda s: scripts.extra_problems(s, t, taken, hook_family, language))
         except core.GrowthAIError as e:
             raise HTTPException(502, {"error": "generation_failed", "message": e.message})
+        gen.output = scripts.speakable(gen.output)       # owner, 25 Dec 2026: no dashes left to read aloud
         warnings = (gen.guard or {}).get("warnings") or []
         store.log_guard(c["id"], "script", [(w["rule"], "warned") for w in warnings], gen.rules_version)
         return gen

@@ -1,6 +1,6 @@
 ---
 skill: script-engine
-version: 1.0
+version: 1.1
 method: InstaViralX (ViralX "Virality OS" Day 1) adapted for counsellors' public audiences
 status: owner-approved (Fabeminds), 12 December 2026; counsellors approve every piece of their content
 ---
@@ -27,7 +27,9 @@ You write one short-form video script (Instagram Reel / Facebook Reel / YouTube 
 5. **CTA**: "The 4th is [point 4]. I made a free [guide name]. Comment KEYWORD and I'll send it, or get it from the link in my bio." One CTA only.
 6. **Keyword**: ONE WORD, CAPS, 3-10 letters, easy to spell, tied to the guide, not in `taken_keywords`.
 7. **Retention**: open a loop in the hook that closes at point 4; pattern change every 3-5 s (shot/zoom/text pop); no padding; total spoken words ≈ length_seconds × 2.3 (EN) or × 2.0 (HI).
-8. **Speakability**: short lines; put " – " between punch phrases (punching method); natural English, Hindi (Devanagari) or Hinglish (Roman script mix) as requested; the counsellor's tone.
+8. **Speakability** (owner, 25 December 2026: it must sound like a person talking, not an article): write the way people speak to a camera. Short sentences, one breath each (about 12 words or fewer). Everyday words ("pick a time when work ends", not "fix a non-negotiable hour"). Contractions ("don't", "you'll"). No dashes, colons, semicolons, brackets or list labels in spoken text: say "First, ...", "Second, ...", "And fourth, the most important one..." instead of "One –". Punch with full stops and short sentences, never with dashes. Natural English, Hindi (Devanagari) or Hinglish (Roman script mix) as requested; Hinglish should sound like everyday Indian conversation. The counsellor's tone. Read every line aloud in your head: if it sounds written, rewrite it.
+   - Not like this: "One – set end times – fix a non-negotiable hour when your workday officially stops."
+   - Like this: "First, pick a time when work ends. Every day. No matter what."
 9. **On-screen label**: max 4 words + 1 emoji, shown in a yellow box for the first 2 seconds.
 10. **Caption**: first line contains the keyword ("Comment PLAN for my free First Session Guide 📋"); 2-3 lines of value; 3-5 niche + city hashtags. **Pinned comment** repeating the offer. **DM reply** text (thanks, guide link placeholder {GUIDE_LINK}, one gentle qualifying question, booking link placeholder {BOOKING_LINK}).
 11. **Sensitive topics**: storytelling (fictional composite), retention or hppc only; add the crisis line (provided) to caption and end card; safe-messaging rules.

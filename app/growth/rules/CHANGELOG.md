@@ -1,5 +1,13 @@
 # growth-studio — change log
 
+## script-engine 1.1, script-grader 1.1 — 25 December 2026
+**Approved by:** the owner (Fabeminds): scripts must sound natural to speak ("One – set end times – fix a
+non-negotiable hour…" read like an article).
+**Changed:** Speakability now asks for spoken language: short one-breath sentences, everyday words, contractions,
+"First, … Second, …" instead of "One –", and no dashes, colons or semicolons in spoken text (the old rule asked for
+" – " between punch phrases). The grader scores the same and rewrites lines that sound written. Plain code also
+turns any dash left in spoken lines into a pause the counsellor can say (`scripts.speakable`).
+
 ## reel-editor 1.0 — 19 December 2026
 **Approved by:** the owner (Fabeminds): AI Reel Studio, "every video, recorded or uploaded, edited in a professional
 way", 9+ on every parameter, and never invented claims (Yebook audit, video/docs/YEEBOOK_WORKFLOW_AUDIT.md).
