@@ -135,6 +135,21 @@ def cancel_order(order_id, cid) -> bool:
         return row is not None
 
 
+ONCE_REFUND = "Once per account: refunded"
+
+
+def note_auto_refund(order_id, refund_id: str | None) -> None:
+    """The automatic refund of a second once-per-account payment: Razorpay's refund id (settled by its webhook
+    or at once), or None when the refund request failed, so an admin can refund it from Payments."""
+    with _conn() as c:
+        if refund_id:
+            c.execute("update billing_orders set provider_refund_id=%s, updated_at=now() where id=%s",
+                      (refund_id, str(order_id)))
+        else:
+            c.execute("""update billing_orders set refund_status='failed', updated_at=now()
+                         where id=%s and refund_status='pending'""", (str(order_id),))
+
+
 def fulfil(order_id, payment_id: str, cfg: dict) -> dict:
     """Marks the order paid and grants its entitlement, once. Safe to call again for the same order
     (checkout callback, webhook, retry): it returns the entitlement already granted."""
@@ -146,8 +161,20 @@ def fulfil(order_id, payment_id: str, cfg: dict) -> dict:
         ent = c.execute("select * from entitlements where order_id=%s", (str(order_id),)).fetchone()
         if ent:
             return dict(ent)
+        if o["status"] == "paid" and (o["failure_reason"] or "").startswith(ONCE_REFUND):
+            return {"refund_due": False}          # already handled: refunded (or being refunded), nothing granted
         if o["status"] == "paid":
             raise RuntimeError("paid order without an entitlement")
+        if o["plan"] in billing.ONCE_PLANS and c.execute(
+                """select 1 from entitlements where clinician_id=%s and plan=%s and parent_id is null limit 1""",
+                (str(o["clinician_id"]), o["plan"])).fetchone():
+            # A second checkout for a once-per-account plan, opened before the first was paid: the money was
+            # taken, so the order is paid, but nothing is granted and the whole payment is refunded (the caller
+            # asks Razorpay; refund_due is returned once, under this row lock).
+            c.execute("""update billing_orders set status='paid', provider_payment_id=coalesce(%s, provider_payment_id),
+                           paid_at=now(), failure_reason=%s, refund_status='pending', updated_at=now()
+                         where id=%s""", (payment_id, ONCE_REFUND + " (already had this plan)", str(order_id)))
+            return {"refund_due": True}
         c.execute("""update billing_orders set status='paid', provider_payment_id=coalesce(%s, provider_payment_id),
                        paid_at=now(), failure_reason=null, updated_at=now() where id=%s""",
                   (payment_id, str(order_id)))

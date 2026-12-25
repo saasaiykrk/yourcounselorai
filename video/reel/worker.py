@@ -274,6 +274,14 @@ def _production_hooks():                # pragma: no cover - needs the real app 
     return brand_for, guard, ai, settle
 
 
+def _limit(opts: dict) -> float:
+    """The longest video this job may be: set by the server when it was created (1 minute, 15 for admins)."""
+    try:
+        return min(LONG_SECONDS, float(opts.get("max_seconds") or MAX_SECONDS))
+    except (TypeError, ValueError):
+        return MAX_SECONDS
+
+
 def main() -> None:                    # pragma: no cover - deployment entry point
     logging.basicConfig(level=logging.INFO)
     from app import db
@@ -300,11 +308,3 @@ def main() -> None:                    # pragma: no cover - deployment entry poi
 
 if __name__ == "__main__":
     main()
-
-
-def _limit(opts: dict) -> float:
-    """The longest video this job may be: set by the server when it was created (1 minute, 15 for admins)."""
-    try:
-        return min(LONG_SECONDS, float(opts.get("max_seconds") or MAX_SECONDS))
-    except (TypeError, ValueError):
-        return MAX_SECONDS

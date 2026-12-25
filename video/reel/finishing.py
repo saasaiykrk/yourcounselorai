@@ -212,16 +212,35 @@ def add_music(video: Path, bed: Path, dest: Path, quiet: list[tuple[float, float
 
 
 def master(src: Path, dest: Path, lufs: float = -14.0) -> Path:
-    """Two-pass loudness mastering of the finished mix (voice + music) to -14 LUFS, true peak under -1.5 dBTP:
-    measure, then apply exactly that correction (idea from an MIT-licensed editor the owner shared). Video copied.
-    The limiter sits at -2.5 dBFS: peaks between samples after AAC encoding can rise up to about 1.5 dB above it."""
-    out = run([tool("ffmpeg"), "-hide_banner", "-nostats", "-i", str(src), "-af",
-               f"loudnorm=I={lufs}:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"]).stderr
-    m = json.loads(out[out.rindex("{"):out.rindex("}") + 1])
-    gain = max(-20.0, min(20.0, lufs - float(m["input_i"])))     # exactly what is missing, the same on any FFmpeg
-    run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(src), "-af",
-         f"volume={gain:.2f}dB,alimiter=limit={10 ** (-2.5 / 20):.3f}:level=false:attack=5:release=50,"
-         "aresample=48000",
-         "-map", "0:v", "-map", "0:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
-         "-movflags", "+faststart", str(dest)])
+    """Loudness mastering of the finished mix (voice + music) to -14 LUFS, true peak under -1.5 dBTP: measure, apply
+    exactly that correction (idea from an MIT-licensed editor the owner shared), measure the result again and add
+    what the limiter held back. Video copied. The limiter sits at -2.5 dBFS: peaks between samples after AAC encoding
+    can rise up to about 1.5 dB above it. Review, 25 Dec 2026: one pass left peaky mixes (bells) at -15 to -18 LUFS,
+    so up to 4 passes, then (only if still short) a gentle compressor before the limiter."""
+    from .media import loudness
+
+    def encode(gain: float, out: Path, squeeze: bool = False) -> None:
+        # squeeze: a gentle compressor first (only when the limiter alone can't reach the target), so the peaks
+        # come down and the level can come up; reels that already reach it are never compressed.
+        comp = "acompressor=threshold=0.1:ratio=3:attack=5:release=120:knee=4," if squeeze else ""
+        run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(src), "-af",
+             f"volume={gain:.2f}dB,{comp}alimiter=limit={10 ** (-2.5 / 20):.3f}:level=false:attack=5:release=50,"
+             "aresample=48000",
+             "-map", "0:v", "-map", "0:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+             "-movflags", "+faststart", str(out)])
+
+    # A peaky mix can get quieter when raised (the limiter clamps harder), so every try is measured and the closest
+    # one is kept, never simply the last.
+    best = (99.0, 0.0, False)
+    for squeeze in (False, True):
+        gain = max(-20.0, min(20.0, lufs - loudness(src)["lufs"]))   # exactly what is missing, the same on any FFmpeg
+        for _ in range(4):
+            encode(gain, dest, squeeze)
+            delta = lufs - loudness(dest)["lufs"]
+            if abs(delta) < best[0]:
+                best = (abs(delta), gain, squeeze)
+            if abs(delta) <= 0.4:
+                return dest
+            gain = max(-20.0, min(30.0, gain + delta))
+    encode(best[1], dest, best[2])                # the closest of all the tries
     return dest
