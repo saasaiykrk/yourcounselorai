@@ -229,6 +229,44 @@ String teleprompterText(GrowthScript s) => [
     if ('${b['spoken'] ?? ''}'.trim().isNotEmpty) pointsOnNewLines('${b['spoken']}'.trim()),
 ].join('\n\n');
 
+// A new point starts with one of these words ("First, …", "Pehla, …", "पहला, …", "And fourth, …").
+final _pointWord = RegExp(
+  r'^(?:and\s+|aur\s+|और\s+)?(?:first|second|third|fourth|fifth|finally|lastly|pehla|pehli|pehle|doosra|doosri|'
+  r'dusra|dusri|teesra|teesri|tisra|tisri|chautha|chauthi|paanchva|paanchvi|aakhir|पहला|पहली|दूसरा|दूसरी|तीसरा|'
+  r'तीसरी|चौथा|चौथी|पाँचवाँ|पाँचवीं|आख़िर|आखिर|आख़िरी)(?=[\s,.:।!?]|$)|^(?:point|step)\s+[1-9१-९]\b|^[1-9१-९][.)]\s',
+  caseSensitive: false,
+  unicode: true,
+);
+final _titles = RegExp(r'\b(?:dr|mr|mrs|ms|prof|vs|etc|st)\.$', caseSensitive: false);
+
+/// Owner, 25 December 2026: the teleprompter shows one sentence per line, a gap before each new point ("First, …",
+/// "Second, …") and a gap where you pause (between the parts of the script). Display only: the words are unchanged.
+String prompterText(GrowthScript s) {
+  final parts = <String>[];
+  for (final b in s.beats) {
+    final text = pointsOnNewLines('${b['spoken'] ?? ''}'.trim());
+    if (text.isEmpty) continue;
+    final lines = <String>[];
+    for (final para in text.split('\n')) {
+      final sentences = <String>[];
+      for (final piece in para.trim().split(RegExp(r'(?<=[.?!।…])\s+'))) {
+        if (piece.isEmpty) continue;
+        if (sentences.isNotEmpty && _titles.hasMatch(sentences.last)) {
+          sentences.last = '${sentences.last} $piece'; // "Dr. Mehta" stays together
+        } else {
+          sentences.add(piece);
+        }
+      }
+      for (final line in sentences) {
+        if (lines.isNotEmpty && _pointWord.hasMatch(line)) lines.add(''); // a gap before each new point
+        lines.add(line);
+      }
+    }
+    parts.add(lines.join('\n'));
+  }
+  return parts.join('\n\n');
+}
+
 /// The caption shared with the video (the post's caption, with the keyword).
 String shareCaption(GrowthScript s) {
   final c = s.captionText.trim();
