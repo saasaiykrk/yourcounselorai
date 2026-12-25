@@ -1,6 +1,8 @@
 """Speech to words with timings. The engine depends only on the `Transcriber` shape, so the model can change."""
 from __future__ import annotations
 
+import logging
+
 from dataclasses import asdict, dataclass
 from typing import Protocol
 
@@ -14,6 +16,9 @@ class Word:
 
     def to_json(self) -> dict:
         return asdict(self)
+
+
+LOG = logging.getLogger(__name__)
 
 
 class Transcriber(Protocol):
@@ -36,14 +41,57 @@ def hints_for(spellings: list[str] | None = None, script: str | None = None, not
     return " ".join(parts)[:700]
 
 
+NO_SPEECH = ("We couldn't hear any speech in this video, so no captions could be made. Check that the sound is "
+             "on and you are speaking clearly, then try again. No credit was used.")
+FALLBACK_LANGUAGES = ("en", "hi")
+
+
+def _seconds(audio_path: str) -> float:
+    try:
+        import wave
+        with wave.open(audio_path) as f:
+            return f.getnframes() / float(f.getframerate())
+    except Exception:                 # not a WAV we can read: assume a short clip, so the check stays lenient
+        return 0.0
+
+
+def _few(words: list[Word], seconds: float) -> bool:
+    """Far fewer words than people speak (about 2 a second); half a word a second, or none at all."""
+    return len(words) < max(1, 0.5 * seconds)
+
+
 def listen(transcriber, audio_path: str, language: str | None = None, hints: str = "") -> list[Word]:
-    """Transcribe with the caption language and hints (hints only for transcribers that take them)."""
+    """Transcribe with the caption language and hints (hints only for transcribers that take them).
+
+    Owner, 25 Dec 2026: a counsellor's English video got no captions. Whisper guessed Hindi (Indian accent) and
+    heard 0 words; as English it heard 217. So when far too few words come back, listen again without hints and
+    in English and Hindi, and keep the fullest result. If there is still nothing, stop with a clear message
+    (MediaError: the credit is given back) rather than make a reel without captions."""
     import inspect
+
+    from .media import MediaError
+    takes_hints = "hints" in inspect.signature(transcriber.words).parameters
+
+    def once(lang, with_hints):
+        if with_hints and hints and takes_hints:
+            return transcriber.words(audio_path, language=lang, hints=hints)
+        return transcriber.words(audio_path, language=lang)
+
     lang = WHISPER_LANGUAGE.get(language, language)
-    if hints and "hints" in inspect.signature(transcriber.words).parameters:
-        words = transcriber.words(audio_path, language=lang, hints=hints)
-    else:
-        words = transcriber.words(audio_path, language=lang)
+    words = once(lang, True)
+    seconds = _seconds(audio_path)
+    if _few(words, seconds):
+        tries = [(lang, False)] if hints and takes_hints else []
+        tries += [(x, False) for x in FALLBACK_LANGUAGES if x != lang]
+        for x, h in tries:
+            again = once(x, h)
+            LOG.info("speech retry (%s, hints=%s): %s words, was %s", x, h, len(again), len(words))
+            if len(again) > len(words):
+                words = again
+            if not _few(words, seconds):
+                break
+    if not words and seconds >= 2:
+        raise MediaError(NO_SPEECH)
     if language == "hinglish":
         from .translit import words as romanise
         words = romanise(words)
