@@ -213,13 +213,14 @@ def add_music(video: Path, bed: Path, dest: Path, quiet: list[tuple[float, float
 
 def master(src: Path, dest: Path, lufs: float = -14.0) -> Path:
     """Two-pass loudness mastering of the finished mix (voice + music) to -14 LUFS, true peak under -1.5 dBTP:
-    measure, then apply exactly that correction (idea from an MIT-licensed editor the owner shared). Video copied."""
+    measure, then apply exactly that correction (idea from an MIT-licensed editor the owner shared). Video copied.
+    The limiter sits at -2.5 dBFS: peaks between samples after AAC encoding can rise up to about 1.5 dB above it."""
     out = run([tool("ffmpeg"), "-hide_banner", "-nostats", "-i", str(src), "-af",
                f"loudnorm=I={lufs}:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"]).stderr
     m = json.loads(out[out.rindex("{"):out.rindex("}") + 1])
     gain = max(-20.0, min(20.0, lufs - float(m["input_i"])))     # exactly what is missing, the same on any FFmpeg
     run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(src), "-af",
-         f"volume={gain:.2f}dB,alimiter=limit={10 ** (-1.5 / 20):.3f}:level=false:attack=5:release=50,"
+         f"volume={gain:.2f}dB,alimiter=limit={10 ** (-2.5 / 20):.3f}:level=false:attack=5:release=50,"
          "aresample=48000",
          "-map", "0:v", "-map", "0:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
          "-movflags", "+faststart", str(dest)])
