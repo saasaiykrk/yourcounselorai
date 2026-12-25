@@ -7,9 +7,11 @@ COPY requirements.txt req/app.txt
 COPY video/requirements.txt req/video.txt
 RUN pip install --no-cache-dir -r req/app.txt -r req/video.txt
 # Download the free Whisper model at build time, so no reel waits for it (and no download at run time).
+# Pinned to the exact files we tested (see WHISPER_REVISIONS in video/reel/transcribe.py; docs/DEPENDENCIES.md).
 ARG WHISPER_MODEL=small
-ENV REEL_WHISPER_MODEL=${WHISPER_MODEL} HF_HOME=/srv/models
-RUN python -c "from faster_whisper import WhisperModel; WhisperModel('${WHISPER_MODEL}', compute_type='int8')"
+ARG WHISPER_REVISION=536b0662742c02347bc0e980a01041f333bce120
+ENV REEL_WHISPER_MODEL=${WHISPER_MODEL} REEL_WHISPER_REVISION=${WHISPER_REVISION} HF_HOME=/srv/models
+RUN python -c "from faster_whisper import WhisperModel; WhisperModel('${WHISPER_MODEL}', compute_type='int8', revision='${WHISPER_REVISION}')"
 COPY app app
 COPY skill skill
 COPY shared shared

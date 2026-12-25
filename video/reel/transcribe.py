@@ -98,17 +98,26 @@ def listen(transcriber, audio_path: str, language: str | None = None, hints: str
     return words
 
 
-class FasterWhisper:
-    """Local, free transcription (faster-whisper, MIT; Whisper weights, MIT). Downloads the model on first use."""
+# The exact model files we tested (Hugging Face commit), so the speech model can never change underneath us.
+WHISPER_REVISIONS = {"small": "536b0662742c02347bc0e980a01041f333bce120"}
 
-    def __init__(self, model: str = "small", device: str = "cpu", compute_type: str = "int8"):
+
+class FasterWhisper:
+    """Local, free transcription (faster-whisper, MIT; Whisper weights, MIT). The worker image holds the model
+    (video/Dockerfile downloads it once at build), so reels never contact Hugging Face."""
+
+    def __init__(self, model: str = "small", device: str = "cpu", compute_type: str = "int8",
+                 revision: str | None = None):
+        import os
         self.model_name, self.device, self.compute_type = model, device, compute_type
+        self.revision = revision or os.environ.get("REEL_WHISPER_REVISION") or WHISPER_REVISIONS.get(model)
         self._model = None
 
     def words(self, audio_path: str, language: str | None = None, hints: str = "") -> list[Word]:
         if self._model is None:
             from faster_whisper import WhisperModel  # heavy import, only when used
-            self._model = WhisperModel(self.model_name, device=self.device, compute_type=self.compute_type)
+            self._model = WhisperModel(self.model_name, device=self.device, compute_type=self.compute_type,
+                                       revision=self.revision)
         segments, _info = self._model.transcribe(audio_path, language=language, word_timestamps=True,
                                                  vad_filter=False, condition_on_previous_text=False,
                                                  initial_prompt=hints or None)
