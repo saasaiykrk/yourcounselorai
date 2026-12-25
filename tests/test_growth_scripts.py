@@ -138,7 +138,7 @@ class ScriptApiTests(unittest.TestCase):
 
     def test_bad_choices(self):
         self.confirm()
-        self.assertEqual(self.create(language="ta").status_code, 422, "not a language the topic is written in")
+        self.assertEqual(self.create(language="klingon").status_code, 422, "not a language we offer")
         self.assertEqual(self.create(hook_family="dancing").status_code, 422)
         self.assertEqual(self.create(length_seconds=90).status_code, 422)
 

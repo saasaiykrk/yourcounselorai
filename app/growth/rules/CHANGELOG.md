@@ -1,5 +1,13 @@
 # growth-studio — change log
 
+## script-engine 1.2, script-grader 1.2, 16 languages — 25 December 2026
+**Approved by:** the owner (Fabeminds): "at least 10-15 top languages… German, French and Arabic also".
+**Changed:** scripts can be written in Marathi, Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam, Punjabi, Urdu,
+Odia, German, French and Arabic, as well as English, Hindi and Hinglish (`app/growth/languages.py`). For these, the
+script also carries `meaning_en`, the English meaning of every line; the Ethics Guard checks it as well as the script,
+and the grader fails a script whose meaning leaves anything out. Crisis lines, disclaimers and free guides stay in
+English for these languages until the owner approves translations.
+
 ## script-engine 1.1, script-grader 1.1 — 25 December 2026
 **Approved by:** the owner (Fabeminds): scripts must sound natural to speak ("One – set end times – fix a
 non-negotiable hour…" read like an article).

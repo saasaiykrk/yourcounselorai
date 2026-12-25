@@ -10,6 +10,7 @@ from .edl import EDL
 
 W, H = 1080, 1920
 DEVANAGARI = re.compile(r"[\u0900-\u097F]")
+RTL = re.compile(r"[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]")   # Hebrew, Arabic and Urdu letters
 
 
 @dataclass(frozen=True)
@@ -98,6 +99,12 @@ def lines(edl: EDL, style: CaptionStyle) -> list[list[tuple[str, float, float]]]
     return out
 
 
+def visual_order(text: str) -> str:
+    """One piece of Urdu or Arabic text, words placed for libass (which keeps the words of one piece left to right).
+    Other text is unchanged."""
+    return " ".join(reversed(text.split())) if RTL.search(text) else text
+
+
 def header(w: int, h: int, styles: list[str]) -> str:
     return ("[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nScaledBorderAndShadow: yes\n"
             f"PlayResX: {w}\nPlayResY: {h}\n\n[V4+ Styles]\n"
@@ -154,8 +161,10 @@ def ass(edl: EDL, style: CaptionStyle | str | None = None, *, size: tuple[int, i
     scale = min(w, h) / 1080
     margin = caption_y if caption_y is not None else round(st.bottom_margin * h / 1920)
     align = 8 if captions_top else 2
-    if any(DEVANAGARI.search(x.text) for x in edl.words):
-        st = replace(st, font="Noto Sans Devanagari", upper=False)
+    from .scriptfont import font_for
+    native = font_for(" ".join(x.text for x in edl.words))
+    if native:                       # Hindi, Tamil, Arabic…: their Noto font, never forced to capitals
+        st = replace(st, font=native, upper=False)
     styles = [style_line("Cap", st, scale, align, margin)] + (extra_styles or [])
     hi = _bgr(st.highlight)
     emph = emphasis or set()
@@ -166,6 +175,20 @@ def ass(edl: EDL, style: CaptionStyle | str | None = None, *, size: tuple[int, i
         return escape(text.upper() if st.upper else text)
 
     kept = [x for x in edl.kept_words() if x[0].text]
+    # Urdu and Arabic read right to left. libass reverses the order of differently styled pieces but not the words
+    # inside one piece, so each word gets its own piece (an invisible 0.001 outline difference; letter spacing would break joined letters) in spoken order, and
+    # libass then places them right to left (otherwise "رات کو نیند" showed as "نیند کو رات").
+    rtl = bool(RTL.search(" ".join(x[0].text for x in kept)))
+    if rtl and st.animation in ("karaoke", "typewriter"):
+        st = replace(st, animation="word")           # these sweep left to right; the lit word reads correctly
+
+    border = round(st.outline * scale)
+
+    def join(parts: list[str]) -> str:
+        if not rtl:
+            return " ".join(parts)
+        return " ".join(f"{{\\bord{border + (k + 1) / 1000:g}}}{p}" for k, p in enumerate(parts))
+
     if key_only:                                     # owner, 25 Dec 2026: only the important words, larger
         events += _key_events(kept, st, hi, key_topic)
         return header(w, h, styles) + "\n".join(events + (extra_events or [])) + "\n"
@@ -181,13 +204,13 @@ def ass(edl: EDL, style: CaptionStyle | str | None = None, *, size: tuple[int, i
         plain = [f"{{\\c{hi}}}{word_text(t)}{{\\r}}" if i in emph else word_text(t) for t, _, _, i in line]
         if st.animation in ("line", "fade"):
             fx = "{\\fad(120,120)}" if st.animation == "fade" else ""
-            events.append(f"Dialogue: 0,{_ts(start)},{_ts(end)},Cap,,0,0,0,,{fx}{' '.join(plain)}")
+            events.append(f"Dialogue: 0,{_ts(start)},{_ts(end)},Cap,,0,0,0,,{fx}{join(plain)}")
         elif st.animation == "karaoke":
             parts = []
             for k, (t, s, e, i) in enumerate(line):
                 nxt = line[k + 1][1] if k + 1 < len(line) else e
                 parts.append(f"{{\\kf{max(1, round((nxt - s) * 100))}}}{plain[k]}")
-            events.append(f"Dialogue: 0,{_ts(start)},{_ts(end)},Cap,,0,0,0,,{' '.join(parts)}")
+            events.append(f"Dialogue: 0,{_ts(start)},{_ts(end)},Cap,,0,0,0,,{join(parts)}")
         elif st.animation == "pop":
             for t, s, e, i in line:
                 col = f"\\c{hi}" if i in emph else ""
@@ -208,11 +231,11 @@ def ass(edl: EDL, style: CaptionStyle | str | None = None, *, size: tuple[int, i
                 parts = [f"{on}\\h{word_text(line[j][0])}\\h{{\\r}}" if j == k else plain[j]
                          for j in range(len(line))]
                 pop = "{\\fscx92\\fscy92\\t(0,80,\\fscx100\\fscy100)}" if k == 0 else ""
-                events.append(f"Dialogue: 0,{_ts(s)},{_ts(max(nxt, s + 0.05))},Cap,,0,0,0,,{pop}{' '.join(parts)}")
+                events.append(f"Dialogue: 0,{_ts(s)},{_ts(max(nxt, s + 0.05))},Cap,,0,0,0,,{pop}{join(parts)}")
         else:                                            # "word": the word being spoken lights up
             for k, (_, s, _, _) in enumerate(line):
                 nxt = line[k + 1][1] if k + 1 < len(line) else end
                 parts = [f"{{\\c{hi}}}{word_text(line[j][0])}{{\\r}}" if j == k else plain[j]
                          for j in range(len(line))]
-                events.append(f"Dialogue: 0,{_ts(s)},{_ts(max(nxt, s + 0.05))},Cap,,0,0,0,,{' '.join(parts)}")
+                events.append(f"Dialogue: 0,{_ts(s)},{_ts(max(nxt, s + 0.05))},Cap,,0,0,0,,{join(parts)}")
     return header(w, h, styles) + "\n".join(events + (extra_events or [])) + "\n"

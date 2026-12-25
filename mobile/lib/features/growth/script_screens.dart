@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exceptions.dart';
+import '../../core/growth/languages.dart';
 import '../../core/growth/scripts.dart';
 import '../../core/growth/topics.dart';
 import '../../core/providers.dart';
@@ -25,7 +26,6 @@ const hookNames = {
   'shock_curiosity': 'Shock + curiosity',
   'hppc': 'HPPC',
 };
-const languageNames = {'en': 'English', 'hi': 'Hindi', 'hinglish': 'Hinglish'};
 
 String _errorText(Object e) => switch (e) {
   _ when isGrowthPayment(e) => "No free script or Growth credits left. Nothing was charged.",
@@ -95,13 +95,14 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
     final kit = ref.watch(brandKitProvider).value;
     final mine = kit?.list('languages') ?? const <String>[];
     final topicLanguages = widget.topic.languages.isEmpty ? const ['en'] : widget.topic.languages;
-    // Owner, 25 Dec 2026: every language the topic can be written in, the Brand Kit's own first (the default).
-    final languages = [
+    // Owner, 25 Dec 2026: all 16 languages, the Brand Kit's own first (the default), then the topic's, then the rest.
+    final all = [for (final l in scriptLanguages) l.id];
+    final languages = <String>{
       for (final l in mine)
-        if (topicLanguages.contains(l)) l,
-      for (final l in topicLanguages)
-        if (!mine.contains(l)) l,
-    ];
+        if (all.contains(l)) l,
+      ...topicLanguages,
+      ...all,
+    }.toList();
     final t = widget.topic;
     return Scaffold(
       appBar: AppBar(title: const Text('Write a reel script')),
@@ -117,18 +118,26 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
             style: AppText.caption,
           ),
           const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            children: [
+          DropdownButtonFormField<String>(
+            key: const ValueKey('script-lang'),
+            initialValue: _language ?? languages.first,
+            isExpanded: true,
+            items: [
               for (final l in languages)
-                ChoiceChip(
-                  key: ValueKey('script-lang-$l'),
-                  label: Text(languageNames[l] ?? l),
-                  selected: (_language ?? languages.first) == l,
-                  onSelected: (_) => setState(() => _language = l),
-                ),
+                DropdownMenuItem(value: l, key: ValueKey('script-lang-$l'), child: Text(languageLabel(l))),
             ],
+            onChanged: _busy ? null : (l) => setState(() => _language = l),
           ),
+          if (!coreLanguages.contains(_language ?? languages.first))
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Captions come in this language too. "Keywords only" captions and the free guide stay in '
+                'English, Hindi or Hinglish for now.',
+                key: ValueKey('script-lang-note'),
+                style: AppText.caption,
+              ),
+            ),
           const SizedBox(height: 14),
           const Text('Hook style', style: AppText.label),
           const SizedBox(height: 6),
@@ -429,6 +438,19 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
             ],
           ),
           const SizedBox(height: 12),
+          if (s.meaningEn.isNotEmpty) ...[
+            Card(
+              margin: EdgeInsets.zero,
+              child: ExpansionTile(
+                key: const ValueKey('script-meaning'),
+                title: const Text('English meaning'),
+                subtitle: const Text('What this script says, to check it'),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                children: [Text(s.meaningEn)],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           ReelWorkspaceCard(
             script: s,
             onEditScript: () {

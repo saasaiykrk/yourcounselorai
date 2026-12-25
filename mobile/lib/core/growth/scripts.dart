@@ -58,6 +58,10 @@ class GrowthScript {
 
   bool get approved => status == 'approved';
 
+  /// For languages other than English, Hindi and Hinglish: the English meaning of every line (the server's safety
+  /// check reads it too). Empty for the core languages, and after the counsellor edits the words.
+  String get meaningEn => '${script['meaning_en'] ?? ''}'.trim();
+
   String get title => '${script['title'] ?? ''}';
 
   List<String> get hooks => [for (final h in script['hooks'] as List? ?? const []) '$h'];

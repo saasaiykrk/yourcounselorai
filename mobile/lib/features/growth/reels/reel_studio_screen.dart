@@ -19,6 +19,7 @@ import '../../../core/api/api_exceptions.dart';
 import '../../../core/api/billing_models.dart';
 import '../../../core/billing/purchase.dart';
 import '../../../core/growth/post_kit.dart';
+import '../../../core/growth/languages.dart';
 import '../../../core/growth/reel_studio.dart';
 import '../../../core/growth/reels.dart' show ShareOutcome, reelFileName, teleprompterText;
 import '../../../core/growth/scripts.dart';
@@ -57,6 +58,10 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
   int? _size;
   late ReelOptions _o = ReelOptions(
     script: widget.scriptText ?? (widget.script == null ? null : teleprompterText(widget.script!)),
+    // A script in Tamil, Arabic…: captions listen in that language (English, Hindi, Hinglish are detected as before).
+    language: widget.script != null && !coreLanguages.contains(widget.script!.language)
+        ? widget.script!.language
+        : null,
   );
   bool _noClient = false;
   bool _busy = false;
@@ -415,12 +420,13 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
           spacing: 8,
           children: [
             for (final c in const [('all', 'Full sentences'), ('key', 'Keywords only')])
-              ChoiceChip(
-                key: ValueKey('rs-words-${c.$1}'),
-                label: Text(c.$2),
-                selected: _o.captionWords == c.$1,
-                onSelected: _busy ? null : (_) => setState(() => _o = _o.copyWith(captionWords: c.$1)),
-              ),
+              if (c.$1 == 'all' || _o.language == null || coreLanguages.contains(_o.language))
+                ChoiceChip(
+                  key: ValueKey('rs-words-${c.$1}'),
+                  label: Text(c.$2),
+                  selected: _o.captionWords == c.$1,
+                  onSelected: _busy ? null : (_) => setState(() => _o = _o.copyWith(captionWords: c.$1)),
+                ),
           ],
         ),
         Text(
@@ -469,6 +475,32 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
                   if (e.key != 'en') const SizedBox(width: 8),
                 ],
               ],
+            ),
+            const SizedBox(height: 8),
+            // Owner, 25 Dec 2026: the other 13 script languages.
+            KeyedSubtree(
+              key: ValueKey('rs-lang-other-${_o.language}'), // shows "None" again when a tile above is tapped
+              child: DropdownButtonFormField<String?>(
+                key: const ValueKey('rs-lang-other'),
+                initialValue: reelLanguages.containsKey(_o.language) ? null : _o.language,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Another language'),
+                items: [
+                  const DropdownMenuItem<String?>(value: null, child: Text('None')),
+                  for (final l in scriptLanguages)
+                    if (!coreLanguages.contains(l.id))
+                      DropdownMenuItem<String?>(
+                        value: l.id,
+                        key: ValueKey('rs-lang-${l.id}'),
+                        child: Text(languageLabel(l.id)),
+                      ),
+                ],
+                onChanged: _busy
+                    ? null
+                    : (v) => setState(() {
+                        _o = _o.copyWith(language: () => v, captionWords: v == null ? null : 'all');
+                      }),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.only(top: 4, bottom: 10),

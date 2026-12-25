@@ -26,7 +26,10 @@ class Transcriber(Protocol):
 
 
 # Caption language choice → the language Whisper listens for. Hinglish: Hindi speech, written in Roman letters.
-WHISPER_LANGUAGE = {"en": "en", "hi": "hi", "hinglish": "hi", None: None}
+# All 16 script languages (app/growth/languages.py; owner, 25 December 2026).
+from app.growth.languages import ALL as _LANGS  # noqa: E402
+
+WHISPER_LANGUAGE = {**{code: v[2] for code, v in _LANGS.items()}, None: None}
 
 
 def hints_for(spellings: list[str] | None = None, script: str | None = None, notes: str | None = None) -> str:

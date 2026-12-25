@@ -363,7 +363,7 @@ class ApiTests(unittest.TestCase):
         r = self.c.post("/v1/reels", json={**self.body, "options": ok})
         self.assertEqual(r.status_code, 200)
         self.assertIs(self.j.get(r.json()["id"])["options"]["check_words"], True)
-        for bad in ({"caption_style": "comic"}, {"layout": "split"}, {"notes": "x" * 501}, {"language": "fr"}):
+        for bad in ({"caption_style": "comic"}, {"layout": "split"}, {"notes": "x" * 501}, {"language": "klingon"}):
             self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": bad}).status_code, 422, bad)
 
     def test_the_word_check_reaches_the_app(self):

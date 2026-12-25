@@ -6,15 +6,17 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import icons, vibes
-from .captions import DEVANAGARI, _bgr, _ts, escape
+from .captions import DEVANAGARI, _bgr, _ts, escape, visual_order
 
 HEADLINE_Y, ICON_Y, ICON_SIZE = 0.21, 0.47, 0.40     # shares of the frame
 LOW_HEADLINE_Y, LOW_ICON_Y = 0.33, 0.57              # when the captions sit at the top, the scene moves down
 
 
 def _font(text: str, font: str) -> str:
-    if DEVANAGARI.search(text):
-        return "Noto Sans Devanagari"
+    from .scriptfont import font_for
+    native = font_for(text)
+    if native:
+        return native
     return "Poppins ExtraBold" if font == "Poppins" else font          # headlines want the heaviest weight
 
 
@@ -35,7 +37,7 @@ def scene_events(scenes: list[dict], w: int, h: int, v: vibes.Vibe, captions_top
         y = int(h * (LOW_HEADLINE_Y if captions_top else HEADLINE_Y))
         out.append(f"Dialogue: 6,{_ts(s + 0.05)},{_ts(e)},SHead,,0,0,0,,{{\\an5\\pos({w // 2},{y})"
                    f"\\fn{_font(text, v.font)}\\c{_bgr(v.text)}\\q0\\fscx70\\fscy70\\t(0,180,\\fscx100\\fscy100)"
-                   f"\\fad(80,120)}}{escape(text)}")
+                   f"\\fad(80,120)}}{escape(visual_order(text))}")
         bar = int(220 * k)
         out.append(f"Dialogue: 6,{_ts(s + 0.2)},{_ts(e)},SHead,,0,0,0,,{{\\an7\\pos({w // 2 - bar // 2},"
                    f"{y + int(78 * k)})\\1c{_bgr(v.accent)}\\bord0\\shad0\\clip(0,0,{w // 2 - bar // 2},{h})"
@@ -61,7 +63,7 @@ def title_events(topic: str, end: float, scenes: list[dict], st: vibes.Stage, w:
     for a, b in gaps:
         ink = "FFFFFF" if vibes.luminance(v.primary) < 0.5 else "111111"
         out.append(f"Dialogue: 5,{_ts(a)},{_ts(b)},STitle,,0,0,0,,{{\\an5\\pos({w // 2},{st.title_y})"
-                   f"\\fn{_font(text, v.font)}\\c{_bgr(ink)}\\q2\\fs{fs}\\fad(150,100)}}{escape(text)}")
+                   f"\\fn{_font(text, v.font)}\\c{_bgr(ink)}\\q2\\fs{fs}\\fad(150,100)}}{escape(visual_order(text))}")
         pill = int(min(w * 0.92, len(text) * fs * 0.47 + 120 * k))
         out.append(f"Dialogue: 4,{_ts(a)},{_ts(b)},STitle,,0,0,0,,{{\\an5\\pos({w // 2},{st.title_y})"
                    f"\\1c{_bgr(v.primary)}\\bord0\\shad0\\fad(150,100)\\p1}}"

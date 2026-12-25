@@ -268,6 +268,26 @@ void main() {
     expect(fake.created!.toJson()['caption_words'], 'key');
   });
 
+  testWidgets('captions in another language: Tamil is sent, and keywords only is for the core languages', (
+    tester,
+  ) async {
+    _tall(tester);
+    final fake = FakeReels();
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(fake, path!));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rs-words-key')), findsOneWidget);
+    await _more(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-lang-other')));
+    await tester.tap(find.byKey(const ValueKey('rs-lang-other')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tamil · தமிழ்').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rs-words-key')), findsNothing, reason: 'keywords need word lists: en, hi');
+    await _toResult(tester);
+    expect(fake.created!.toJson()['language'], 'ta');
+  });
+
   testWidgets('"As recorded" keeps the video\'s shape in full view', (tester) async {
     _tall(tester);
     final fake = FakeReels();

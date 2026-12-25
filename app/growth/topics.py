@@ -38,6 +38,13 @@ class TopicBankError(ValueError):
 POINT_MAX = 48                  # a point's length: it must fit the reel, the teleprompter and the free guide
 
 
+def writable(t: "Topic", language: str) -> bool:
+    """A topic can be written in its own languages and in every extra language (owner, 25 Dec 2026): the topic banks
+    are written for English, Hindi and Hinglish; the script engine writes the others from them."""
+    from .languages import is_extra
+    return language in t.languages or is_extra(language)
+
+
 @dataclass(frozen=True)
 class Topic:
     id: str
@@ -143,7 +150,7 @@ def search(topics: list[Topic], *, q: str = "", specialty: str | None = None, pi
         return all(w in text for w in words)
     return [t for t in topics
             if (not specialty or t.specialty_id == specialty) and (not pillar or t.pillar == pillar)
-            and (not tool_type or t.tool_type == tool_type) and (not language or language in t.languages)
+            and (not tool_type or t.tool_type == tool_type) and (not language or writable(t, language))
             and (sensitive is None or t.sensitive == sensitive) and hit(t)]
 
 
@@ -166,7 +173,7 @@ def todays_five(topics: list[Topic], *, cid: str, specialties: list[str], langua
     now = now or datetime.now(timezone.utc)
     families = hook_families()
     recent = {u.topic_id for u in uses if now - u.used_at < timedelta(days=REUSE_DAYS)}
-    pool = [t for t in topics if t.specialty_id in specialties and any(lang in t.languages for lang in languages)
+    pool = [t for t in topics if t.specialty_id in specialties and any(writable(t, lang) for lang in languages)
             and t.id not in recent]
     if not pool:
         return []

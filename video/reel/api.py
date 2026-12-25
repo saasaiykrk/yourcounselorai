@@ -29,13 +29,14 @@ from .editlist import MAX_CHARS as MAX_LIST_CHARS, EditListError, parse as parse
 from .media import LONG_SECONDS, MAX_SECONDS
 from .storage import MAX_LONG_UPLOAD_BYTES, MAX_UPLOAD_BYTES, VIDEO_TYPES
 from .transcribe import Word
+from app.growth.languages import ALL as _LANGS
 
 IMAGE_TYPES = ("image/jpeg", "image/png", "image/webp")
 MAX_COVER_BYTES = 10 * 1024 * 1024
 ACTIVE = ("awaiting_upload", "queued", "running", "awaiting_review")
 MAX_ACTIVE = 3
 END_CARDS = ("follow", "comment", "share", "save", "none")
-LANGUAGES = ("en", "hi", "hinglish")
+LANGUAGES = tuple(_LANGS)                      # 16 languages (app/growth/languages.py)
 LAYOUTS = ("auto", "stage", "full")
 COLOUR = re.compile(r"^#?[0-9A-Fa-f]{6}$")
 from .finishing import MUSIC_LEVELS, library as _library  # noqa: E402  (tracks and volumes a counsellor can choose)

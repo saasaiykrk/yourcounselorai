@@ -39,7 +39,20 @@
     "enum": [
      "en",
      "hi",
-     "hinglish"
+     "hinglish",
+     "mr",
+     "gu",
+     "bn",
+     "ta",
+     "te",
+     "kn",
+     "ml",
+     "pa",
+     "ur",
+     "or",
+     "de",
+     "fr",
+     "ar"
     ]
    }
   },

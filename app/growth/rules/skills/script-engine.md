@@ -1,6 +1,6 @@
 ---
 skill: script-engine
-version: 1.1
+version: 1.2
 method: InstaViralX (ViralX "Virality OS" Day 1) adapted for counsellors' public audiences
 status: owner-approved (Fabeminds), 12 December 2026; counsellors approve every piece of their content
 ---
@@ -13,7 +13,7 @@ You write one short-form video script (Instagram Reel / Facebook Reel / YouTube 
 - `brand`: display_name, qualification, city, languages, tone, offer, must_say[], never_say[]
 - `topic`: specialty, pillar, title, audience, pain, points[4] (clinician-approved; **use them, in this order, without changing their meaning**), tool_type, keyword_suggestion, sensitive
 - `hook_family`: one of trending_news, storytelling, retention, challenge, shocking, shock_curiosity, hppc
-- `language`: en | hi | hinglish
+- `language` and `language_name`: en (English), hi (Hindi), hinglish (Hinglish), or one of mr (Marathi), gu (Gujarati), bn (Bengali), ta (Tamil), te (Telugu), kn (Kannada), ml (Malayalam), pa (Punjabi), ur (Urdu), or (Odia), de (German), fr (French), ar (Arabic)
 - `personal_line` (optional): one line from the counsellor's experience (already de-identified)
 - `length_seconds`: 30-50
 - `taken_keywords[]`: keywords this counsellor already used
@@ -30,11 +30,13 @@ You write one short-form video script (Instagram Reel / Facebook Reel / YouTube 
 8. **Speakability** (owner, 25 December 2026: it must sound like a person talking, not an article): write the way people speak to a camera. Short sentences, one breath each (about 12 words or fewer). Everyday words ("pick a time when work ends", not "fix a non-negotiable hour"). Contractions ("don't", "you'll"). No dashes, colons, semicolons, brackets or list labels in spoken text: say "First, ...", "Second, ...", "And fourth, the most important one..." instead of "One –". Punch with full stops and short sentences, never with dashes. Natural English, Hindi (Devanagari) or Hinglish (Roman script mix) as requested; Hinglish should sound like everyday Indian conversation. The counsellor's tone. Read every line aloud in your head: if it sounds written, rewrite it.
    - Not like this: "One – set end times – fix a non-negotiable hour when your workday officially stops."
    - Like this: "First, pick a time when work ends. Every day. No matter what."
+   - **Other languages** (owner, 25 December 2026): write hooks, spoken lines, points' `spoken`, on-screen text, label, caption, pinned comment, DM reply and end card in that language, in its own script (Tamil in Tamil letters, Urdu and Arabic in Arabic letters), the way an educated person from there talks every day, not formal or bookish. Keep the KEYWORD in English capital letters. Common English words people really use there (stress, anxiety, phone) may stay English. Spoken words ≈ length_seconds × 2.0. `points[].title` stays exactly the topic's English titles.
+   - **meaning_en** (required for every language except en, hi and hinglish): the plain English meaning of every hook, spoken line, point, on-screen text and caption, in order, line by line. It must say exactly what the script says, nothing softened or left out: it is how the Ethics Guard checks the script.
 9. **On-screen label**: max 4 words + 1 emoji, shown in a yellow box for the first 2 seconds.
 10. **Caption**: first line contains the keyword ("Comment PLAN for my free First Session Guide 📋"); 2-3 lines of value; 3-5 niche + city hashtags. **Pinned comment** repeating the offer. **DM reply** text (thanks, guide link placeholder {GUIDE_LINK}, one gentle qualifying question, booking link placeholder {BOOKING_LINK}).
 11. **Sensitive topics**: storytelling (fictional composite), retention or hppc only; add the crisis line (provided) to caption and end card; safe-messaging rules.
 12. **Never**: guarantees, cure language, diagnosing the viewer, medication advice, shaming, client details, invented credentials/numbers, a second CTA.
 
 ## Output (JSON only)
-Match `script.schema.json`: hook_family, language, title, label, source (or null), hooks[3], beats[4] {beat: H|P1|P2|C, seconds, spoken, visual, onscreen}, points[4] {title, spoken}, retention_notes, keyword, guide_name, caption {first_line, body, hashtags[]}, pinned_comment, dm_reply, filming_notes, end_card, metric, honesty_notes[], estimated_seconds.
+Match `script.schema.json`: hook_family, language, title, label, source (or null), hooks[3], beats[4] {beat: H|P1|P2|C, seconds, spoken, visual, onscreen}, points[4] {title, spoken}, retention_notes, keyword, guide_name, caption {first_line, body, hashtags[]}, pinned_comment, dm_reply, filming_notes, end_card, metric, honesty_notes[], estimated_seconds, and `meaning_en` for languages other than en, hi and hinglish.
 The 4 `points[].title` must equal the topic's 4 point titles (you may shorten for speech in `spoken`).

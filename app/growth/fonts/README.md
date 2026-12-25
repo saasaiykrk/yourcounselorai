@@ -10,6 +10,7 @@ SIL Open Font License 1.1, downloaded from Google Fonts (the Nunito files are th
 | `Fraunces-Bold.ttf` | Fraunces | Bold look, headings |
 | `Nunito-ExtraBold.ttf`, `NunitoSans-*.ttf` | Nunito, Nunito Sans | Calm look |
 | `NotoSansDevanagari-*.ttf`, `NotoSerifDevanagari-Bold.ttf` | Noto (Google) | Hindi text in every look |
+| `NotoSans{Tamil,Telugu,Kannada,Malayalam,Gujarati,Gurmukhi,Bengali,Oriya,Arabic}-{Regular,Bold}.ttf` | Noto (Google; Debian `fonts-noto-core` 20201225) | Reel captions in those languages (Urdu and Arabic use Noto Sans Arabic) |
 
-Regional scripts (Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam, Gurmukhi, Odia) need their Noto fonts added
-here when those languages are switched on (see `LANGUAGES` in `app/growth/guide_render.py`).
+The regional fonts (added 25 December 2026 for the 16 script languages) are used by reel captions (libass reads this
+folder). Free guides in those languages are not switched on yet (see `LANGUAGES` in `app/growth/guide_render.py`).
