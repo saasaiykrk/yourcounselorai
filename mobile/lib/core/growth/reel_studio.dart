@@ -188,7 +188,11 @@ class ReelVibe {
   final String blurb;
   final bool suggested;
 
-  String get picture => 'assets/reel_vibes/$key.jpg';
+  /// Real frames of a finished reel in this look (made by video/tools/make_style_previews.py from the owner's
+  /// sample photos): three moments for full screen, one for half and half.
+  List<String> pictures(String? format) => format == 'stage'
+      ? ['assets/reel_previews/look_${key}_stage.jpg']
+      : [for (var i = 1; i <= 3; i++) 'assets/reel_previews/look_${key}_full_$i.jpg'];
 }
 
 /// The 11 vibes (server: video/reel/vibes.py). Pictures are drawn by the editing engine (video/tools/vibe_cards.py).

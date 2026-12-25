@@ -50,7 +50,12 @@ def caption_look(name: str | captions.CaptionStyle, v: vibes.Vibe, on_stage: boo
     if v.font == "Kalam" and not st.box:
         st = replace(st, font="Kalam")
     if not on_stage:
-        return st
+        # Owner, 25 Dec 2026: over the video the captions were too small and some (Calm) had no edge, so they were
+        # lost on busy backgrounds. Larger, fewer words a line, and always a dark edge and shadow.
+        st = replace(st, size=round(st.size * 1.2), max_chars=max(10, round(st.max_chars / 1.2)))
+        if st.box:
+            return st
+        return replace(st, outline=max(st.outline, 6), shadow=max(st.shadow, 3), outline_colour="000000")
     # The stage has room (live, 1.1x left a third of the lower half empty): much larger words, fewer per line.
     st = replace(st, size=round(st.size * 1.4), max_chars=max(10, round(st.max_chars / 1.3)))
     light = vibes.luminance(v.bg[0]) > 0.6
