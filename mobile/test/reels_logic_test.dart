@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:your_counselor/core/growth/languages.dart';
 import 'package:your_counselor/core/growth/reels.dart';
 import 'package:your_counselor/core/growth/reels_io.dart';
 import 'package:your_counselor/core/growth/scripts.dart';
@@ -123,6 +124,21 @@ void main() {
     );
     expect(hinglish, 'Main 4 cheezein bataungi.\n\nPehli, ek time fix karo.\nRoz.\n\nDoosri, break lo.');
     expect(prompterText(script(['It takes 2.5 hours.'])), 'It takes 2.5 hours.');
+  });
+
+  test('16 languages: labels, right-to-left text and the English meaning', () {
+    expect(scriptLanguages.length, 16);
+    expect(languageLabel('ta'), 'Tamil · தமிழ்');
+    expect(languageLabel('en'), 'English');
+    expect(textDirectionOf('رات کو نیند نہیں'), TextDirection.rtl);
+    expect(textDirectionOf('இரவில் தூக்கம்'), TextDirection.ltr);
+    final ta = GrowthScript.fromJson({
+      ...previewScriptJson('s4', 'REL-001'),
+      'language': 'ta',
+      'script': {...(previewScriptJson('s4', 'REL-001')['script'] as Map), 'meaning_en': ' Can\'t sleep? '},
+    });
+    expect(ta.meaningEn, "Can't sleep?");
+    expect(GrowthScript.fromJson(previewScriptJson('s5', 'REL-001')).meaningEn, '');
   });
 
   test('the teleprompter reads the beats in order, and the share text is the caption', () {

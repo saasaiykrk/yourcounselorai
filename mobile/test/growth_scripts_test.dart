@@ -100,19 +100,20 @@ Future<void> _write(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('every language is offered; the Brand Kit one is the default', (tester) async {
+  testWidgets('all 16 languages are offered; the Brand Kit one is the default', (tester) async {
     final repo = await _pump(tester);
-    for (final l in ['en', 'hi', 'hinglish']) {
-      expect(find.byKey(ValueKey('script-lang-$l')), findsOneWidget);
-    }
-    final chips = tester
-        .widgetList<ChoiceChip>(find.byType(ChoiceChip))
-        .where((c) => c.key.toString().contains('lang'));
-    expect(chips.where((c) => c.selected).length, 1, reason: 'one language is chosen to start with');
-    await tester.tap(find.byKey(const ValueKey('script-lang-hi')));
+    final menu = tester.widget<DropdownButtonFormField<String>>(find.byKey(const ValueKey('script-lang')));
+    expect(menu.initialValue, isNotNull, reason: 'one language is chosen to start with');
+    await tester.tap(find.byKey(const ValueKey('script-lang')));
     await tester.pumpAndSettle();
+    for (final l in ['en', 'hi', 'hinglish', 'ta', 'gu', 'ur', 'de', 'fr', 'ar']) {
+      expect(find.byKey(ValueKey('script-lang-$l')), findsWidgets, reason: l);
+    }
+    await tester.tap(find.text('Tamil · தமிழ்').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('script-lang-note')), findsOneWidget, reason: 'what stays in the core languages');
     await _write(tester);
-    expect(repo.lastLanguage, 'hi');
+    expect(repo.lastLanguage, 'ta');
   });
 
   testWidgets('write, edit, approve', (tester) async {

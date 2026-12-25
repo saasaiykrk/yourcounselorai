@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/growth/languages.dart';
 import '../../../core/growth/reels.dart';
 import '../../../core/growth/scripts.dart';
 import 'reel_review_screen.dart';
@@ -546,6 +547,7 @@ class _TeleprompterScreenState extends ConsumerState<TeleprompterScreen>
                                     child: Text(
                                       _text,
                                       key: const ValueKey('tp-text'),
+                                      textDirection: textDirectionOf(_text), // Urdu and Arabic read right to left
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontSize: p.prefs.fontSize,
