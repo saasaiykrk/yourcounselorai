@@ -284,7 +284,7 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
           'graphics and music, from your own words.',
           style: AppText.bodyMuted,
         ),
-        const _Step(1, 'Your video'),
+        const _Step(null, 'Your video'),
         AppCard(
           child: Row(
             children: [
@@ -318,244 +318,265 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
             ],
           ),
         ),
-        const _Step(2, 'Pick a vibe'),
-        SizedBox(
-          height: 262,
-          child: ListView.separated(
-            key: const ValueKey('rs-vibes'),
-            scrollDirection: Axis.horizontal,
-            itemCount: reelVibes.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (_, i) => _VibeCard(
-              vibe: reelVibes[i],
-              selected: _o.preset == reelVibes[i].key,
-              onTap: _busy ? null : () => setState(() => _o = _o.copyWith(preset: reelVibes[i].key)),
-            ),
-          ),
-        ),
-        const _Step(3, 'Captions'),
-        const Text('Language', style: AppText.label),
-        const SizedBox(height: 6),
-        Row(
+        const SizedBox(height: 12),
+        // Owner, 25 Dec 2026: a first-time counsellor only chooses the video and taps "Make my reel"; the editor
+        // picks the rest. Every choice is still here, one tap away.
+        _Fold(
+          key: const ValueKey('rs-more'),
+          title: 'More options',
+          subtitle: 'Look, captions, shape, music and your handle. The editor chooses well for you.',
           children: [
-            for (final e in reelLanguages.entries) ...[
-              Expanded(
-                child: _Tile(
-                  key: ValueKey('rs-lang-${e.key}'),
-                  selected: _o.language == e.key,
-                  title: e.value,
-                  sample: reelLanguageSamples[e.key]!,
-                  onTap: _busy
-                      ? null
-                      : () => setState(() => _o = _o.copyWith(language: () => _o.language == e.key ? null : e.key)),
+            const _Step(null, 'Look'),
+            SizedBox(
+              height: 262,
+              child: ListView.separated(
+                key: const ValueKey('rs-vibes'),
+                scrollDirection: Axis.horizontal,
+                itemCount: reelVibes.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (_, i) => _VibeCard(
+                  vibe: reelVibes[i],
+                  selected: _o.preset == reelVibes[i].key,
+                  onTap: _busy ? null : () => setState(() => _o = _o.copyWith(preset: reelVibes[i].key)),
                 ),
               ),
-              if (e.key != 'en') const SizedBox(width: 8),
+            ),
+            const _Step(null, 'Captions'),
+            const Text('Language', style: AppText.label),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                for (final e in reelLanguages.entries) ...[
+                  Expanded(
+                    child: _Tile(
+                      key: ValueKey('rs-lang-${e.key}'),
+                      selected: _o.language == e.key,
+                      title: e.value,
+                      sample: reelLanguageSamples[e.key]!,
+                      onTap: _busy
+                          ? null
+                          : () => setState(() => _o = _o.copyWith(language: () => _o.language == e.key ? null : e.key)),
+                    ),
+                  ),
+                  if (e.key != 'en') const SizedBox(width: 8),
+                ],
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 10),
+              child: Text(
+                _o.language == null ? "Not chosen: we'll detect the language." : 'Tap again to let us detect it.',
+                style: AppText.caption,
+              ),
+            ),
+            const Text('Caption style', style: AppText.label),
+            const SizedBox(height: 6),
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.25,
+              children: [
+                for (final e in reelCaptionStyles.entries)
+                  _CaptionTile(
+                    key: ValueKey('rs-cap-${e.key}'),
+                    style: e.key,
+                    label: e.value,
+                    selected: _o.captionStyle == e.key,
+                    note: e.key == 'clean' ? 'Suggested for English' : null,
+                    onTap: _busy
+                        ? null
+                        : () => setState(
+                            () => _o = _o.copyWith(captionStyle: () => _o.captionStyle == e.key ? null : e.key),
+                          ),
+                  ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                _o.captionStyle == null
+                    ? "Not chosen: the vibe's own caption style."
+                    : 'Tap again to use the vibe\'s own.',
+                style: AppText.caption,
+              ),
+            ),
+            const _Step(null, 'Shape and where you appear'),
+            _chips('rs-shape', reelShapes, _o.shape, (v) => _o = _o.copyWith(shape: v)),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(reelShapeUse[_o.shape] ?? '', key: const ValueKey('rs-shape-use'), style: AppText.caption),
+            ),
+            if (_o.shape == '9:16' || _o.shape == '4:5' || _o.shape == 'original') ...[
+              const SizedBox(height: 8),
+              _chips('rs-layout', reelLayouts, _o.layout, (v) => _o = _o.copyWith(layout: v)),
             ],
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 10),
-          child: Text(
-            _o.language == null ? "Not chosen: we'll detect the language." : 'Tap again to let us detect it.',
-            style: AppText.caption,
-          ),
-        ),
-        const Text('Caption style', style: AppText.label),
-        const SizedBox(height: 6),
-        GridView.count(
-          crossAxisCount: 3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 1.25,
-          children: [
-            for (final e in reelCaptionStyles.entries)
-              _CaptionTile(
-                key: ValueKey('rs-cap-${e.key}'),
-                style: e.key,
-                label: e.value,
-                selected: _o.captionStyle == e.key,
-                note: e.key == 'clean' ? 'Suggested for English' : null,
-                onTap: _busy
-                    ? null
-                    : () =>
-                          setState(() => _o = _o.copyWith(captionStyle: () => _o.captionStyle == e.key ? null : e.key)),
-              ),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(
-            _o.captionStyle == null ? "Not chosen: the vibe's own caption style." : 'Tap again to use the vibe\'s own.',
-            style: AppText.caption,
-          ),
-        ),
-        const _Step(4, 'Shape and layout'),
-        _chips('rs-shape', reelShapes, _o.shape, (v) => _o = _o.copyWith(shape: v)),
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(reelShapeUse[_o.shape] ?? '', key: const ValueKey('rs-shape-use'), style: AppText.caption),
-        ),
-        if (_o.shape == '9:16' || _o.shape == '4:5' || _o.shape == 'original') ...[
-          const SizedBox(height: 8),
-          _chips('rs-layout', reelLayouts, _o.layout, (v) => _o = _o.copyWith(layout: v)),
-        ],
-        if (_o.shape != 'original' && _o.layout != 'stage') ...[
-          const SizedBox(height: 8),
-          _chips('rs-framing', reelFramings, _o.framing, (v) => _o = _o.copyWith(framing: v)),
-        ],
-        const _Step(5, 'Editing'),
-        _chips(
-          'rs-mode',
-          {'edited': 'Trim pauses and retakes', 'full': 'Keep every second'},
-          _o.mode,
-          (v) => _o = _o.copyWith(mode: v),
-        ),
-        const SizedBox(height: 8),
-        _chips('rs-intensity', reelIntensities, _o.intensity, (v) => _o = _o.copyWith(intensity: v)),
-        const SizedBox(height: 8),
-        _chips(
-          'rs-music',
-          reelMusic,
-          reelMusic.containsKey(_o.music) ? _o.music : '',
-          (v) => _o = _o.copyWith(music: v),
-        ),
-        DropdownButtonFormField<String>(
-          key: const ValueKey('rs-track'),
-          initialValue: reelTracks.containsKey(_o.music) ? _o.music : null,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Or choose a track (optional)'),
-          items: [
-            for (final e in reelTracks.entries)
-              DropdownMenuItem(
-                value: e.key,
-                child: Text(e.value, overflow: TextOverflow.ellipsis),
-              ),
-          ],
-          onChanged: _busy ? null : (v) => setState(() => _o = _o.copyWith(music: v ?? 'auto')),
-        ),
-        if (_o.music != 'off') ...[
-          const SizedBox(height: 6),
-          Text('Music volume', style: AppText.caption),
-          _chips('rs-music-level', reelMusicLevels, _o.musicLevel, (v) => _o = _o.copyWith(musicLevel: v)),
-        ],
-        const _Step(6, 'Instagram handle and end card'),
-        TextField(
-          key: const ValueKey('rs-handle'),
-          decoration: const InputDecoration(labelText: 'Instagram handle (optional)', prefixText: '@'),
-          onChanged: (v) => _o = _o.copyWith(handle: v),
-        ),
-        const SizedBox(height: 8),
-        _chips('rs-endcard', reelEndCards, _o.endCard, (v) => _o = _o.copyWith(endCard: v)),
-        const _Step(7, 'Extras'),
-        SwitchListTile(
-          key: const ValueKey('rs-voice'),
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Studio voice'),
-          subtitle: const Text('Cleans background noise and polishes your voice', style: AppText.caption),
-          value: _o.studioVoice,
-          onChanged: _busy ? null : (v) => setState(() => _o = _o.copyWith(studioVoice: v)),
-        ),
-        SwitchListTile(
-          key: const ValueKey('rs-check-words'),
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Check my spoken words'),
-          subtitle: const Text(
-            'The Ethics Guard reads what you said and notes claims like "cure" or "guaranteed". '
-            'Your reel is still made; you decide.',
-            style: AppText.caption,
-          ),
-          value: _o.checkWords,
-          onChanged: _busy ? null : (v) => setState(() => _o = _o.copyWith(checkWords: v)),
-        ),
-        SwitchListTile(
-          key: const ValueKey('rs-colours'),
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Custom colours'),
-          subtitle: const Text("Use my Brand Kit colours instead of the vibe's", style: AppText.caption),
-          value: _o.customColours,
-          onChanged: _busy ? null : (v) => setState(() => _o = _o.copyWith(customColours: v)),
-        ),
-        TextField(
-          key: const ValueKey('rs-spellings'),
-          decoration: const InputDecoration(
-            labelText: 'Names and words to spell right',
-            hintText: 'e.g. Meera, CBT, journaling',
-          ),
-          onChanged: (v) => _o = _o.copyWith(spellings: reelSpellings(v)),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          key: const ValueKey('rs-notes'),
-          maxLength: 500,
-          minLines: 2,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            labelText: 'Notes for the editor (optional)',
-            hintText: 'e.g. Show a pen when I talk about writing',
-          ),
-          onChanged: (v) => _o = _o.copyWith(notes: v),
-        ),
-        const SizedBox(height: 6),
-        Text('Your edit list (optional)', style: AppText.label),
-        const SizedBox(height: 4),
-        const Text(
-          'One line per moment: spoken words | TEXT, FACE, STOCK, IMAGE, DRAW or CHAT | what appears | search words '
-          '| backup | seconds. The editor follows it exactly, with no AI.',
-          style: AppText.caption,
-        ),
-        if (widget.script != null && !_long)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              key: const ValueKey('rs-list-script'),
-              icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
-              onPressed: _busy ? null : _planFromScript,
-              label: const Text('Use the edit plan from my script'),
+            if (_o.shape != 'original' && _o.layout != 'stage') ...[
+              const SizedBox(height: 8),
+              _chips('rs-framing', reelFramings, _o.framing, (v) => _o = _o.copyWith(framing: v)),
+            ],
+            const _Step(null, 'Effects and music'),
+            _chips(
+              'rs-mode',
+              {'edited': 'Trim pauses and retakes', 'full': 'Keep every second'},
+              _o.mode,
+              (v) => _o = _o.copyWith(mode: v),
             ),
-          ),
-        Wrap(
-          children: [
-            TextButton.icon(
-              key: const ValueKey('rs-list-paste'),
-              icon: const Icon(Icons.content_paste_rounded, size: 18),
-              onPressed: _busy ? null : _pasteList,
-              label: const Text('Paste'),
+            const SizedBox(height: 8),
+            _chips('rs-intensity', reelIntensities, _o.intensity, (v) => _o = _o.copyWith(intensity: v)),
+            const SizedBox(height: 8),
+            _chips(
+              'rs-music',
+              reelMusic,
+              reelMusic.containsKey(_o.music) ? _o.music : '',
+              (v) => _o = _o.copyWith(music: v),
             ),
-            TextButton.icon(
-              key: const ValueKey('rs-list-file'),
-              icon: const Icon(Icons.upload_file_rounded, size: 18),
-              onPressed: _busy ? null : _loadList,
-              label: const Text('Load .txt file'),
+            DropdownButtonFormField<String>(
+              key: const ValueKey('rs-track'),
+              initialValue: reelTracks.containsKey(_o.music) ? _o.music : null,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Or choose a track (optional)'),
+              items: [
+                for (final e in reelTracks.entries)
+                  DropdownMenuItem(
+                    value: e.key,
+                    child: Text(e.value, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: _busy ? null : (v) => setState(() => _o = _o.copyWith(music: v ?? 'auto')),
             ),
-            if (_long)
-              TextButton(
-                key: const ValueKey('rs-list-clear'),
-                onPressed: _busy ? null : () => _setList(''),
-                child: const Text('Clear'),
+            if (_o.music != 'off') ...[
+              const SizedBox(height: 6),
+              Text('Music volume', style: AppText.caption),
+              _chips('rs-music-level', reelMusicLevels, _o.musicLevel, (v) => _o = _o.copyWith(musicLevel: v)),
+            ],
+            const _Step(null, 'Instagram handle and end card'),
+            TextField(
+              key: const ValueKey('rs-handle'),
+              decoration: const InputDecoration(labelText: 'Instagram handle (optional)', prefixText: '@'),
+              onChanged: (v) => _o = _o.copyWith(handle: v),
+            ),
+            const SizedBox(height: 8),
+            _chips('rs-endcard', reelEndCards, _o.endCard, (v) => _o = _o.copyWith(endCard: v)),
+            const _Step(null, 'Extras'),
+            SwitchListTile(
+              key: const ValueKey('rs-voice'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Studio voice'),
+              subtitle: const Text('Cleans background noise and polishes your voice', style: AppText.caption),
+              value: _o.studioVoice,
+              onChanged: _busy ? null : (v) => setState(() => _o = _o.copyWith(studioVoice: v)),
+            ),
+            SwitchListTile(
+              key: const ValueKey('rs-check-words'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Check my spoken words'),
+              subtitle: const Text(
+                'The Ethics Guard reads what you said and notes claims like "cure" or "guaranteed". '
+                'Your reel is still made; you decide.',
+                style: AppText.caption,
               ),
+              value: _o.checkWords,
+              onChanged: _busy ? null : (v) => setState(() => _o = _o.copyWith(checkWords: v)),
+            ),
+            SwitchListTile(
+              key: const ValueKey('rs-colours'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Custom colours'),
+              subtitle: const Text("Use my Brand Kit colours instead of the vibe's", style: AppText.caption),
+              value: _o.customColours,
+              onChanged: _busy ? null : (v) => setState(() => _o = _o.copyWith(customColours: v)),
+            ),
+            TextField(
+              key: const ValueKey('rs-spellings'),
+              decoration: const InputDecoration(
+                labelText: 'Names and words to spell right',
+                hintText: 'e.g. Meera, CBT, journaling',
+              ),
+              onChanged: (v) => _o = _o.copyWith(spellings: reelSpellings(v)),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const ValueKey('rs-notes'),
+              maxLength: 500,
+              minLines: 2,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                labelText: 'Notes for the editor (optional)',
+                hintText: 'e.g. Show a pen when I talk about writing',
+              ),
+              onChanged: (v) => _o = _o.copyWith(notes: v),
+            ),
+            const SizedBox(height: 6),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Let me check the words before editing'),
+              value: _o.review,
+              onChanged: (v) => setState(() => _o = _o.copyWith(review: v)),
+            ),
+            _Fold(
+              key: const ValueKey('rs-advanced'),
+              title: 'Advanced: your own edit list',
+              open: _long,
+              children: [
+                Text('Your edit list (optional)', style: AppText.label),
+                const SizedBox(height: 4),
+                const Text(
+                  'One line per moment: spoken words | TEXT, FACE, STOCK, IMAGE, DRAW or CHAT | what appears | search words '
+                  '| backup | seconds. The editor follows it exactly, with no AI.',
+                  style: AppText.caption,
+                ),
+                if (widget.script != null && !_long)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('rs-list-script'),
+                      icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                      onPressed: _busy ? null : _planFromScript,
+                      label: const Text('Use the edit plan from my script'),
+                    ),
+                  ),
+                Wrap(
+                  children: [
+                    TextButton.icon(
+                      key: const ValueKey('rs-list-paste'),
+                      icon: const Icon(Icons.content_paste_rounded, size: 18),
+                      onPressed: _busy ? null : _pasteList,
+                      label: const Text('Paste'),
+                    ),
+                    TextButton.icon(
+                      key: const ValueKey('rs-list-file'),
+                      icon: const Icon(Icons.upload_file_rounded, size: 18),
+                      onPressed: _busy ? null : _loadList,
+                      label: const Text('Load .txt file'),
+                    ),
+                    if (_long)
+                      TextButton(
+                        key: const ValueKey('rs-list-clear'),
+                        onPressed: _busy ? null : () => _setList(''),
+                        child: const Text('Clear'),
+                      ),
+                  ],
+                ),
+                TextField(
+                  key: const ValueKey('rs-edit-list'),
+                  controller: _editList,
+                  minLines: 2,
+                  maxLines: 6,
+                  maxLength: reelEditListMaxChars,
+                  style: AppText.caption,
+                  decoration: InputDecoration(
+                    hintText:
+                        'Main psychologist hoon|TEXT|Small name strip, lower left: your name, Psychologist|None|None|4',
+                    helperText: _long ? '${reelEditListRows(_o.editList)} lines read' : null,
+                  ),
+                  onChanged: (v) => setState(() => _o = _o.copyWith(editList: v)),
+                ),
+              ],
+            ),
           ],
-        ),
-        TextField(
-          key: const ValueKey('rs-edit-list'),
-          controller: _editList,
-          minLines: 2,
-          maxLines: 6,
-          maxLength: reelEditListMaxChars,
-          style: AppText.caption,
-          decoration: InputDecoration(
-            hintText: 'Main psychologist hoon|TEXT|Small name strip, lower left: your name, Psychologist|None|None|4',
-            helperText: _long ? '${reelEditListRows(_o.editList)} lines read' : null,
-          ),
-          onChanged: (v) => setState(() => _o = _o.copyWith(editList: v)),
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Let me check the words before editing'),
-          value: _o.review,
-          onChanged: (v) => setState(() => _o = _o.copyWith(review: v)),
         ),
         CheckboxListTile(
           key: const ValueKey('rs-no-client'),
@@ -617,10 +638,35 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
   );
 }
 
+/// A closed group of choices (More options, Advanced). Stays open once opened.
+class _Fold extends StatelessWidget {
+  const _Fold({super.key, required this.title, this.subtitle, this.open = false, required this.children});
+
+  final String title;
+  final String? subtitle;
+  final bool open;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      initiallyExpanded: open,
+      maintainState: true,
+      title: Text(title, style: AppText.label),
+      subtitle: subtitle == null ? null : Text(subtitle!, style: AppText.caption),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      childrenPadding: const EdgeInsets.only(bottom: 8),
+      children: children,
+    ),
+  );
+}
+
 class _Step extends StatelessWidget {
   const _Step(this.n, this.title);
 
-  final int n;
+  final int? n;
   final String title;
 
   @override
@@ -628,15 +674,17 @@ class _Step extends StatelessWidget {
     padding: const EdgeInsets.only(top: 22, bottom: 10),
     child: Row(
       children: [
-        CircleAvatar(
-          radius: 13,
-          backgroundColor: AppColors.deepPurple,
-          child: Text(
-            '$n',
-            style: AppText.small.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+        if (n != null) ...[
+          CircleAvatar(
+            radius: 13,
+            backgroundColor: AppColors.deepPurple,
+            child: Text(
+              '$n',
+              style: AppText.small.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
+          const SizedBox(width: 10),
+        ],
         Expanded(child: Text(title, style: AppText.sectionTitle)),
       ],
     ),

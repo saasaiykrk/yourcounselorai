@@ -157,22 +157,33 @@ class _OwnScriptScreenState extends ConsumerState<OwnScriptScreen> {
         const SizedBox(height: 16),
         _box('title', _title, 'Title', max: 120),
         _box('text', _text, 'Your script', lines: 8, max: OwnScriptScreen.maxText, hint: 'Paste or type it here'),
-        const SizedBox(height: 4),
-        const Text('For the post (optional)', style: AppText.label),
-        const SizedBox(height: 6),
-        OutlinedButton.icon(
-          key: const ValueKey('own-ai'),
-          icon: _busy == 'ai'
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.auto_awesome_rounded, size: 18),
-          onPressed: _busy == null ? _suggest : null,
-          label: const Text('Write these with AI (1 credit)'),
+        // Owner, 25 Dec 2026: two boxes to start; the post's texts wait here, filled by hand or with AI.
+        Material(
+          type: MaterialType.transparency,
+          child: ExpansionTile(
+            key: const ValueKey('own-post'),
+            tilePadding: EdgeInsets.zero,
+            maintainState: true,
+            initiallyExpanded: [_caption, _keyword, _pinned, _dm].any((c) => c.text.trim().isNotEmpty),
+            title: const Text('Add caption and comment reply (optional)', style: AppText.label),
+            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              OutlinedButton.icon(
+                key: const ValueKey('own-ai'),
+                icon: _busy == 'ai'
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.auto_awesome_rounded, size: 18),
+                onPressed: _busy == null ? _suggest : null,
+                label: const Text('Write these with AI (1 credit)'),
+              ),
+              const SizedBox(height: 12),
+              _box('caption', _caption, 'Caption', lines: 3, max: 2200),
+              _box('keyword', _keyword, 'Keyword people comment (e.g. CALM)', max: 10),
+              _box('pinned', _pinned, 'Pinned comment', lines: 1, max: 500),
+              _box('dm', _dm, 'Reply to people who comment the keyword', lines: 2, max: 1000),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
-        _box('caption', _caption, 'Caption', lines: 3, max: 2200),
-        _box('keyword', _keyword, 'Keyword people comment (e.g. CALM)', max: 10),
-        _box('pinned', _pinned, 'Pinned comment', lines: 1, max: 500),
-        _box('dm', _dm, 'Reply to people who comment the keyword', lines: 2, max: 1000),
         const NoticeBanner(
           icon: Icons.info_outline_rounded,
           tone: Tone.neutral,

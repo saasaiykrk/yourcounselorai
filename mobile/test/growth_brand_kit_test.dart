@@ -210,6 +210,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Still needed: Qualification, Specialties'), findsOneWidget);
     expect(find.text('Continue'), findsOneWidget);
+    // Owner, 25 Dec 2026: one clear start with two paths, each with its cost; locked until the kit is complete.
+    expect(find.text('Make a reel'), findsOneWidget);
+    expect(find.text('Do it with AI'), findsOneWidget);
+    expect(find.text("I'll write it myself"), findsOneWidget);
+    expect(find.textContaining('1 credit'), findsOneWidget);
+    expect(find.text('Paste or type your own words. Free.'), findsOneWidget);
+    expect(
+      tester
+          .widget<ListTile>(
+            find.descendant(of: find.byKey(const ValueKey('growth-topics')), matching: find.byType(ListTile)),
+          )
+          .enabled,
+      isFalse,
+    );
+    expect(find.text('Coming next'), findsNothing);
   });
 
   test('contrast matches the server', () {

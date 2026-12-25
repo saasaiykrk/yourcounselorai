@@ -252,23 +252,39 @@ class ReelWorkspaceCard extends ConsumerWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
+                // Owner, 25 Dec 2026: the next step is the big button: record first, then edit once recorded.
+                if (video == null) ...[
+                  FilledButton.icon(
+                    key: const ValueKey('rw-record'),
+                    icon: const Icon(Icons.videocam_rounded, size: 18),
+                    onPressed: canRecord ? record : null,
+                    label: const Text('Record with teleprompter'),
+                  ),
+                  FilledButton.tonalIcon(
+                    key: const ValueKey('rw-ai-edit'),
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                    onPressed: aiEdit,
+                    label: const Text('Edit a video with AI'),
+                  ),
+                ] else ...[
+                  FilledButton.icon(
+                    key: const ValueKey('rw-ai-edit'),
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                    onPressed: aiEdit,
+                    label: const Text('Edit this video with AI'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('rw-record'),
+                    icon: const Icon(Icons.videocam_rounded, size: 18),
+                    onPressed: canRecord ? record : null,
+                    label: const Text('Record again'),
+                  ),
+                ],
                 OutlinedButton.icon(
                   key: const ValueKey('rw-edit'),
                   icon: const Icon(Icons.edit_outlined, size: 18),
                   onPressed: editScript,
                   label: const Text('Edit script'),
-                ),
-                FilledButton.icon(
-                  key: const ValueKey('rw-record'),
-                  icon: const Icon(Icons.videocam_rounded, size: 18),
-                  onPressed: canRecord ? record : null,
-                  label: Text(video == null ? 'Record with teleprompter' : 'Record again'),
-                ),
-                FilledButton.tonalIcon(
-                  key: const ValueKey('rw-ai-edit'),
-                  icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                  onPressed: aiEdit,
-                  label: Text(video == null ? 'Edit a video with AI' : 'Edit this video with AI'),
                 ),
                 if (!script.own)
                   OutlinedButton.icon(
