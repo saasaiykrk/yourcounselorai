@@ -44,7 +44,7 @@ flutter:
 
   assets:
     - assets/brand/
-    - assets/reel_vibes/
+    - assets/reel_previews/
 
   # Fonts are bundled so the app never fetches them at runtime.
   # Static weights were cut from the Google Fonts variable files (OFL, see assets/fonts/OFL.txt).

@@ -3,7 +3,7 @@
 Runs our own editor on one sample clip, once per look x format and once per caption style, and saves a frame from
 each finished reel. Nothing is drawn by hand: each picture is the editor's real output.
 
-    python -m video.tools.make_style_previews PHOTO_OR_VIDEO OUT_DIR [WIDE_PHOTO_OR_VIDEO]
+    python -m video.tools.make_style_previews PHOTO[,PHOTO2] mobile/assets/reel_previews [WIDE_PHOTO]
 
 PHOTO_OR_VIDEO: a person facing the camera. A photo is turned into an 8-second upright clip. The app's pictures use
 photos the owner supplied (25 Dec 2026). WIDE_PHOTO_OR_VIDEO (optional) shows the "As recorded" format."""
@@ -21,7 +21,6 @@ from video.reel.transcribe import Word
 
 LOOKS = ["clean_explainer", "hype_punch", "calm_story", "noor", "news_desk", "desi_masti", "midnight_premium",
          "explainer_doc", "dark_cinematic", "sketch_flow", "layer_cut"]
-FORMATS = {"full": "full", "stage": "stage"}
 CAPTIONS = ["bold", "clean", "calm", "highlight", "one_word", "subtitle"]
 TEXT = ("Feeling anxious before sleep? Try this tonight. Write three worries down. Then breathe slowly for one "
         "minute. Your mind will feel calmer.")
@@ -60,32 +59,57 @@ def clip(src: Path, dest: Path, ws: list[Word], size: str = "720:1280") -> None:
                     "-c:a", "aac", str(dest)], check=True, capture_output=True)
 
 
-def frame(video: Path, dest: Path, at: float = GRAB_AT) -> None:
+def frame(video: Path, dest: Path, at: float = GRAB_AT, crop: tuple[float, float] | None = None) -> None:
+    """One frame, 240 px wide (the app's cards). `crop`: keep only this band of the height (0..1), e.g. the
+    caption area."""
+    vf = "scale='if(gt(iw,ih),480,240)':-2"
+    if crop:
+        vf = f"crop=iw:ih*{crop[1] - crop[0]:.3f}:0:ih*{crop[0]:.3f}," + vf
     subprocess.run([tool("ffmpeg"), "-v", "error", "-y", "-ss", f"{at}", "-i", str(video), "-frames:v", "1",
-                    "-vf", "scale='if(gt(iw,ih),640,360)':-2", str(dest)], check=True, capture_output=True)
+                    "-q:v", "5", "-vf", vf, str(dest)], check=True, capture_output=True)
 
 
-def main(src: str, out: str, wide: str | None = None) -> None:
+STRIP = (1.2, 6.6, 9.3)            # the opening question, a caption with a number, an icon scene
+CAPTION_BAND = (0.58, 0.9)          # where full-screen captions sit
+
+
+def main(photos: str, out: str, wide: str | None = None) -> None:
+    """`photos`: one or more comma-separated pictures; the looks take turns so neighbouring cards differ."""
     out_dir = Path(out)
     out_dir.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp())
     try:
         ws = words()
-        sample = tmp / "sample.mp4"
-        clip(Path(src), sample, ws)
-        jobs = [(f"look_{lk}_{fm}", dict(preset=lk, layout=fm)) for lk in LOOKS for fm in FORMATS]
-        jobs += [(f"caption_{c}", dict(preset="clean_explainer", layout="full", style=c)) for c in CAPTIONS]
-        runs = [(sample, name, kw) for name, kw in jobs]
+        samples = []
+        for i, p in enumerate(photos.split(",")):
+            samples.append(tmp / f"sample{i}.mp4")
+            clip(Path(p), samples[-1], ws)
+
+        def make(video, name, grabs, **kw):
+            job = tmp / name
+            run(video, job, Script(ws), music="off", studio_voice=False, mode="full", **kw)
+            for dest, at, crop in grabs:
+                frame(job / "reel_1080.mp4", out_dir / dest, at, crop)
+            shutil.rmtree(job, ignore_errors=True)
+            print("made", name, flush=True)
+
+        for i, lk in enumerate(LOOKS):
+            video = samples[i % len(samples)]
+            make(video, f"{lk}_full", [(f"look_{lk}_full_{k + 1}.jpg", t, None) for k, t in enumerate(STRIP)],
+                 preset=lk, layout="full")
+            make(video, f"{lk}_stage", [(f"look_{lk}_stage.jpg", STRIP[1], None)], preset=lk, layout="stage")
+        for i, c in enumerate(CAPTIONS):
+            make(samples[i % len(samples)], f"caption_{c}", [(f"caption_{c}.jpg", GRAB_AT, CAPTION_BAND)],
+                 preset="clean_explainer", layout="full", style=c)
+        make(samples[0], "format_full", [("format_full.jpg", STRIP[1], None)], preset="clean_explainer",
+             layout="full")
+        make(samples[0], "format_stage", [("format_stage.jpg", STRIP[1], None)], preset="clean_explainer",
+             layout="stage")
         if wide:                                   # "As recorded": a wide video keeps its own shape
             wide_clip = tmp / "wide.mp4"
             clip(Path(wide), wide_clip, ws, size="1280:720")
-            runs.append((wide_clip, "format_original", dict(preset="clean_explainer", layout="full", shape="original")))
-        for video, name, kw in runs:
-            job = tmp / name
-            run(video, job, Script(ws), music="off", studio_voice=False, mode="full", **kw)
-            frame(job / "reel_1080.mp4", out_dir / f"{name}.jpg")
-            shutil.rmtree(job, ignore_errors=True)
-            print("made", name, flush=True)
+            make(wide_clip, "format_original", [("format_original.jpg", GRAB_AT, None)],
+                 preset="clean_explainer", layout="full", shape="original")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

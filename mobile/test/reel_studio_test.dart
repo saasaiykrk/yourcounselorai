@@ -183,6 +183,7 @@ Widget _app(FakeReels fake, String path, {GrowthScript? script, FakePoster? post
 
 /// From the setup screen straight to a finished reel (no spelling check).
 Future<void> _toResult(WidgetTester tester) async {
+  await _ensureFormat(tester);
   await tester.tap(find.byKey(const ValueKey('rs-no-client')));
   await tester.pump();
   await tester.ensureVisible(find.byKey(const ValueKey('rs-make')));
@@ -192,9 +193,19 @@ Future<void> _toResult(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// Picks Full screen if no format is chosen yet (owner, 25 Dec 2026: asked every time before "Make my reel").
+Future<void> _ensureFormat(WidgetTester tester, [String kind = 'full']) async {
+  if (find.byKey(const ValueKey('rs-need-format')).evaluate().isEmpty) return;
+  final f = find.byKey(ValueKey('rs-format-$kind'));
+  await tester.ensureVisible(f);
+  await tester.tap(f);
+  await tester.pump();
+}
+
 /// Opens "More options" (and "Advanced" for the edit list): owner, 25 Dec 2026, a first-time counsellor sees only
 /// the video and "Make my reel".
 Future<void> _more(WidgetTester tester, {bool advanced = false}) async {
+  await _ensureFormat(tester);
   await tester.ensureVisible(find.text('More options'));
   await tester.tap(find.text('More options'));
   await tester.pumpAndSettle();
@@ -206,18 +217,51 @@ Future<void> _more(WidgetTester tester, {bool advanced = false}) async {
 }
 
 void main() {
-  testWidgets('a first-time counsellor sees only the video and Make my reel', (tester) async {
+  testWidgets('before editing, the format, look and caption style are asked; Make waits for a format', (tester) async {
     _tall(tester);
+    final fake = FakeReels();
     final path = await tester.runAsync(_video);
-    await tester.pumpWidget(_app(FakeReels(), path!));
+    await tester.pumpWidget(_app(fake, path!));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('rs-make')), findsOneWidget);
-    expect(find.byKey(const ValueKey('rs-vibes')), findsNothing, reason: 'under More options');
+    for (final k in ['rs-format-full', 'rs-format-stage', 'rs-format-original', 'rs-vibes', 'rs-cap-bold']) {
+      expect(find.byKey(ValueKey(k)), findsOneWidget, reason: '$k is on the main screen, not hidden');
+    }
     expect(find.byKey(const ValueKey('rs-edit-list')), findsNothing);
     expect(find.text('More options'), findsOneWidget);
-    await _more(tester);
-    expect(find.byKey(const ValueKey('rs-vibes')), findsOneWidget);
-    expect(find.byKey(const ValueKey('rs-edit-list')), findsNothing, reason: 'the edit list waits under Advanced');
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-no-client')));
+    await tester.tap(find.byKey(const ValueKey('rs-no-client')));
+    await tester.pump();
+    final make = find.byKey(const ValueKey('rs-make'));
+    expect(tester.widget<ButtonStyleButton>(make).onPressed, isNull, reason: 'no format chosen yet');
+    expect(find.byKey(const ValueKey('rs-need-format')), findsOneWidget);
+    // Full screen shows three real moments of each look; half and half one.
+    final strip = find.descendant(
+      of: find.byKey(const ValueKey('rs-vibe-clean_explainer')),
+      matching: find.byType(Image),
+    );
+    expect(strip, findsNWidgets(3));
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-format-stage')));
+    await tester.tap(find.byKey(const ValueKey('rs-format-stage')));
+    await tester.pump();
+    expect(strip, findsOneWidget);
+    expect(find.byKey(const ValueKey('rs-need-format')), findsNothing);
+    expect(tester.widget<ButtonStyleButton>(make).onPressed, isNotNull);
+    await tester.ensureVisible(make);
+    await tester.tap(make);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect((fake.created!.shape, fake.created!.layout), ('9:16', 'stage'));
+  });
+
+  testWidgets('"As recorded" keeps the video\'s shape in full view', (tester) async {
+    _tall(tester);
+    final fake = FakeReels();
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(fake, path!));
+    await tester.pumpAndSettle();
+    await _ensureFormat(tester, 'original');
+    await _toResult(tester);
+    expect((fake.created!.shape, fake.created!.layout), ('original', 'full'));
   });
 
   testWidgets('sizes are named by platform with their pixels; the choice is sent and explained', (tester) async {
@@ -226,6 +270,7 @@ void main() {
     final path = await tester.runAsync(_video);
     await tester.pumpWidget(_app(fake, path!));
     await tester.pumpAndSettle();
+    await _ensureFormat(tester, 'original');
     await _more(tester);
 
     expect(find.text('Reel / Short · 1080×1920'), findsOneWidget);
@@ -237,6 +282,7 @@ void main() {
     await tester.pump();
     expect(find.textContaining('normal YouTube video'), findsOneWidget);
 
+    await _ensureFormat(tester);
     await tester.tap(find.byKey(const ValueKey('rs-no-client')));
     await tester.pump();
     final make = find.byKey(const ValueKey('rs-make'));
@@ -253,10 +299,12 @@ void main() {
     final path = await tester.runAsync(_video);
     await tester.pumpWidget(_app(fake, path!));
     await tester.pumpAndSettle();
+    await _ensureFormat(tester, 'original');
 
     final make = find.byKey(const ValueKey('rs-make'));
     await tester.ensureVisible(make);
     expect(tester.widget<FilledButton>(make).onPressed, isNull, reason: 'the no-client tick comes first');
+    await _ensureFormat(tester);
     await tester.tap(find.byKey(const ValueKey('rs-no-client')));
     await tester.pump();
     await tester.ensureVisible(make);
@@ -294,6 +342,7 @@ void main() {
     final path = await tester.runAsync(_video);
     await tester.pumpWidget(_app(fake, path!));
     await tester.pumpAndSettle();
+    await _ensureFormat(tester);
     await tester.tap(find.byKey(const ValueKey('rs-no-client')));
     await tester.pump();
     await tester.ensureVisible(find.byKey(const ValueKey('rs-make')));
@@ -320,6 +369,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('1 KB'), findsOneWidget, reason: 'size of the chosen video');
     expect(find.textContaining('max 600.0 MB'), findsOneWidget);
+    await _ensureFormat(tester);
     await tester.tap(find.byKey(const ValueKey('rs-no-client')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('rs-make')));
@@ -338,13 +388,14 @@ void main() {
     await _more(tester);
     expect(find.text('Suggested'), findsOneWidget);
     final noor = find.byKey(const ValueKey('rs-vibe-noor'));
-    await tester.scrollUntilVisible(
-      noor,
-      200,
-      scrollable: find.descendant(of: find.byKey(const ValueKey('rs-vibes')), matching: find.byType(Scrollable)),
-    );
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-vibes')));
+    await tester.dragUntilVisible(noor, find.byKey(const ValueKey('rs-vibes')), const Offset(-300, 0));
+    await tester.ensureVisible(noor);
+    await tester.pumpAndSettle();
     await tester.tap(noor);
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-cap-one_word')));
     await tester.tap(find.byKey(const ValueKey('rs-cap-one_word')));
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-lang-hinglish')));
     await tester.tap(find.byKey(const ValueKey('rs-lang-hinglish')));
     await tester.pump();
     await tester.ensureVisible(find.byKey(const ValueKey('rs-spellings')));
@@ -362,6 +413,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('rs-check-words')));
     await tester.tap(find.byKey(const ValueKey('rs-check-words')));
     await tester.ensureVisible(find.byKey(const ValueKey('rs-no-client')));
+    await _ensureFormat(tester);
     await tester.tap(find.byKey(const ValueKey('rs-no-client')));
     await tester.pump();
     await tester.ensureVisible(find.byKey(const ValueKey('rs-make')));
@@ -407,6 +459,7 @@ void main() {
     expect(find.text('2 lines read'), findsOneWidget);
     expect(find.textContaining('up to 1 minute, max 600.0 MB'), findsOneWidget, reason: 'owner: 1 minute');
     await tester.ensureVisible(find.byKey(const ValueKey('rs-no-client')));
+    await _ensureFormat(tester);
     await tester.tap(find.byKey(const ValueKey('rs-no-client')));
     await tester.pump();
     await tester.ensureVisible(find.byKey(const ValueKey('rs-make')));
@@ -479,6 +532,7 @@ void main() {
     final path = await tester.runAsync(_video);
     await tester.pumpWidget(_app(fake, path!));
     await tester.pumpAndSettle();
+    await _ensureFormat(tester);
     await tester.tap(find.byKey(const ValueKey('rs-no-client')));
     await tester.pump();
     await tester.ensureVisible(find.byKey(const ValueKey('rs-make')));
@@ -533,6 +587,7 @@ void main() {
     final path = await tester.runAsync(_video);
     await tester.pumpWidget(_app(fake, path!));
     await tester.pumpAndSettle();
+    await _ensureFormat(tester);
     await tester.tap(find.byKey(const ValueKey('rs-no-client')));
     await tester.pump();
     await tester.ensureVisible(find.byKey(const ValueKey('rs-make')));

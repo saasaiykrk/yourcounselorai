@@ -355,8 +355,15 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
           ],
         ),
         const _Step(null, 'Look'),
+        Text(
+          _format == 'stage'
+              ? 'Real frames from a finished reel in each look. Swipe to see all 11.'
+              : 'Three real moments from a finished reel in each look. Swipe to see all 11.',
+          style: AppText.caption,
+        ),
+        const SizedBox(height: 6),
         SizedBox(
-          height: 262,
+          height: 250,
           child: ListView.separated(
             key: const ValueKey('rs-vibes'),
             scrollDirection: Axis.horizontal,
@@ -364,6 +371,7 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
             separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (_, i) => _VibeCard(
               vibe: reelVibes[i],
+              format: _format,
               selected: _o.preset == reelVibes[i].key,
               onTap: _busy ? null : () => setState(() => _o = _o.copyWith(preset: reelVibes[i].key)),
             ),
@@ -376,7 +384,7 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 8,
           crossAxisSpacing: 8,
-          childAspectRatio: 1.25,
+          childAspectRatio: 1.0,
           children: [
             for (final e in reelCaptionStyles.entries)
               _CaptionTile(
@@ -731,69 +739,88 @@ class _Step extends StatelessWidget {
 }
 
 class _VibeCard extends StatelessWidget {
-  const _VibeCard({required this.vibe, required this.selected, required this.onTap});
+  const _VibeCard({required this.vibe, required this.format, required this.selected, required this.onTap});
 
   final ReelVibe vibe;
+  final String? format;
   final bool selected;
   final VoidCallback? onTap;
 
-  @override
-  Widget build(BuildContext context) => InkWell(
-    key: ValueKey('rs-vibe-${vibe.key}'),
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(14),
-    child: SizedBox(
-      width: 124,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Stack(
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: selected ? AppColors.deepPurple : Colors.transparent, width: 3),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(11),
-                  child: Image.asset(
-                    vibe.picture,
-                    width: 118,
-                    height: 210,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(width: 118, height: 210, color: AppColors.surface),
-                  ),
-                ),
-              ),
-              if (vibe.suggested)
-                Positioned(
-                  left: 8,
-                  top: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: AppColors.deepPurple, borderRadius: BorderRadius.circular(8)),
-                    child: Text('Suggested', style: AppText.caption.copyWith(color: Colors.white)),
-                  ),
-                ),
-              if (selected)
-                const Positioned(
-                  right: 8,
-                  top: 8,
-                  child: CircleAvatar(
-                    radius: 11,
-                    backgroundColor: AppColors.deepPurple,
-                    child: Icon(Icons.check, size: 15, color: Colors.white),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(vibe.label, style: AppText.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-          Text(vibe.blurb, style: AppText.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ],
-      ),
-    ),
+  static const _h = 196.0;
+
+  Widget _pic(String path, double w) => Image.asset(
+    path,
+    width: w,
+    height: _h,
+    fit: BoxFit.cover,
+    errorBuilder: (_, _, _) => Container(width: w, height: _h, color: AppColors.surface),
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final pics = vibe.pictures(format);
+    // Full screen shows three real moments of the reel (opening question, a caption, an icon scene); half and
+    // half shows one, since its coloured panel already tells the looks apart.
+    final w = pics.length == 1 ? 110.0 : 110.0 * pics.length + 2.0 * (pics.length - 1);
+    return InkWell(
+      key: ValueKey('rs-vibe-${vibe.key}'),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: SizedBox(
+        width: w + 6,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: selected ? AppColors.deepPurple : Colors.transparent, width: 3),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(11),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var k = 0; k < pics.length; k++) ...[
+                          if (k > 0) const SizedBox(width: 2),
+                          _pic(pics[k], 110),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                if (vibe.suggested)
+                  Positioned(
+                    left: 8,
+                    top: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(color: AppColors.deepPurple, borderRadius: BorderRadius.circular(8)),
+                      child: Text('Suggested', style: AppText.caption.copyWith(color: Colors.white)),
+                    ),
+                  ),
+                if (selected)
+                  const Positioned(
+                    right: 8,
+                    top: 8,
+                    child: CircleAvatar(
+                      radius: 11,
+                      backgroundColor: AppColors.deepPurple,
+                      child: Icon(Icons.check, size: 15, color: Colors.white),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(vibe.label, style: AppText.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(vibe.blurb, style: AppText.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _Tile extends StatelessWidget {
@@ -826,7 +853,7 @@ class _Tile extends StatelessWidget {
   );
 }
 
-/// A format choice with a small drawing of how the reel is laid out.
+/// A format choice with a real frame of a reel in that format.
 class _FormatTile extends StatelessWidget {
   const _FormatTile({
     super.key,
@@ -843,56 +870,22 @@ class _FormatTile extends StatelessWidget {
   final bool selected;
   final VoidCallback? onTap;
 
-  Widget _bar(double w) => Container(
-    width: w,
-    height: 4,
-    margin: const EdgeInsets.only(top: 3),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(2)),
+  Widget _phone() => Container(
+    width: 60,
+    height: 106,
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(8)),
+    alignment: Alignment.center,
+    // A real frame of a finished reel in this format (make_style_previews.py). "As recorded" keeps a wide video
+    // wide, so it sits in the middle of the phone.
+    child: Image.asset(
+      'assets/reel_previews/format_$kind.jpg',
+      width: 60,
+      height: kind == 'original' ? null : 106,
+      fit: kind == 'original' ? BoxFit.fitWidth : BoxFit.cover,
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    ),
   );
-
-  Widget _phone() {
-    const person = Icon(Icons.person_rounded, color: Colors.white70, size: 26);
-    final inner = switch (kind) {
-      'stage' => Column(
-        children: [
-          const SizedBox(height: 6),
-          Container(
-            width: 36,
-            height: 30,
-            decoration: BoxDecoration(color: AppColors.royalPurple, borderRadius: BorderRadius.circular(6)),
-            child: const Icon(Icons.person_rounded, color: Colors.white70, size: 20),
-          ),
-          const SizedBox(height: 6),
-          _bar(30),
-          _bar(24),
-          _bar(28),
-        ],
-      ),
-      'original' => Center(
-        child: Container(
-          width: 44,
-          height: 25,
-          color: AppColors.royalPurple,
-          child: const Icon(Icons.person_rounded, color: Colors.white70, size: 18),
-        ),
-      ),
-      _ => Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(color: AppColors.royalPurple),
-          person,
-          Positioned(bottom: 10, child: Column(children: [_bar(30), _bar(22)])),
-        ],
-      ),
-    };
-    return Container(
-      width: 50,
-      height: 88,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(8)),
-      child: inner,
-    );
-  }
 
   @override
   Widget build(BuildContext context) => InkWell(
@@ -917,7 +910,7 @@ class _FormatTile extends StatelessWidget {
   );
 }
 
-/// A caption style tile: "One small step" drawn roughly as that style looks in the reel.
+/// A caption style tile: a real frame of that style in a finished reel.
 class _CaptionTile extends StatelessWidget {
   const _CaptionTile({
     super.key,
@@ -933,54 +926,6 @@ class _CaptionTile extends StatelessWidget {
   final bool selected;
   final String? note;
   final VoidCallback? onTap;
-
-  Widget _sample() {
-    const base = TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13, height: 1.1);
-    const hi = Color(0xFFFFD84D);
-    Widget box(String t, Color bg, {Color fg = Colors.white}) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-      color: bg,
-      child: Text(t, style: base.copyWith(color: fg, fontSize: 11)),
-    );
-    return switch (style) {
-      'bold' => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          box('ONE', Colors.black),
-          box('SMALL', hi, fg: Colors.black),
-          box('STEP', Colors.black),
-        ],
-      ),
-      'one_word' => Text('SMALL', style: base.copyWith(fontSize: 18, color: hi)),
-      'subtitle' => box('One small step', Colors.black54),
-      'calm' => Text(
-        'One small step',
-        style: base.copyWith(fontWeight: FontWeight.w500, fontStyle: FontStyle.italic, fontSize: 12),
-      ),
-      'clean' => Text(
-        'One small step',
-        style: base.copyWith(
-          shadows: const [
-            Shadow(blurRadius: 2),
-            Shadow(blurRadius: 2, offset: Offset(1, 1)),
-          ],
-        ),
-      ),
-      _ => Text.rich(
-        TextSpan(
-          style: base,
-          children: const [
-            TextSpan(text: 'One '),
-            TextSpan(
-              text: 'small',
-              style: TextStyle(color: hi),
-            ),
-            TextSpan(text: ' step'),
-          ],
-        ),
-      ),
-    };
-  }
 
   @override
   Widget build(BuildContext context) => InkWell(
@@ -998,19 +943,25 @@ class _CaptionTile extends StatelessWidget {
           children: [
             Container(
               color: const Color(0xFF2E2A3F),
-              padding: const EdgeInsets.all(6),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  // A real frame of the caption in a finished reel (make_style_previews.py).
                   Expanded(
-                    child: Center(child: FittedBox(child: _sample())),
+                    child: Image.asset(
+                      'assets/reel_previews/caption_$style.jpg',
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
                   ),
+                  const SizedBox(height: 2),
                   Text(
                     selected ? '$label · Selected' : label,
                     style: AppText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
                   ),
                   if (note != null)
                     Text(note!, style: AppText.caption.copyWith(color: Colors.white70, fontSize: 9), maxLines: 1),
+                  const SizedBox(height: 3),
                 ],
               ),
             ),
