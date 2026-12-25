@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from . import core, crisis
+from . import core, crisis, languages
 
 LENGTHS = (30, 50)                # seconds (kit: 30-50)
 DAILY_LIMIT = 20                  # generations per counsellor per day, until plan limits (P1-14)
@@ -22,7 +22,8 @@ def generation_inputs(topic, *, hook_family: str, language: str, length_seconds:
                       taken_keywords: list[str]) -> dict:
     families = {f["id"]: f for f in core.data("hook-families")["families"]}
     return {"topic": topic.view(), "hook_family": hook_family, "hook_family_guide": families[hook_family],
-            "language": language, "length_seconds": length_seconds, "personal_line": personal_line or None,
+            "language": language, "language_name": languages.NAMES.get(language, language),
+            "length_seconds": length_seconds, "personal_line": personal_line or None,
             "taken_keywords": taken_keywords, **core.crisis_inputs(language, topic.sensitive)}
 
 
@@ -35,7 +36,10 @@ def guard_fields(s: dict) -> dict:
             "on_screen": "\n".join([s.get("label", ""), *(b.get("onscreen", "") for b in s.get("beats") or [])]),
             "caption": "\n".join([cap.get("first_line", ""), cap.get("body", ""), " ".join(cap.get("hashtags") or [])]),
             "end_card": s.get("end_card", ""), "pinned_comment": s.get("pinned_comment", ""),
-            "dm_reply": s.get("dm_reply", ""), "title": s.get("title", "")}
+            "dm_reply": s.get("dm_reply", ""), "title": s.get("title", ""),
+            # Languages beyond en/hi/hinglish: the guard's phrase lists read the English meaning too.
+            **({"meaning_en": s["meaning_en"]} if isinstance(s.get("meaning_en"), str) and s["meaning_en"].strip()
+               else {})}
 
 
 def extra_problems(s: dict, topic, taken_keywords: list[str], hook_family: str, language: str) -> list[str]:
@@ -49,6 +53,12 @@ def extra_problems(s: dict, topic, taken_keywords: list[str], hook_family: str, 
         out.append(f"The keyword {s.get('keyword')} is already used by this counsellor; choose another.")
     if s.get("hook_family") != hook_family or s.get("language") != language:
         out.append(f"Use hook_family {hook_family} and language {language}.")
+    if languages.is_extra(language):
+        spoken = len(guard_fields({**s, "meaning_en": ""})["spoken"].split())
+        meaning = len(str(s.get("meaning_en") or "").split())
+        if meaning < max(20, spoken // 2):
+            out.append("Add meaning_en: the English meaning of every hook, spoken line, on-screen text and caption, "
+                       "in order (it is checked for safety).")
     kw = s.get("keyword") or ""
     first = (s.get("caption") or {}).get("first_line", "")
     if kw and kw not in first:
@@ -123,6 +133,12 @@ def apply_edits(stored: dict, edits: dict) -> dict:
     return s
 
 
+def spoken_changed(old: dict, new: dict) -> bool:
+    """True when the counsellor changed any words the English meaning describes."""
+    keep = lambda s: {k: v for k, v in guard_fields(s).items() if k != "meaning_en"}  # noqa: E731
+    return keep(old) != keep(new)
+
+
 def edited_text(s: dict) -> str:
     """Everything a counsellor can type into, for the identifier cleaner."""
     return "\n".join(v for v in guard_fields(s).values() if v)
@@ -149,9 +165,9 @@ def is_own(row: dict) -> bool:
 
 
 def own_language(text: str, asked: str | None) -> str:
-    if asked in ("en", "hi", "hinglish"):
+    if asked in languages.ALL:
         return asked
-    return "hi" if re.search(r"[\u0900-\u097F]", text) else "en"
+    return languages.detect(text)
 
 
 def own_keyword(asked: str | None, taken: list[str]) -> tuple[str, bool]:

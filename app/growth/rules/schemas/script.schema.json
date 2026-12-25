@@ -35,7 +35,20 @@
    "enum": [
     "en",
     "hi",
-    "hinglish"
+    "hinglish",
+    "mr",
+    "gu",
+    "bn",
+    "ta",
+    "te",
+    "kn",
+    "ml",
+    "pa",
+    "ur",
+    "or",
+    "de",
+    "fr",
+    "ar"
    ]
   },
   "title": {
@@ -173,6 +186,10 @@
    "type": "integer",
    "minimum": 15,
    "maximum": 90
+  },
+  "meaning_en": {
+   "type": "string",
+   "description": "For languages other than en, hi and hinglish: the English meaning of every spoken line, hook, on-screen text and caption, in order (checked by the Ethics Guard)."
   }
  }
 }

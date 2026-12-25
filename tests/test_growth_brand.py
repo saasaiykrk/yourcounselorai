@@ -36,7 +36,7 @@ class FieldTests(unittest.TestCase):
 
     def test_problems_are_all_reported(self):
         with self.assertRaises(brand.BrandKitError) as e:
-            brand.clean({"specialties": ["astrology"], "languages": ["fr"], "colour_primary": "purple",
+            brand.clean({"specialties": ["astrology"], "languages": ["klingon"], "colour_primary": "purple",
                          "whatsapp": "123", "tone": "angry", "website_url": "http://x.in", "nickname": "M"}, phone)
         self.assertEqual(len(e.exception.problems), 7)
 

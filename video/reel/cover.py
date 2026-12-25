@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from .captions import DEVANAGARI, _bgr
+from .captions import _bgr, visual_order
 from .graphics import contrast
 from .media import run, tool
 from .render import FONTS, _escape_filter_path
@@ -126,13 +126,12 @@ def fill(img, w: int, h: int, face=None, face_x: float = 0.5, face_y: float = 0.
 
 
 def _ass_text(text: str) -> str:
-    return " ".join(text.replace("\\", "/").replace("{", "(").replace("}", ")").split())
+    return visual_order(" ".join(text.replace("\\", "/").replace("{", "(").replace("}", ")").split()))
 
 
 def _font(v: Vibe, text: str) -> str:
-    if DEVANAGARI.search(text):
-        return "Noto Sans Devanagari"
-    return HEAVY.get(v.font, v.font)
+    from .scriptfont import font_for
+    return font_for(text) or HEAVY.get(v.font, v.font)
 
 
 def _draw_text(img_path: Path, out: Path, size: tuple[int, int], lines: list[tuple[str, str]]) -> Path:

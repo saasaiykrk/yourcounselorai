@@ -18,7 +18,7 @@ Every route needs a complete Brand Kit (brand_kit_required) and Growth Studio sw
 import dataclasses
 import uuid
 
-from . import core, guard, scripts, topics as topic_bank
+from . import core, guard, languages, scripts, topics as topic_bank
 
 PARTS = {"hooks": "Write 3 new hook options; keep every other field exactly as in previous_output.",
          "caption": "Write a new caption, pinned comment and DM reply; keep every other field as in previous_output.",
@@ -145,8 +145,8 @@ def install(app, store, ai, brand_kit_required, credits=None):
         t = topic_for(c, body.topic_id)
         kit = c["brand_kit"]
         # Owner, 25 Dec 2026: the Brand Kit language is only the default; any language of the topic can be chosen.
-        if body.language not in t.languages:
-            raise HTTPException(422, {"error": "invalid", "message": "Choose English, Hindi or Hinglish."})
+        if not topic_bank.writable(t, body.language):
+            raise HTTPException(422, {"error": "invalid", "message": "Choose one of the languages in the list."})
         hook = body.hook_family or t.hook_families[0]
         if hook not in t.hook_families:
             raise HTTPException(422, {"error": "invalid", "message": "That hook style isn't used for this topic."})
@@ -191,6 +191,9 @@ def install(app, store, ai, brand_kit_required, credits=None):
         if scripts.is_own(row):
             raise HTTPException(422, {"error": "invalid", "message": "Change your own script by pasting it again."})
         new = scripts.apply_edits(row["script"], body.script)
+        edited_extra = languages.is_extra(row["language"]) and scripts.spoken_changed(row["script"], new)
+        if edited_extra:            # the English meaning no longer matches the counsellor's words
+            new.pop("meaning_en", None)
         problems = core.validate(new, core.schema("script"))
         if problems:
             raise HTTPException(422, {"error": "invalid", "message": "Some parts are too long or empty.",
@@ -202,6 +205,11 @@ def install(app, store, ai, brand_kit_required, credits=None):
         t = topic_bank.bank().get(row["topic_id"])
         checked = guard.check("script", scripts.guard_fields(new), sensitive=bool(t and t.sensitive),
                               hook_family=row["hook_family"], language=row["language"], brand=c["brand_kit"])
+        if edited_extra or (languages.is_extra(row["language"]) and not row["script"].get("meaning_en")):
+            checked.warnings.append(guard.Finding(
+                "language.unchecked", "warn", "spoken",
+                f"Your edits in {languages.NAMES[row['language']]} can't be checked automatically.",
+                "Read it once more: no client details, no promises or cure claims, no diagnosis."))
         store.log_guard(c["id"], "script", [(f.rule, "blocked") for f in checked.blocks] +
                         [(f.rule, "warned") for f in checked.warnings], checked.rules_version)
         return view(store.update_script(c["id"], sid, {"script": new, "guard": checked.to_json()}))

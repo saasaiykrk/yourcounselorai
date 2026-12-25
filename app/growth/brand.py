@@ -25,7 +25,7 @@ SPECIALTIES: dict[str, str] = {
     "workplace": "Workplace & corporate (EAP)",
     "addiction": "Addiction & recovery",
 }
-LANGUAGES = {"en": "English", "hi": "Hindi", "hinglish": "Hinglish"}
+from .languages import NAMES as LANGUAGES  # 16 languages (owner, 25 Dec 2026); see languages.py
 TONES = {"warm": "Warm", "professional": "Professional", "casual": "Friendly-casual"}
 
 # Six calm presets (primary, accent); every primary carries white text at WCAG AA (4.5:1) or better.
