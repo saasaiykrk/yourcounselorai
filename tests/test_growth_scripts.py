@@ -138,9 +138,17 @@ class ScriptApiTests(unittest.TestCase):
 
     def test_bad_choices(self):
         self.confirm()
-        self.assertEqual(self.create(language="hi").status_code, 422, "not in my Brand Kit")
+        self.assertEqual(self.create(language="ta").status_code, 422, "not a language the topic is written in")
         self.assertEqual(self.create(hook_family="dancing").status_code, 422)
         self.assertEqual(self.create(length_seconds=90).status_code, 422)
+
+    def test_any_topic_language_even_if_not_in_my_brand_kit(self):
+        """Owner, 25 Dec 2026: the Brand Kit language is the default, not a limit (this kit is English + Hinglish)."""
+        self.confirm()
+        self.answers({**make_script(), "language": "hi"}, api_score(9))
+        r = self.create(language="hi")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["language"], "hi")
 
     def test_write_edit_guard_and_approve(self):
         self.confirm()
