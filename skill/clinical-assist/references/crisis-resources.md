@@ -23,8 +23,8 @@ Give the numbers above as written. Add "(numbers verified to [last check date]; 
 
 ## Other countries (Growth Studio content of counsellors outside India)
 Added 2026-12-25 at the owner's request, so a counsellor's reels, captions and guides show their own country's
-crisis line instead of Tele-MANAS. Not used by the clinical assistant (India only). **Not live until a clinician has checked every row and added the
-`clinician-reviewed` label** (ideally with a test call). India above stays the default and is unchanged. Each row
+crisis line instead of Tele-MANAS. Not used by the clinical assistant (India only). **Reviewed by a clinician on 2026-12-25** (owner's confirmation);
+goes live when the PR carries the `clinician-reviewed` label. India above stays the default and is unchanged. Each row
 was taken from the service's or government's public information on 2026-12-25 (desk check, no live call).
 Bahrain, Kuwait and Oman: public sources disagree on a national mental-health line, so only the emergency number
 is listed until one is confirmed on the ministry's own site.
@@ -59,4 +59,5 @@ Government announcement of a merger, renumbering or discontinuation · a user or
 | Date | Reviewer | Method | Changes |
 |---|---|---|---|
 | 2026-09-24 | Assistant (draft) | Desk check, secondary sources | CHILDLINE renamed Child Helpline 1098; KIRAN removed (merged into Tele-MANAS); register created |
-| 2026-12-25 | Assistant (draft) | Desk check, public sources | "Other countries" table added (13 countries) for counsellors outside India; needs clinician check |
+| 2026-12-25 | Assistant (draft) | Desk check, public sources | "Other countries" table added (13 countries) for counsellors outside India |
+| 2026-12-25 | Clinician (reviewed; owner's confirmation) | Review of the "Other countries" table | Approved |

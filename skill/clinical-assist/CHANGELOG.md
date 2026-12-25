@@ -2,8 +2,8 @@
 
 ## v2.3.1 — 2026-12-25
 **Owner:** Clinical Safety Officer, Fabeminds Counselling Services (*name to be assigned*)
-**Status:** draft — needs clinician review (`clinician-reviewed` label); please check every number (ideally a
-test call) before adding the label.
+**Status:** reviewed by a clinician on 2026-12-25 (owner's confirmation); needs the `clinician-reviewed` label to
+merge.
 
 **Why:** the owner asked for other countries' crisis lines, so counsellors outside India (and reels in German,
 French or Arabic) show a line that works where their audience lives.
