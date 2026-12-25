@@ -95,13 +95,13 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
     final kit = ref.watch(brandKitProvider).value;
     final mine = kit?.list('languages') ?? const <String>[];
     final topicLanguages = widget.topic.languages.isEmpty ? const ['en'] : widget.topic.languages;
-    // The Brand Kit's languages this topic can be written in (the kit is complete here, so it lists at least one).
-    final languages = mine.isEmpty
-        ? topicLanguages
-        : [
-            for (final l in mine)
-              if (topicLanguages.contains(l)) l,
-          ];
+    // Owner, 25 Dec 2026: every language the topic can be written in, the Brand Kit's own first (the default).
+    final languages = [
+      for (final l in mine)
+        if (topicLanguages.contains(l)) l,
+      for (final l in topicLanguages)
+        if (!mine.contains(l)) l,
+    ];
     final t = widget.topic;
     return Scaffold(
       appBar: AppBar(title: const Text('Write a reel script')),
@@ -111,6 +111,11 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
           Text(t.title, style: AppText.sectionTitle),
           const SizedBox(height: 14),
           const Text('Language', style: AppText.label),
+          const SizedBox(height: 2),
+          const Text(
+            "Your Brand Kit's language is chosen first. You can pick another one for this script.",
+            style: AppText.caption,
+          ),
           const SizedBox(height: 6),
           Wrap(
             spacing: 8,

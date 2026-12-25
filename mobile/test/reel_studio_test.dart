@@ -253,6 +253,21 @@ void main() {
     expect((fake.created!.shape, fake.created!.layout), ('9:16', 'stage'));
   });
 
+  testWidgets('captions can show every word or key words only', (tester) async {
+    _tall(tester);
+    final fake = FakeReels();
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(fake, path!));
+    await tester.pumpAndSettle();
+    expect(const ReelOptions().toJson().containsKey('caption_words'), isFalse, reason: 'every word by default');
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-words-key')));
+    await tester.tap(find.byKey(const ValueKey('rs-words-key')));
+    await tester.pump();
+    expect(find.textContaining('Only the keywords show'), findsOneWidget);
+    await _toResult(tester);
+    expect(fake.created!.toJson()['caption_words'], 'key');
+  });
+
   testWidgets('"As recorded" keeps the video\'s shape in full view', (tester) async {
     _tall(tester);
     final fake = FakeReels();

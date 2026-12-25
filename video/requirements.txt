@@ -1,6 +1,7 @@
 # AI Reel Studio engine. Free, open-source only (see video/docs/REPOSITORY_EVALUATION.md).
 # System tools: ffmpeg/ffprobe (apt).
 faster-whisper==1.2.1   # MIT; Whisper weights MIT
+av>=12,<19              # BSD; faster-whisper 1.2.1 passes metadata_errors, which av 19 refuses (all captions would break)
 requests>=2.31          # model download helper
 google-cloud-storage>=2.18,<4   # Apache-2.0; private bucket + signed URLs (not yet run against a real bucket)
 opencv-python-headless==4.10.0.84   # Apache-2.0; face position, sharpness, brightness (bundled face model, no download)

@@ -75,7 +75,7 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
                               guard=guard, music=opts.get("music", "auto"),
                               music_level=opts.get("music_level", "medium"), max_seconds=_limit(opts),
                               framing=opts.get("framing", "auto"), layout=opts.get("layout", "auto"),
-                              style=opts.get("caption_style") or None,
+                              style=opts.get("caption_style") or None, caption_words=opts.get("caption_words", "all"),
                               custom_colours=bool(opts.get("custom_colours")), notes=opts.get("notes") or "",
                               studio_voice=opts.get("studio_voice", True), edit_list=opts.get("edit_list"),
                               allowed_numbers=_crisis_numbers() if opts.get("edit_list") else None)

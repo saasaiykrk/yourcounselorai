@@ -58,6 +58,37 @@ def extra_problems(s: dict, topic, taken_keywords: list[str], hook_family: str, 
     return out
 
 
+_DASH = re.compile(r"\s*[–—]\s*|\s+-\s+")          # en/em dash, or a hyphen with spaces round it
+_SEMI = re.compile(r"\s*;\s*(\w?)")
+_COLON = re.compile(r"(?<!\d):\s+")                   # "Tip: breathe", not "10:30"
+
+
+def _say(text: str) -> str:
+    """One spoken line without the written punctuation that sounds robotic when read aloud."""
+    t = _DASH.sub(", ", text)
+    t = _SEMI.sub(lambda m: ". " + m.group(1).upper(), t)
+    t = _COLON.sub(", ", t)
+    t = re.sub(r"\s*,(\s*,)+", ",", t)                # no doubled commas
+    t = re.sub(r"([.?!।])\s*,\s*", r"\1 ", t)          # no comma straight after a full stop
+    t = re.sub(r"^\s*,\s*", "", t)
+    t = re.sub(r"\s*,\s*$", "", t)
+    return re.sub(r"[ \t]{2,}", " ", t).strip()
+
+
+def speakable(s: dict) -> dict:
+    """Owner, 25 December 2026: a generated script's spoken lines, made sayable by plain code: no dashes, semicolons
+    or label colons left for the teleprompter (the skill asks for this too; this is the safety net). Words are
+    never changed, so the Ethics Guard's check still holds. Not used on a counsellor's own pasted script."""
+    out = {**s}
+    if isinstance(s.get("hooks"), list):
+        out["hooks"] = [_say(h) if isinstance(h, str) else h for h in s["hooks"]]
+    for key in ("beats", "points"):
+        if isinstance(s.get(key), list):
+            out[key] = [{**x, "spoken": _say(x["spoken"])} if isinstance(x, dict) and isinstance(x.get("spoken"), str)
+                        else x for x in s[key]]
+    return out
+
+
 def words_per_second(language: str) -> float:
     return 2.0 if language == "hi" else 2.3
 

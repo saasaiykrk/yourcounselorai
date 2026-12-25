@@ -90,7 +90,7 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
         music_level: str = "medium", max_seconds: float = MAX_SECONDS,
         logo: Path | None = None, keep_colour: bool = False, framing: str = "auto", layout: str = "auto",
         custom_colours: bool = False, notes: str = "", studio_voice: bool = True,
-        edit_list: str | None = None, allowed_numbers: set[str] | None = None) -> dict:
+        edit_list: str | None = None, allowed_numbers: set[str] | None = None, caption_words: str = "all") -> dict:
     """One reel. mode "edited" trims pauses, fillers and retakes; "full" keeps every second (captions and small
     graphics only). `shape`: 9:16, 16:9, 1:1, 4:5 or "original"/None (keep the source's shape).
     `preset`: a vibe (vibes.py) or an older style name. `layout`: auto (the vibe's), stage or full; stage needs a
@@ -196,7 +196,7 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
     ass_path = job / "captions.ass"
     ass_path.write_text(captions.ass(
         edl, cap, size=(out.w, out.h), caption_y=z.caption_y,
-        captions_top=z.captions_top, emphasis=editing.emphasis,
+        captions_top=z.captions_top, emphasis=editing.emphasis, key_only=caption_words == "key", key_topic=editing.topic,
         extra_styles=gfx_styles(b, scale) + scene_kit.scene_styles(vibe, scale), extra_events=events),
         encoding="utf-8")
     stage_bg = stage_mask = None

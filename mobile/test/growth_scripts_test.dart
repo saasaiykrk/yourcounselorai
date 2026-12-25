@@ -15,6 +15,7 @@ class _Repo extends PreviewGrowthRepository {
   bool refuseLine = false;
   bool blocked = false;
   Map<String, dynamic>? lastEdits;
+  String? lastLanguage;
 
   @override
   Future<GrowthScript> createScript({
@@ -24,6 +25,7 @@ class _Repo extends PreviewGrowthRepository {
     String? personalLine,
     int lengthSeconds = 40,
   }) async {
+    lastLanguage = language;
     if (refuseLine) throw const IdentifiersDetected(['PHONE']);
     final s = await super.createScript(topicId: topicId, language: language, hookFamily: hookFamily);
     if (!blocked) return s;
@@ -98,6 +100,21 @@ Future<void> _write(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('every language is offered; the Brand Kit one is the default', (tester) async {
+    final repo = await _pump(tester);
+    for (final l in ['en', 'hi', 'hinglish']) {
+      expect(find.byKey(ValueKey('script-lang-$l')), findsOneWidget);
+    }
+    final chips = tester
+        .widgetList<ChoiceChip>(find.byType(ChoiceChip))
+        .where((c) => c.key.toString().contains('lang'));
+    expect(chips.where((c) => c.selected).length, 1, reason: 'one language is chosen to start with');
+    await tester.tap(find.byKey(const ValueKey('script-lang-hi')));
+    await tester.pumpAndSettle();
+    await _write(tester);
+    expect(repo.lastLanguage, 'hi');
+  });
+
   testWidgets('write, edit, approve', (tester) async {
     final repo = await _pump(tester);
     expect(find.byKey(const ValueKey('script-hook-retention')), findsOneWidget);

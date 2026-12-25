@@ -65,6 +65,7 @@ class ReelOptions {
     this.script,
     this.language,
     this.captionStyle,
+    this.captionWords = 'all',
     this.layout = 'auto',
     this.customColours = false,
     this.studioVoice = true,
@@ -95,6 +96,9 @@ class ReelOptions {
 
   /// One of [reelCaptionStyles], or null for the vibe's own.
   final String? captionStyle;
+
+  /// 'all' (every word) or 'key' (key words only: the topic and important words, larger).
+  final String captionWords;
   final String layout;
   final bool customColours;
   final bool studioVoice;
@@ -121,6 +125,7 @@ class ReelOptions {
     bool? review,
     String? Function()? language,
     String? Function()? captionStyle,
+    String? captionWords,
     String? layout,
     bool? customColours,
     bool? studioVoice,
@@ -142,6 +147,7 @@ class ReelOptions {
     script: script,
     language: language != null ? language() : this.language,
     captionStyle: captionStyle != null ? captionStyle() : this.captionStyle,
+    captionWords: captionWords ?? this.captionWords,
     layout: layout ?? this.layout,
     customColours: customColours ?? this.customColours,
     studioVoice: studioVoice ?? this.studioVoice,
@@ -164,6 +170,7 @@ class ReelOptions {
     if (script != null && script!.trim().isNotEmpty) 'script': script!.trim(),
     if (language != null) 'language': language,
     if (captionStyle != null) 'caption_style': captionStyle,
+    if (captionWords != 'all') 'caption_words': captionWords,
     'layout': layout,
     'custom_colours': customColours,
     'studio_voice': studioVoice,

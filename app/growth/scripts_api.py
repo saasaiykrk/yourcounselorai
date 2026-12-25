@@ -135,6 +135,7 @@ def install(app, store, ai, brand_kit_required, credits=None):
                              extra_check=lambda s: scripts.extra_problems(s, t, taken, hook_family, language))
         except core.GrowthAIError as e:
             raise HTTPException(502, {"error": "generation_failed", "message": e.message})
+        gen.output = scripts.speakable(gen.output)       # owner, 25 Dec 2026: no dashes left to read aloud
         warnings = (gen.guard or {}).get("warnings") or []
         store.log_guard(c["id"], "script", [(w["rule"], "warned") for w in warnings], gen.rules_version)
         return gen
@@ -143,8 +144,9 @@ def install(app, store, ai, brand_kit_required, credits=None):
     def growth_script_create(body: ScriptIn, c: dict = Depends(brand_kit_required)):
         t = topic_for(c, body.topic_id)
         kit = c["brand_kit"]
-        if body.language not in t.languages or body.language not in (kit.get("languages") or []):
-            raise HTTPException(422, {"error": "invalid", "message": "Choose one of the languages in your Brand Kit."})
+        # Owner, 25 Dec 2026: the Brand Kit language is only the default; any language of the topic can be chosen.
+        if body.language not in t.languages:
+            raise HTTPException(422, {"error": "invalid", "message": "Choose English, Hindi or Hinglish."})
         hook = body.hook_family or t.hook_families[0]
         if hook not in t.hook_families:
             raise HTTPException(422, {"error": "invalid", "message": "That hook style isn't used for this topic."})

@@ -119,6 +119,7 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         shape: str = "original"                      # keep the recording's shape unless asked
         preset: str = "clean_explainer"             # a vibe (vibes.py) or one of the first six style names
         caption_style: str | None = None             # None: the vibe's own caption style
+        caption_words: str = "all"                   # all (every word) | key (key words only: topic, "success")
         layout: str = "auto"                         # auto (the vibe's) | stage | full
         custom_colours: bool = False                 # the Brand Kit's colours instead of the vibe's
         studio_voice: bool = True                    # clean up and polish the voice
@@ -183,7 +184,7 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         if o.language not in (None, *LANGUAGES) or o.end_card not in END_CARDS or (
                 o.handle and not HANDLE.match(o.handle)) or o.shape not in ("original", *SHAPES) or (
                 o.preset not in PRESETS and o.preset not in VIBES) or (
-                o.caption_style and o.caption_style not in CAPTION_STYLES) or o.layout not in LAYOUTS or o.intensity not in INTENSITIES or o.music not in MUSIC_CHOICES or o.music_level not in MUSIC_LEVELS or o.framing not in FRAMINGS or any(
+                o.caption_style and o.caption_style not in CAPTION_STYLES) or o.caption_words not in ("all", "key") or o.layout not in LAYOUTS or o.intensity not in INTENSITIES or o.music not in MUSIC_CHOICES or o.music_level not in MUSIC_LEVELS or o.framing not in FRAMINGS or any(
                 len(x) > 40 for x in o.spellings):
             raise HTTPException(422, "Please check the reel options.")
         if sum(_in_progress(j) for j in jobs.mine(c["id"])) >= MAX_ACTIVE:

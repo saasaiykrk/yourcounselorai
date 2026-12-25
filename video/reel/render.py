@@ -181,16 +181,25 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
          "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart",
          str(out)])
     # Final guarantee: measure the finished file; if it is off target, correct the audio only (video copied).
-    for _ in range(2):
-        got = loudness(out)
-        delta = TARGET_LUFS - got["lufs"]
-        if abs(delta) <= 0.4:
-            break
-        fixed = out.with_suffix(".fix.mp4")
-        run([ff, "-v", "error", "-y", "-i", str(out), "-map", "0:v", "-map", "0:a", "-c:v", "copy",
-             "-af", f"volume={delta:.2f}dB,{limiter}", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
-             "-movflags", "+faststart", str(fixed)])
-        fixed.replace(out)
+    # Each try starts again from the first render with the total correction so far: the limiter can hold a raise
+    # back (peaky music such as bells), so one or two steps were sometimes not enough (−15.2 LUFS seen in CI).
+    first = out.with_suffix(".first.mp4")
+    total = 0.0
+    try:
+        for _ in range(4):
+            delta = TARGET_LUFS - loudness(out)["lufs"]
+            if abs(delta) <= 0.4:
+                break
+            if not first.exists():
+                out.replace(first)
+            total = max(-20.0, min(20.0, total + delta))
+            fixed = out.with_suffix(".fix.mp4")
+            run([ff, "-v", "error", "-y", "-i", str(first), "-map", "0:v", "-map", "0:a", "-c:v", "copy",
+                 "-af", f"volume={total:.2f}dB,{limiter}", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+                 "-movflags", "+faststart", str(fixed)])
+            fixed.replace(out)
+    finally:
+        first.unlink(missing_ok=True)
     return {"voice_before": meas, "gain_db": round(gain, 2)}
 
 

@@ -91,6 +91,40 @@ void main() {
     });
   });
 
+  test('the teleprompter shows one sentence per line, a gap before each point and between parts', () {
+    GrowthScript script(List<String> spoken) => GrowthScript.fromJson({
+      ...previewScriptJson('s3', 'REL-001'),
+      'script': {
+        ...(previewScriptJson('s3', 'REL-001')['script'] as Map),
+        'beats': [
+          for (final t in spoken) {'beat': 'x', 'spoken': t},
+        ],
+      },
+    });
+    final en = prompterText(
+      script([
+        'Stop doubting yourself. It might be gaslighting.',
+        "Here are 4 signs. First, you say sorry all the time. Second, you feel confused. "
+            "And fourth, the most important one, is in my guide. Ask Dr. Mehta.",
+      ]),
+    );
+    expect(
+      en,
+      'Stop doubting yourself.\nIt might be gaslighting.\n\n'
+      'Here are 4 signs.\n\nFirst, you say sorry all the time.\n\nSecond, you feel confused.\n\n'
+      'And fourth, the most important one, is in my guide.\nAsk Dr. Mehta.',
+    );
+    final hi = prompterText(
+      script(['मैं आपको 4 संकेत बताऊँगी। पहला, आप माफ़ी माँगते हैं। दूसरा, आप उलझन में रहते हैं।']),
+    );
+    expect(hi, 'मैं आपको 4 संकेत बताऊँगी।\n\nपहला, आप माफ़ी माँगते हैं।\n\nदूसरा, आप उलझन में रहते हैं।');
+    final hinglish = prompterText(
+      script(['Main 4 cheezein bataungi. Pehli, ek time fix karo. Roz. Doosri, break lo.']),
+    );
+    expect(hinglish, 'Main 4 cheezein bataungi.\n\nPehli, ek time fix karo.\nRoz.\n\nDoosri, break lo.');
+    expect(prompterText(script(['It takes 2.5 hours.'])), 'It takes 2.5 hours.');
+  });
+
   test('the teleprompter reads the beats in order, and the share text is the caption', () {
     final s = GrowthScript.fromJson(previewScriptJson('s1', 'REL-001', status: 'approved'));
     final text = teleprompterText(s);

@@ -24,7 +24,7 @@ enum _Stage { loading, noScript, explain, denied, blocked, starting, ready, noCa
 
 class _TeleprompterScreenState extends ConsumerState<TeleprompterScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late final String _text = teleprompterText(widget.script);
+  late final String _text = prompterText(widget.script);
   PrompterController? _p;
   ReelRecorder? _rec;
   List<ReelCamera> _cams = const [];

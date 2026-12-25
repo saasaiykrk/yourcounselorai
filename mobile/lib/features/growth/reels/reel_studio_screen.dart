@@ -407,6 +407,28 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
             style: AppText.caption,
           ),
         ),
+        // Owner, 25 Dec 2026: captions for every word, or only the important ones (the topic, "success").
+        const SizedBox(height: 10),
+        const Text('Which words appear as captions?', style: AppText.label),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final c in const [('all', 'Full sentences'), ('key', 'Keywords only')])
+              ChoiceChip(
+                key: ValueKey('rs-words-${c.$1}'),
+                label: Text(c.$2),
+                selected: _o.captionWords == c.$1,
+                onSelected: _busy ? null : (_) => setState(() => _o = _o.copyWith(captionWords: c.$1)),
+              ),
+          ],
+        ),
+        Text(
+          _o.captionWords == 'key'
+              ? 'Only the keywords show, big: the topic word (for example "gaslighting") and the main word of each point.'
+              : 'Everything you say shows as captions, sentence by sentence.',
+          style: AppText.caption,
+        ),
         if (widget.script != null && !_long) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(
@@ -1138,6 +1160,15 @@ class _SpellingCheckState extends ConsumerState<_SpellingCheck> {
         const SizedBox(height: 14),
         if (lines == null)
           const Center(child: CircularProgressIndicator())
+        else if (lines.isEmpty)
+          // Owner, 25 Dec 2026: a reel was made with no captions when no words were heard. Say so plainly.
+          const AppCard(
+            key: ValueKey('rs-no-words'),
+            child: Text(
+              "We didn't hear any words in this video, so it would have no captions. Go back and check the sound, "
+              'or choose your caption language under More options, then try again.',
+            ),
+          )
         else
           for (final l in lines)
             Padding(
@@ -1184,7 +1215,7 @@ class _SpellingCheckState extends ConsumerState<_SpellingCheck> {
         const SizedBox(height: 12),
         FilledButton(
           key: const ValueKey('rs-words-ok'),
-          onPressed: _busy || lines == null ? null : _send,
+          onPressed: _busy || lines == null || lines.isEmpty ? null : _send,
           child: Text(
             _fixes.isEmpty && _editing == null ? 'All correct, go ahead' : 'Save my corrections and go ahead',
           ),
