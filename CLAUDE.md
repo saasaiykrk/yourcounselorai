@@ -35,6 +35,9 @@ Edit lists (24 December 2026): in AI Reel Studio a counsellor may give their own
 Plain code follows it (no AI, no tokens); helpline cards show only register numbers (rule 8).
 Video length (24 December 2026): counsellors' videos up to 1 minute (scripts are 1 minute); only admins edit up to 15
 minutes. The server sets the limit on each job; the app only shows it.
+Other countries (25 December 2026): counsellors outside India get their country's crisis line from
+`app/growth/rules/crisis-other-countries.md`, approved by the owner. India's numbers still come only from the clinical
+register (rule 8); the clinical assistant and clinical screens stay India-only.
 Topic banks (`app/growth/rules/topic-banks/`, 13 December 2026): each counsellor confirms a topic's 4 points before
 using it (a sensitive topic needs a second confirmation); an admin can hide any topic for everyone.
 

@@ -1,37 +1,18 @@
 """Crisis lines by the counsellor's country (owner, 25 December 2026). Stdlib only."""
-import pathlib
-import tempfile
 import unittest
 
 from app.growth import brand, crisis, guard
 
-OTHER = """
-## Other countries (Growth Studio content of counsellors outside India)
-| Country | Code | Emergency | Crisis line | Crisis number(s) | Hours | Source to verify |
-|---|---|---|---|---|---|---|
-| United Kingdom | GB | **999** | Samaritans | **116 123** | 24×7, free | samaritans.org |
-| Oman | OM | **9999** | — (emergency number only, see above) | — | — | moh.gov.om |
-
-## Annual review procedure (owner)
-"""
-
-
 class CountryTests(unittest.TestCase):
     def setUp(self):
-        self.real = crisis.REGISTER
-        text = self.real.read_text(encoding="utf-8")
-        tmp = pathlib.Path(tempfile.mkdtemp()) / "crisis-resources.md"
-        tmp.write_text(text.replace("## Annual review procedure (owner)\n", OTHER, 1), encoding="utf-8")
-        crisis.REGISTER = tmp
         self._clear()
 
     def tearDown(self):
-        crisis.REGISTER = self.real
         self._clear()
 
     @staticmethod
     def _clear():
-        for f in (crisis.numbers, crisis.other_countries, crisis.short_line):
+        for f in (crisis.numbers, crisis.other_countries, crisis.short_line):  # noqa
             f.cache_clear()
 
     def test_india_is_unchanged_and_the_default(self):
@@ -51,9 +32,15 @@ class CountryTests(unittest.TestCase):
         self.assertEqual(crisis.short_line("en", "OM"), "In crisis? Call 9999.")
         self.assertEqual(crisis.main_number("OM"), "9999")
 
-    def test_a_country_not_yet_in_the_register_shows_india(self):
-        self.assertIn("Tele-MANAS", crisis.short_line("en", "DE"))
-        self.assertEqual(crisis.country_code("DE"), "IN")
+    def test_a_country_not_listed_shows_india(self):
+        self.assertIn("Tele-MANAS", crisis.short_line("en", "Narnia"))
+        self.assertEqual(crisis.country_code("Narnia"), "IN")
+
+    def test_the_owner_approved_file_lists_every_country_and_india_register_is_untouched(self):
+        self.assertEqual(set(crisis.other_countries()), set(crisis.COUNTRIES) - {"IN"})
+        self.assertNotIn("Samaritans", crisis.REGISTER.read_text(encoding="utf-8"))
+        self.assertEqual(crisis.short_line("en", "FR"), "In crisis? Call the national suicide prevention line 3114 "
+                                                       "or 112.")
 
     def test_register_numbers_of_any_country_are_allowed_others_are_not(self):
         self.assertEqual(crisis.unknown_numbers("Call Samaritans 116 123 or 999 now"), [])

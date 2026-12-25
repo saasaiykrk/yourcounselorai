@@ -58,6 +58,6 @@ The counsellor's final "Approve" is the review step that makes "reviewed by" tru
 - Other country: "In crisis? Call {service} {line} or {emergency}."
 - Other country, emergency only: "In crisis? Call {emergency}."
 
-For a counsellor outside India (Brand Kit country; owner, 25 December 2026) the numbers come from the register's
-"Other countries" table, in English until translations are approved; a country not in the register shows India's
-line above.
+For a counsellor outside India (Brand Kit country; owner, 25 December 2026) the numbers come from
+`crisis-other-countries.md` (owner-approved), in English until translations are approved; a country not listed
+there shows India's line above.

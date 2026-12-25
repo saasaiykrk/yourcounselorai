@@ -1,5 +1,10 @@
 # growth-studio — change log
 
+## Crisis lines outside India — 25 December 2026
+Owner's decision: new `crisis-other-countries.md` (UK, USA, Canada, Australia, Singapore, Germany, France, UAE,
+Saudi Arabia, Qatar; Bahrain, Kuwait and Oman with the emergency number only). Growth content uses the counsellor's
+Brand Kit country; `ethics-guard.md` section 9 gains the "Other country" wording. India unchanged.
+
 ## script-engine 1.2, script-grader 1.2, 16 languages — 25 December 2026
 **Approved by:** the owner (Fabeminds): "at least 10-15 top languages… German, French and Arabic also".
 **Changed:** scripts can be written in Marathi, Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam, Punjabi, Urdu,

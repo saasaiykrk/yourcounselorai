@@ -12,6 +12,8 @@ from functools import lru_cache
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 REGISTER = ROOT / "skill" / "clinical-assist" / "references" / "crisis-resources.md"
+# Other countries (owner's decision, 25 December 2026; CLAUDE.md, Growth Studio): Growth content only.
+OTHER_COUNTRIES = ROOT / "app" / "growth" / "rules" / "crisis-other-countries.md"
 GUARD_RULES = pathlib.Path(__file__).resolve().parent / "rules" / "ethics-guard.md"
 
 # Which register row is which (matched on the service name; the numbers are taken from the row).
@@ -42,8 +44,8 @@ def numbers() -> dict[str, list[str]]:
     return rows
 
 
-# Countries a counsellor can choose (owner, 25 December 2026). Their numbers come only from the register's "Other
-# countries" table, once a clinician has added them; a country not (yet) in the register shows India's lines.
+# Countries a counsellor can choose (owner, 25 December 2026). Their numbers come only from OTHER_COUNTRIES (owner-
+# approved); a country not listed there shows India's lines.
 COUNTRIES = {"IN": "India", "GB": "United Kingdom", "US": "United States", "CA": "Canada", "AU": "Australia",
              "SG": "Singapore", "DE": "Germany", "FR": "France", "AE": "United Arab Emirates", "SA": "Saudi Arabia",
              "QA": "Qatar", "BH": "Bahrain", "KW": "Kuwait", "OM": "Oman"}
@@ -51,9 +53,11 @@ COUNTRIES = {"IN": "India", "GB": "United Kingdom", "US": "United States", "CA":
 
 @lru_cache(maxsize=1)
 def other_countries() -> dict[str, dict]:
-    """{"GB": {"emergency": ["999"], "service": "Samaritans", "line": ["116 123"]}, ...} from the register's "Other
-    countries" table. A row without a crisis number has line == [] (emergency number only)."""
-    text = REGISTER.read_text(encoding="utf-8")
+    """{"GB": {"emergency": ["999"], "service": "Samaritans", "line": ["116 123"]}, ...} from the "Other countries"
+    table of OTHER_COUNTRIES. A row without a crisis number has line == [] (emergency number only)."""
+    if not OTHER_COUNTRIES.exists():
+        return {}
+    text = OTHER_COUNTRIES.read_text(encoding="utf-8")
     if "## Other countries" not in text:
         return {}
     section = text.split("## Other countries", 1)[1].split("\n## ", 1)[0]

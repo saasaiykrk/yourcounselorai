@@ -198,6 +198,15 @@ def render(src: str | Path, m: Media, edl: EDL, captions_ass: Path | None, out: 
                  "-af", f"volume={total:.2f}dB,{limiter}", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
                  "-movflags", "+faststart", str(fixed)])
             fixed.replace(out)
+        else:
+            # Still short after 4 tries: the −3 dBFS limiter caps the raise on very peaky audio (−15.0 LUFS seen in
+            # CI). FFmpeg's loudness normaliser reaches −14 by gently compressing, with the true peak held at −1.5.
+            if abs(TARGET_LUFS - loudness(out)["lufs"]) > 0.4:
+                fixed = out.with_suffix(".fix.mp4")
+                run([ff, "-v", "error", "-y", "-i", str(out), "-map", "0:v", "-map", "0:a", "-c:v", "copy",
+                     "-af", f"loudnorm=I={TARGET_LUFS}:TP={TARGET_TP}:LRA={TARGET_LRA},aresample=48000",
+                     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(fixed)])
+                fixed.replace(out)
     finally:
         first.unlink(missing_ok=True)
     return {"voice_before": meas, "gain_db": round(gain, 2)}
