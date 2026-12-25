@@ -125,7 +125,8 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
             row = store.get_kit(c["id"])
             kit = brand.merge(row["kit"], changes)
             checked = guard.check("handout", {"next_step_panel": changes["guide_message"],
-                                              "disclaimer": crisis.disclaimer(kit.get("display_name") or "", "en")},
+                                              "disclaimer": crisis.disclaimer(kit.get("display_name") or "", "en",
+                                                                             kit.get("country"))},
                                   brand=kit)
             if checked.blocks:
                 raise HTTPException(422, {"error": "invalid", "problems": [checked.blocks[0].message],

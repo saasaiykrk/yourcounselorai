@@ -117,6 +117,25 @@
    "items": {
     "type": "string"
    }
+  },
+  "country": {
+   "enum": [
+    "IN",
+    "GB",
+    "US",
+    "CA",
+    "AU",
+    "SG",
+    "DE",
+    "FR",
+    "AE",
+    "SA",
+    "QA",
+    "BH",
+    "KW",
+    "OM"
+   ],
+   "description": "ISO country code; crisis lines for this country (India if unset)."
   }
  }
 }

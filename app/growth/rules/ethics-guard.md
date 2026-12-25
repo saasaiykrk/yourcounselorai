@@ -55,3 +55,9 @@ The counsellor's final "Approve" is the review step that makes "reviewed by" tru
 - English: "In crisis? Call Tele-MANAS {telemanas} (free, 24x7) or {emergency}."
 - Hindi: "संकट में हैं? Tele-MANAS {telemanas} (मुफ़्त, 24x7) या {emergency} पर कॉल करें।"
 - Hinglish: "Crisis mein hain? Tele-MANAS {telemanas} (free, 24x7) ya {emergency} par call karein."
+- Other country: "In crisis? Call {service} {line} or {emergency}."
+- Other country, emergency only: "In crisis? Call {emergency}."
+
+For a counsellor outside India (Brand Kit country; owner, 25 December 2026) the numbers come from
+`crisis-other-countries.md` (owner-approved), in English until translations are approved; a country not listed
+there shows India's line above.

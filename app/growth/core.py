@@ -337,6 +337,6 @@ class GrowthAI:
         return best
 
 
-def crisis_inputs(language: str, sensitive: bool) -> dict:
-    """What generators receive about the crisis line (only from the register)."""
-    return {"crisis_line": crisis.short_line(language)} if sensitive else {}
+def crisis_inputs(language: str, sensitive: bool, country: str | None = None) -> dict:
+    """What generators receive about the crisis line (only from the register; the counsellor's country)."""
+    return {"crisis_line": crisis.short_line(language, country)} if sensitive else {}

@@ -92,6 +92,7 @@ class _WizardState extends ConsumerState<_Wizard> {
   late final _neverSay = TextEditingController(text: widget.kit.list('never_say').join(', '));
   late List<String> _specialties = widget.kit.list('specialties');
   late List<String> _languages = widget.kit.list('languages');
+  late String _country = (widget.kit.fields['country'] as String?) ?? 'IN';
   late String? _tone = widget.kit.fields['tone'] as String?;
 
   // Free guides: branding, and the session offered in the booking box on every guide.
@@ -219,6 +220,7 @@ class _WizardState extends ConsumerState<_Wizard> {
       for (final f in ['display_name', 'qualification', 'registration_no', 'city']) f: _t(f),
       'specialties': _specialties,
       'languages': _languages,
+      'country': _country,
     },
     1 => {'colour_primary': _t('colour_primary'), 'colour_accent': _t('colour_accent')},
     2 => {
@@ -389,6 +391,23 @@ class _WizardState extends ConsumerState<_Wizard> {
     _need('languages'),
     const SizedBox(height: 16),
     _field('city', 'City', hint: 'Pune'),
+    const SizedBox(height: 16),
+    // Owner, 25 Dec 2026: crisis lines in reels, captions and guides follow the counsellor's country.
+    DropdownButtonFormField<String>(
+      key: const ValueKey('kit-country'),
+      initialValue: _options.countries.any((c) => c.id == _country) ? _country : 'IN',
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Country where you practise',
+        helperText: "Your reels, captions and guides show this country's crisis helpline.",
+        helperMaxLines: 2,
+      ),
+      items: [
+        for (final c in _options.countries)
+          DropdownMenuItem(value: c.id, key: ValueKey('kit-country-${c.id}'), child: Text(c.name)),
+      ],
+      onChanged: (v) => setState(() => _country = v ?? 'IN'),
+    ),
   ];
 
   List<Widget> _look() {
