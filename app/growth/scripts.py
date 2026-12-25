@@ -19,12 +19,12 @@ _EDITABLE_TEXT = ("title", "label", "retention_notes", "guide_name", "pinned_com
 
 
 def generation_inputs(topic, *, hook_family: str, language: str, length_seconds: int, personal_line: str | None,
-                      taken_keywords: list[str]) -> dict:
+                      taken_keywords: list[str], country: str | None = None) -> dict:
     families = {f["id"]: f for f in core.data("hook-families")["families"]}
     return {"topic": topic.view(), "hook_family": hook_family, "hook_family_guide": families[hook_family],
             "language": language, "language_name": languages.NAMES.get(language, language),
             "length_seconds": length_seconds, "personal_line": personal_line or None,
-            "taken_keywords": taken_keywords, **core.crisis_inputs(language, topic.sensitive)}
+            "taken_keywords": taken_keywords, **core.crisis_inputs(language, topic.sensitive, country)}
 
 
 def guard_fields(s: dict) -> dict:
@@ -144,8 +144,8 @@ def edited_text(s: dict) -> str:
     return "\n".join(v for v in guard_fields(s).values() if v)
 
 
-def sensitive_line(topic, language: str) -> str | None:
-    return crisis.short_line(language) if topic.sensitive else None
+def sensitive_line(topic, language: str, country: str | None = None) -> str | None:
+    return crisis.short_line(language, country) if topic.sensitive else None
 
 
 # --- The counsellor's own script, pasted (owner, 24 December 2026) ----------------------------------------------

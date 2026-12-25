@@ -166,7 +166,7 @@ def check(kind: str, fields: dict[str, str], *, sensitive: bool = False, hook_fa
     # Sensitive topics: the crisis line where it must be, and no shocking or challenge hooks.
     if sensitive:
         s = r["sensitive"]
-        line_number = crisis.numbers()["telemanas"][0]
+        line_number = crisis.main_number(brand.get("country"))
         for name in s["crisis_fields"].get(kind, []):
             if line_number not in texts.get(name, ""):
                 out.blocks.append(Finding("4.crisis_line", "block", name, s["message"], s["fix"]))
@@ -175,7 +175,8 @@ def check(kind: str, fields: dict[str, str], *, sensitive: bool = False, hook_fa
 
     # The mandatory disclaimer, exactly as written, with the counsellor's name and the crisis line.
     if kind in r["disclaimer_kinds"]:
-        want = crisis.disclaimer(brand.get("display_name", ""), language) if brand.get("display_name") else None
+        want = (crisis.disclaimer(brand.get("display_name", ""), language, brand.get("country"))
+                if brand.get("display_name") else None)
         if not want or " ".join(texts.get("disclaimer", "").split()) != want:
             out.blocks.append(Finding("6.disclaimer", "block", "disclaimer", "The mandatory disclaimer is missing or changed.",
                                       "Keep the disclaimer exactly as YourCounselor writes it."))

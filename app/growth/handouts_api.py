@@ -144,7 +144,7 @@ def install(app, store, ai, brand_kit_required, credits=None):
                                       "message": f"Add {lang['name']} to your Brand Kit languages first: you approve "
                                                  "every guide, so it has to be a language you read."})
         brand = c["brand_kit"]
-        inputs = handouts.generation_inputs(topic, script["script"], language, gtype, angle)
+        inputs = handouts.generation_inputs(topic, script["script"], language, gtype, angle, brand.get("country"))
 
         def make(extra: dict | None = None):
             try:

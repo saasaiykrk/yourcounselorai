@@ -29,9 +29,10 @@ def options() -> dict:
             "languages": [{"id": k, "name": v["name"], "available": v["on"]} for k, v in guide_render.LANGUAGES.items()]}
 
 
-def generation_inputs(topic, script: dict, language: str, guide_type: str, angle: str) -> dict:
+def generation_inputs(topic, script: dict, language: str, guide_type: str, angle: str,
+                      country: str | None = None) -> dict:
     return {"topic": topic.view(), "script": script, "language": language, "guide_type": guide_type, "angle": angle,
-            **({"crisis_line": crisis.short_line(language)} if topic.sensitive else {})}
+            **({"crisis_line": crisis.short_line(language, country)} if topic.sensitive else {})}
 
 
 def _texts(value) -> list[str]:
@@ -52,8 +53,8 @@ def guard_fields(g: dict, *, brand: dict, sensitive: bool, language: str, messag
     fields = {k: "\n".join(_texts(v)) for k, v in g.items() if k not in skip and not k.startswith("_")
               and k not in ("format", "take_confirmed", "cta_edited", "cta_draft", "cta_body")}
     line = message or brand.get("guide_message") or guide_render.LABELS[lang]["default_line"]
-    fields["next_step_panel"] = f"{line} {crisis.short_line(lang)}"
-    fields["disclaimer"] = crisis.disclaimer(brand.get("display_name", ""), lang)
+    fields["next_step_panel"] = f"{line} {crisis.short_line(lang, brand.get('country'))}"
+    fields["disclaimer"] = crisis.disclaimer(brand.get("display_name", ""), lang, brand.get("country"))
     return fields
 
 

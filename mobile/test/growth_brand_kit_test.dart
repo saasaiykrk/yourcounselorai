@@ -93,6 +93,7 @@ void main() {
     await _next(tester);
     expect(repo.saves.last['specialties'], ['relationship', 'counselling', 'career'], reason: 'at most 3');
     expect(repo.saves.last['display_name'], 'Meera Shah');
+    expect(repo.saves.last['country'], 'IN', reason: 'India unless they choose another country');
 
     // Look: photo, a light colour warns, a preset fixes it; the preview follows.
     expect(find.text('Brand Kit · Look'), findsOneWidget);
@@ -177,6 +178,23 @@ void main() {
     expect(find.text('open'), findsOneWidget, reason: 'back where it was opened');
     expect(find.text('Brand Kit saved. Everything you make will use it.'), findsOneWidget);
     expect((await repo.brandKit()).complete, isTrue);
+  });
+
+  testWidgets('the country where they practise is saved (crisis lines follow it)', (tester) async {
+    final repo = await _pump(tester, const BrandKitScreen());
+    await tester.ensureVisible(find.byKey(const ValueKey('kit-country')));
+    await tester.tap(find.byKey(const ValueKey('kit-country')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('United Kingdom').last);
+    await tester.pumpAndSettle();
+    await _type(tester, 'display_name', 'Meera Shah');
+    await _type(tester, 'qualification', 'M.A. Clinical Psychology');
+    await _type(tester, 'city', 'London');
+    await tester.tap(find.byKey(const ValueKey('bk-chip-relationship')));
+    await tester.tap(find.byKey(const ValueKey('bk-chip-en')));
+    await tester.pump();
+    await _next(tester);
+    expect(repo.saves.last['country'], 'GB');
   });
 
   testWidgets('empty required fields turn red and the page waits (owner, 25 Dec 2026)', (tester) async {

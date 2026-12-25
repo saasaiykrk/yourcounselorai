@@ -25,6 +25,7 @@ SPECIALTIES: dict[str, str] = {
     "workplace": "Workplace & corporate (EAP)",
     "addiction": "Addiction & recovery",
 }
+from .crisis import COUNTRIES  # noqa: E402  (crisis lines by country; India is the default)
 from .languages import NAMES as LANGUAGES  # 16 languages (owner, 25 Dec 2026); see languages.py
 TONES = {"warm": "Warm", "professional": "Professional", "casual": "Friendly-casual"}
 
@@ -59,10 +60,10 @@ LIST_FIELDS = ("must_say", "never_say")
 LIST_MAX_ITEMS, LIST_ITEM_MAX = 10, 60
 REQUIRED = ("display_name", "qualification", "specialties", "languages", "city", "colour_primary",
             "colour_accent", "whatsapp", "offer", "tone")
-FIELDS = (*TEXT_LIMITS, *CHOICE_FIELDS, *INT_FIELDS, "specialties", "languages", "colour_primary", "colour_accent", "whatsapp", "tone",
+FIELDS = (*TEXT_LIMITS, *CHOICE_FIELDS, *INT_FIELDS, "country", "specialties", "languages", "colour_primary", "colour_accent", "whatsapp", "tone",
           "instagram_handle", *URL_FIELDS, *LIST_FIELDS)
 LABELS = {"display_name": "Display name", "qualification": "Qualification", "specialties": "Specialties",
-          "languages": "Languages", "city": "City", "colour_primary": "Brand colour", "colour_accent": "Accent colour",
+          "languages": "Languages", "country": "Country", "city": "City", "colour_primary": "Brand colour", "colour_accent": "Accent colour",
           "whatsapp": "WhatsApp number", "offer": "Offer",
           "guide_message": "Line in the booking box", "series_name": "Guide series name",
           "pdf_branding": "Guide branding", "session_kind": "Session", "session_minutes": "Session length",
@@ -145,9 +146,13 @@ def clean(fields: dict, normalize_phone: Callable[[str], str | None]) -> dict:
             if not 1 <= len(v) <= 3 or any(x not in SPECIALTIES for x in v):
                 problems.append("Specialties: choose 1 to 3 from the list"); continue
             out[k] = v
+        elif k == "country":       # owner, 25 Dec 2026: crisis lines for the counsellor's country (India if unset)
+            if v not in COUNTRIES:
+                problems.append("Country: choose from the list"); continue
+            out[k] = v
         elif k == "languages":
             if not isinstance(v, list) or not v or any(x not in LANGUAGES for x in v):
-                problems.append("Languages: choose from English, Hindi and Hinglish"); continue
+                problems.append("Languages: choose from the list"); continue
             out[k] = [x for x in LANGUAGES if x in v]
         elif k in ("colour_primary", "colour_accent"):
             if not isinstance(v, str) or not _HEX.match(v):
@@ -210,6 +215,7 @@ def options() -> dict:
     """The choices the app shows (one source for app, web panel and server)."""
     return {"specialties": [{"id": k, "name": v} for k, v in SPECIALTIES.items()],
             "languages": [{"id": k, "name": v} for k, v in LANGUAGES.items()],
+            "countries": [{"id": k, "name": v} for k, v in COUNTRIES.items()],
             "tones": [{"id": k, "name": v} for k, v in TONES.items()],
             "colour_presets": COLOUR_PRESETS, "required": [*REQUIRED, "photo"], "labels": LABELS,
             "guide_choices": {k: [{"id": i, "name": n} for i, n in v.items()] for k, v in CHOICE_FIELDS.items()}}

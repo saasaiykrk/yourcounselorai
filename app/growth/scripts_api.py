@@ -126,7 +126,8 @@ def install(app, store, ai, brand_kit_required, credits=None):
         brand = c["brand_kit"]
         taken = store.taken_keywords(c["id"])
         inputs = {**scripts.generation_inputs(t, hook_family=hook_family, language=language, length_seconds=length,
-                                              personal_line=personal_line, taken_keywords=taken),
+                                              personal_line=personal_line, taken_keywords=taken,
+                                              country=brand.get("country")),
                   **(extra_inputs or {})}
         try:
             gen = ai.produce("script-engine", "script-grader", inputs, "script", kind="script",

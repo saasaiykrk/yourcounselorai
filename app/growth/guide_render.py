@@ -216,7 +216,9 @@ def booking(guide: dict, brand: dict, booking_url: str | None, language: str, me
 def safety(brand: dict, language: str, sensitive: bool) -> dict:
     """From the register only (CLAUDE.md rule 8): the crisis line (every guide) and the disclaimer."""
     lang = language if language in ("en", "hi", "hinglish") else "en"
-    return {"crisis_line": crisis.short_line(lang), "disclaimer": crisis.disclaimer(brand.get("display_name", ""), lang),
+    country = brand.get("country")
+    return {"crisis_line": crisis.short_line(lang, country),
+            "disclaimer": crisis.disclaimer(brand.get("display_name", ""), lang, country),
             "sensitive": sensitive}
 
 

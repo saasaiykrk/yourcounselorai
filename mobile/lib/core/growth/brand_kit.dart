@@ -83,7 +83,26 @@ class BrandKitOptions {
     required this.tones,
     required this.presets,
     required this.labels,
+    this.countries = defaultCountries,
   });
+
+  /// The server's countries (app/growth/crisis.py COUNTRIES): crisis lines follow the counsellor's country.
+  static const defaultCountries = <BrandChoice>[
+    (id: 'IN', name: 'India'),
+    (id: 'GB', name: 'United Kingdom'),
+    (id: 'US', name: 'United States'),
+    (id: 'CA', name: 'Canada'),
+    (id: 'AU', name: 'Australia'),
+    (id: 'SG', name: 'Singapore'),
+    (id: 'DE', name: 'Germany'),
+    (id: 'FR', name: 'France'),
+    (id: 'AE', name: 'United Arab Emirates'),
+    (id: 'SA', name: 'Saudi Arabia'),
+    (id: 'QA', name: 'Qatar'),
+    (id: 'BH', name: 'Bahrain'),
+    (id: 'KW', name: 'Kuwait'),
+    (id: 'OM', name: 'Oman'),
+  ];
 
   factory BrandKitOptions.fromJson(Map<String, dynamic> j) {
     List<BrandChoice> choices(String k) => [
@@ -93,6 +112,7 @@ class BrandKitOptions {
       specialties: choices('specialties'),
       languages: choices('languages'),
       tones: choices('tones'),
+      countries: j['countries'] is List ? choices('countries') : defaultCountries,
       presets: [
         for (final p in j['colour_presets'] as List? ?? const [])
           (name: '${(p as Map)['name']}', primary: '${p['primary']}', accent: '${p['accent']}'),
@@ -104,6 +124,7 @@ class BrandKitOptions {
   final List<BrandChoice> specialties;
   final List<BrandChoice> languages;
   final List<BrandChoice> tones;
+  final List<BrandChoice> countries;
   final List<ColourPreset> presets;
 
   /// Field name → label ("whatsapp" → "WhatsApp number").
