@@ -202,9 +202,19 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
               'with a tool they can use, your own words and your booking box. Takes about a minute.',
               style: AppText.small,
             ),
-            const SizedBox(height: 12),
-            ..._choices(),
-            const SizedBox(height: 12),
+            // Owner, 25 Dec 2026: one button with the suggested settings; the choices wait under "Change style".
+            Material(
+              type: MaterialType.transparency,
+              child: ExpansionTile(
+                key: const ValueKey('fg-style'),
+                tilePadding: EdgeInsets.zero,
+                maintainState: true,
+                title: const Text('Change style (optional)', style: AppText.small),
+                childrenPadding: const EdgeInsets.only(bottom: 8),
+                children: _choices(),
+              ),
+            ),
+            const SizedBox(height: 4),
             FilledButton.icon(
               key: const ValueKey('fg-make'),
               icon: const Icon(Icons.auto_awesome_rounded, size: 18),

@@ -76,6 +76,9 @@ Future<void> _pick(WidgetTester tester, String key, String item) async {
 void main() {
   testWidgets('choose, make, confirm My take, then open the PDF', (tester) async {
     final (repo, exported) = await _pump(tester);
+    expect(find.byKey(const ValueKey('fg-make')), findsOneWidget, reason: 'one button, suggested settings');
+    await tester.tap(find.text('Change style (optional)'));
+    await tester.pumpAndSettle();
     await _pick(tester, 'fg-type', 'What-to-say cards');
     await _pick(tester, 'fg-look', 'Soft calm');
     await _pick(tester, 'fg-angle', 'Story first');
@@ -155,6 +158,8 @@ void main() {
 
   testWidgets('regional languages show as coming soon; the server message is shown', (tester) async {
     final (repo, _) = await _pump(tester);
+    await tester.tap(find.text('Change style (optional)'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('fg-language')));
     await tester.pumpAndSettle();
     expect(find.text('Tamil (coming soon)'), findsOneWidget);

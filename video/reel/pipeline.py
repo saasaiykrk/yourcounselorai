@@ -120,7 +120,10 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
     b0 = brand or Brand()
     if custom_colours and brand is not None:
         vibe = replace(vibe, primary=b0.primary, accent=b0.accent)
-    use_stage = not rows and out.vertical and (layout == "stage" or (layout == "auto" and vibe.layout == "stage"))
+    # Owner, 25 Dec 2026: an upright (9:16) recording stays full screen unless the counsellor picks the box; the
+    # vibe's box is for wide videos made into a reel, where it fills the empty space instead of cutting people off.
+    use_stage = not rows and out.vertical and (
+        layout == "stage" or (layout == "auto" and vibe.layout == "stage" and not m.vertical))
     stage = vibes.stage_geometry(out.w, out.h) if use_stage else None
     if stage:
         frame = plan_stage(m, a, out, (stage.box_x, stage.box_y, stage.box_w, stage.box_h, stage.radius))

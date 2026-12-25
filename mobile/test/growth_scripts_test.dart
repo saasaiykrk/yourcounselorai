@@ -125,6 +125,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Approved script'), findsOneWidget);
     expect(find.byKey(const ValueKey('sc-approve')), findsNothing);
+
+    // Owner, 25 Dec 2026: once approved, the finished words fold away; only the chosen hook, no choices.
+    expect(find.byKey(const ValueKey('sc-hook-1')), findsNothing);
+    expect(find.byKey(const ValueKey('sc-beat1')), findsNothing, reason: 'folded');
+    await tester.tap(find.text('View script'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('sc-hook-chosen'))).data,
+      'Do your fights go round in circles?',
+    );
+    expect(find.byKey(const ValueKey('sc-hook-1')), findsNothing, reason: 'no hook choices after approval');
+    expect(find.byKey(const ValueKey('sc-beat1')), findsOneWidget);
+    expect(find.text('Caption and comments'), findsOneWidget);
   });
 
   testWidgets('a guard block stops approval', (tester) async {

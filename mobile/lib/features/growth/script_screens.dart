@@ -323,6 +323,73 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
     ),
   );
 
+  List<Widget> _hookPart(GrowthScript s) => [
+    const Text('Hook (first 2 seconds)', style: AppText.label),
+    if (s.approved)
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          s.hooks.isEmpty ? '' : s.hooks[_hook.clamp(0, s.hooks.length - 1)],
+          key: const ValueKey('sc-hook-chosen'),
+          style: AppText.small,
+        ),
+      )
+    else
+      RadioGroup<int>(
+        groupValue: _hook,
+        onChanged: (v) => setState(() {
+          _hook = v ?? 0;
+          _dirty = true;
+        }),
+        child: Column(
+          children: [
+            for (final (i, h) in s.hooks.indexed)
+              RadioListTile<int>(
+                key: ValueKey('sc-hook-$i'),
+                contentPadding: EdgeInsets.zero,
+                value: i,
+                title: Text(h, style: AppText.small),
+                subtitle: i == 0 ? const Text('Recommended', style: AppText.caption) : null,
+              ),
+          ],
+        ),
+      ),
+    const SizedBox(height: 8),
+  ];
+
+  List<Widget> _sayPart(GrowthScript s) => [
+    Text('What you say', key: _sayKey, style: AppText.label),
+    const SizedBox(height: 8),
+    for (final (i, b) in s.beats.indexed) ...[
+      Text(
+        '${const {'H': 'Hook', 'P1': 'Proof', 'P2': 'The 4 points', 'C': 'Call to action'}[b['beat']] ?? b['beat']}'
+        ' · ${b['seconds'] ?? ''} · on screen: ${b['onscreen'] ?? ''}',
+        style: AppText.caption,
+      ),
+      const SizedBox(height: 4),
+      _field('beat$i', 'Spoken', maxLines: 5),
+    ],
+  ];
+
+  List<Widget> _postPart(GrowthScript s) => [
+    const Text('Caption', style: AppText.label),
+    const SizedBox(height: 8),
+    _field('first_line', 'First line (with the keyword)', maxLines: 2),
+    _field('body', 'Body', maxLines: 5),
+    Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        key: const ValueKey('sc-copy-caption'),
+        icon: const Icon(Icons.copy_rounded, size: 18),
+        label: const Text('Copy whole caption'),
+        onPressed: () => _copy(s.captionText, 'Caption'),
+      ),
+    ),
+    _field('pinned_comment', 'Pinned comment', copy: true),
+    _field('dm_reply', 'Reply to people who comment the keyword', maxLines: 4, copy: true),
+    _field('end_card', 'End card', maxLines: 2),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final s = _s;
@@ -367,65 +434,23 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
           const SizedBox(height: 12),
           GuardBanner(result: s.guard, dismissed: _dismissed, onDismiss: (w) => setState(() => _dismissed.add(w.rule))),
           if (s.approved) ...[
-            const NoticeBanner(
-              icon: Icons.check_circle_outline,
-              text: 'Approved. Record it with the teleprompter, or edit any video of it with AI above.',
-            ),
-            const SizedBox(height: 12),
             FreeGuideCard(script: s),
-            const SizedBox(height: 12),
-          ],
-          const SizedBox(height: 8),
-          const Text('Hook (first 2 seconds)', style: AppText.label),
-          RadioGroup<int>(
-            groupValue: _hook,
-            onChanged: (v) => s.approved
-                ? null
-                : setState(() {
-                    _hook = v ?? 0;
-                    _dirty = true;
-                  }),
-            child: Column(
-              children: [
-                for (final (i, h) in s.hooks.indexed)
-                  RadioListTile<int>(
-                    key: ValueKey('sc-hook-$i'),
-                    contentPadding: EdgeInsets.zero,
-                    value: i,
-                    title: Text(h, style: AppText.small),
-                    subtitle: i == 0 ? const Text('Recommended', style: AppText.caption) : null,
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text('What you say', key: _sayKey, style: AppText.label),
-          const SizedBox(height: 8),
-          for (final (i, b) in s.beats.indexed) ...[
-            Text(
-              '${const {'H': 'Hook', 'P1': 'Proof', 'P2': 'The 4 points', 'C': 'Call to action'}[b['beat']] ?? b['beat']}'
-              ' · ${b['seconds'] ?? ''} · on screen: ${b['onscreen'] ?? ''}',
-              style: AppText.caption,
-            ),
             const SizedBox(height: 4),
-            _field('beat$i', 'Spoken', maxLines: 5),
-          ],
-          const Text('Caption', style: AppText.label),
-          const SizedBox(height: 8),
-          _field('first_line', 'First line (with the keyword)', maxLines: 2),
-          _field('body', 'Body', maxLines: 5),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              key: const ValueKey('sc-copy-caption'),
-              icon: const Icon(Icons.copy_rounded, size: 18),
-              label: const Text('Copy whole caption'),
-              onPressed: () => _copy(s.captionText, 'Caption'),
+            // Owner, 25 Dec 2026: once approved, the words are done: they fold away (read-only), with only the
+            // chosen hook, so the screen shows what is left to do.
+            _Fold(
+              key: const ValueKey('sc-fold-script'),
+              title: 'View script',
+              children: [..._hookPart(s), ..._sayPart(s)],
             ),
-          ),
-          _field('pinned_comment', 'Pinned comment', copy: true),
-          _field('dm_reply', 'Reply to people who comment the keyword', maxLines: 4, copy: true),
-          _field('end_card', 'End card', maxLines: 2),
+            _Fold(key: const ValueKey('sc-fold-post'), title: 'Caption and comments', children: _postPart(s)),
+            const SizedBox(height: 12),
+          ] else ...[
+            const SizedBox(height: 8),
+            ..._hookPart(s),
+            ..._sayPart(s),
+            ..._postPart(s),
+          ],
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -544,24 +569,31 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
           ReelWorkspaceCard(script: s, onEditScript: edit),
           const SizedBox(height: 12),
           GuardBanner(result: s.guard, dismissed: _dismissed, onDismiss: (w) => setState(() => _dismissed.add(w.rule))),
-          if (s.approved) ...[
-            const NoticeBanner(
-              icon: Icons.check_circle_outline,
-              text: 'Approved. Record it with the teleprompter, or edit any video of it with AI above.',
-            ),
-            const SizedBox(height: 12),
-          ],
-          Text('What you say', key: _sayKey, style: AppText.label),
-          const SizedBox(height: 8),
-          for (final (i, b) in s.beats.indexed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: SelectableText('${b['spoken'] ?? ''}', key: ValueKey('own-part-$i'), style: AppText.small),
-            ),
-          const SizedBox(height: 4),
-          copyRow('caption', 'Caption', s.captionText),
-          copyRow('pinned', 'Pinned comment', '${s.script['pinned_comment'] ?? ''}'),
-          copyRow('dm', 'Reply to people who comment the keyword', '${s.script['dm_reply'] ?? ''}'),
+          ...(() {
+            final say = [
+              Text('What you say', key: _sayKey, style: AppText.label),
+              const SizedBox(height: 8),
+              for (final (i, b) in s.beats.indexed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: SelectableText('${b['spoken'] ?? ''}', key: ValueKey('own-part-$i'), style: AppText.small),
+                ),
+            ];
+            final post = [
+              copyRow('caption', 'Caption', s.captionText),
+              copyRow('pinned', 'Pinned comment', '${s.script['pinned_comment'] ?? ''}'),
+              copyRow('dm', 'Reply to people who comment the keyword', '${s.script['dm_reply'] ?? ''}'),
+            ];
+            final hasPost =
+                s.captionText.trim().isNotEmpty ||
+                '${s.script['pinned_comment'] ?? ''}${s.script['dm_reply'] ?? ''}'.trim().isNotEmpty;
+            if (!s.approved) return [...say, const SizedBox(height: 4), ...post];
+            return [
+              _Fold(key: const ValueKey('sc-fold-script'), title: 'View script', children: say),
+              if (hasPost) _Fold(key: const ValueKey('sc-fold-post'), title: 'Caption and comments', children: post),
+              const SizedBox(height: 12),
+            ];
+          })(),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -590,6 +622,31 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
       ),
     );
   }
+}
+
+/// A closed section the counsellor can open (finished parts of a script).
+class _Fold extends StatelessWidget {
+  const _Fold({super.key, required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.only(top: 8),
+    elevation: 0,
+    shape: RoundedRectangleBorder(
+      side: const BorderSide(color: AppColors.line),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: ExpansionTile(
+      title: Text(title, style: AppText.label),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    ),
+  );
 }
 
 class _Pill extends StatelessWidget {

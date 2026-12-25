@@ -220,6 +220,7 @@ def validate(raw: dict, edl: EDL, preset: Preset, intensity: str, duration: floa
         a, b = sc.get("from_word"), sc.get("to_word")
         head, icon = sc.get("headline"), icons.find(sc.get("icon") if isinstance(sc.get("icon"), str) else None)
         ok = (isinstance(a, int) and isinstance(b, int) and 0 <= a <= b < n and icon is not None
+              and icon not in {x["icon"] for x in plan.scenes}             # never the same icon twice in a reel
               and headline_ok(head, numbers))
         if ok:
             plan.scenes.append({"from_word": a, "to_word": b, "icon": icon, "headline": head.strip()})
@@ -301,22 +302,23 @@ def rule_scenes(edl: EDL, plan: Plan, target: int) -> int:
     sents = sentences(edl)
     candidates = []
     for k, sent in enumerate(sents):
-        for i in sent:
-            w = norm(words[i].text)
-            if w in icons.SYNONYMS and w not in STOP:
-                pos = sent.index(i)                       # the run of content words around the key word
-                a = b = pos
-                while a > 0 and pos - a < 2 and norm(words[sent[a - 1]].text) not in STOP \
-                        and not words[sent[a - 1]].text.rstrip()[-1:] in ",.?!":
-                    a -= 1
-                while b + 1 < len(sent) and b - a < 2 and norm(words[sent[b + 1]].text) not in STOP \
-                        and not words[sent[b]].text.rstrip()[-1:] in ",.?!":
-                    b += 1
-                head = " ".join(_clean(words[x].text).rstrip("?") for x in sent[a:b + 1]
-                                if _num(words[x].text) is None)
-                if head and len(head) <= HEADLINE_CHARS and not CLAIMS.search(head):
-                    candidates.append((k, i, sent[-1], head))
-                break
+        # The sentence's main idea first: writing words ("write", "note", "list") only when nothing else matches,
+        # so a reel isn't all pencils (owner, 25 Dec 2026).
+        keyed = [i for i in sent if norm(words[i].text) in icons.SYNONYMS and norm(words[i].text) not in STOP]
+        for i in sorted(keyed, key=lambda x: norm(words[x].text) in WEAK_ICON_WORDS):
+            pos = sent.index(i)                       # the run of content words around the key word
+            a = b = pos
+            while a > 0 and pos - a < 2 and norm(words[sent[a - 1]].text) not in STOP \
+                    and not words[sent[a - 1]].text.rstrip()[-1:] in ",.?!":
+                a -= 1
+            while b + 1 < len(sent) and b - a < 2 and norm(words[sent[b + 1]].text) not in STOP \
+                    and not words[sent[b]].text.rstrip()[-1:] in ",.?!":
+                b += 1
+            head = " ".join(_clean(words[x].text).rstrip("?") for x in sent[a:b + 1]
+                            if _num(words[x].text) is None)
+            if head and len(head) <= HEADLINE_CHARS and not CLAIMS.search(head):
+                candidates.append((k, i, sent[-1], head))
+            break
     if not candidates:
         return 0
     stride = max(1, len(candidates) // max(1, target))       # spread scenes over the whole reel
@@ -324,6 +326,8 @@ def rule_scenes(edl: EDL, plan: Plan, target: int) -> int:
     for k, i, last, head in order:
         if len(plan.scenes) >= target:
             break
+        if icons.find(norm(words[i].text)) in {x["icon"] for x in plan.scenes}:
+            continue                                         # never the same icon twice in a reel
         sp = _span(edl, i, last)
         if sp is None or k == 0:                             # leave the opening line to the hook
             continue
@@ -334,6 +338,10 @@ def rule_scenes(edl: EDL, plan: Plan, target: int) -> int:
         added += 1
     plan.scenes.sort(key=lambda sc: sc["from_word"])
     return added
+
+
+WEAK_ICON_WORDS = {"write", "writing", "pen", "pencil", "note", "notes", "list", "journal", "diary", "read",
+                   "reading", "book"}
 
 
 def rule_topic(edl: EDL) -> str:
