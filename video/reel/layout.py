@@ -147,7 +147,9 @@ def zones(out: Output, f: Frame, stage=None) -> Zones:
     face_bottom = f.face_cy + f.face_h * 0.55          # chin (the chest below may carry captions)
     face_top = f.face_cy - f.face_h * 0.75             # top of the hair
     if out.vertical:
-        safe_bottom = int(H * 0.29)                         # Instagram/YouTube Shorts buttons and caption
+        # Owner, 25 Dec 2026: captions in the lower band, just above the app's name and description text (guides put
+        # the bottom UI at 15-35% of the height; mid-chest at 29% felt central and distracting).
+        safe_bottom = int(H * 0.24)
         captions_top = face_bottom > 0.8 and f.face_h > 0     # only when the chin is in the button area
         cap_y = int(H * 0.16) if captions_top else safe_bottom
         cap_top = (0.16 + 0.06) if captions_top else 0.66
