@@ -407,6 +407,28 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
             style: AppText.caption,
           ),
         ),
+        // Owner, 25 Dec 2026: captions for every word, or only the important ones (the topic, "success").
+        const SizedBox(height: 10),
+        const Text('Which words appear as captions?', style: AppText.label),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final c in const [('all', 'Every word'), ('key', 'Key words only')])
+              ChoiceChip(
+                key: ValueKey('rs-words-${c.$1}'),
+                label: Text(c.$2),
+                selected: _o.captionWords == c.$1,
+                onSelected: _busy ? null : (_) => setState(() => _o = _o.copyWith(captionWords: c.$1)),
+              ),
+          ],
+        ),
+        Text(
+          _o.captionWords == 'key'
+              ? 'Only the important words show, larger: the topic and key points (for example "feel calmer").'
+              : 'Every spoken word shows as a caption.',
+          style: AppText.caption,
+        ),
         if (widget.script != null && !_long) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(
