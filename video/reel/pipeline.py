@@ -196,7 +196,7 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
     ass_path = job / "captions.ass"
     ass_path.write_text(captions.ass(
         edl, cap, size=(out.w, out.h), caption_y=z.caption_y,
-        captions_top=z.captions_top, emphasis=editing.emphasis, key_only=caption_words == "key",
+        captions_top=z.captions_top, emphasis=editing.emphasis, key_only=caption_words == "key", key_topic=editing.topic,
         extra_styles=gfx_styles(b, scale) + scene_kit.scene_styles(vibe, scale), extra_events=events),
         encoding="utf-8")
     stage_bg = stage_mask = None

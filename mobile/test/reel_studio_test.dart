@@ -263,7 +263,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('rs-words-key')));
     await tester.tap(find.byKey(const ValueKey('rs-words-key')));
     await tester.pump();
-    expect(find.textContaining('Only the important words show'), findsOneWidget);
+    expect(find.textContaining('Only the keywords show'), findsOneWidget);
     await _toResult(tester);
     expect(fake.created!.toJson()['caption_words'], 'key');
   });

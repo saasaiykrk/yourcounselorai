@@ -414,7 +414,7 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
         Wrap(
           spacing: 8,
           children: [
-            for (final c in const [('all', 'Every word'), ('key', 'Key words only')])
+            for (final c in const [('all', 'Full sentences'), ('key', 'Keywords only')])
               ChoiceChip(
                 key: ValueKey('rs-words-${c.$1}'),
                 label: Text(c.$2),
@@ -425,8 +425,8 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
         ),
         Text(
           _o.captionWords == 'key'
-              ? 'Only the important words show, larger: the topic and key points (for example "feel calmer").'
-              : 'Every spoken word shows as a caption.',
+              ? 'Only the keywords show, big: the topic word (for example "gaslighting") and the main word of each point.'
+              : 'Everything you say shows as captions, sentence by sentence.',
           style: AppText.caption,
         ),
         if (widget.script != null && !_long) ...[

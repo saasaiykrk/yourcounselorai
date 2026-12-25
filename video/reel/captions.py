@@ -116,18 +116,17 @@ def style_line(name: str, st: CaptionStyle, scale: float, align: int, margin_v: 
             f"{round(80 * scale)},{margin_v},1")
 
 
-KEY_SCALE, KEY_HOLD, KEY_MAX_WORDS = 130, 1.0, 4       # larger than normal captions; long phrases wrap
+KEY_SCALE, KEY_HOLD = 150, 1.0                         # one keyword: much larger than normal captions
 
 
-def _key_events(kept: list, st: CaptionStyle, hi: str) -> list[str]:
-    """Key words only: each important phrase (up to 4 words) in the accent colour, 1.55x, held about a second,
-    without punctuation. The rest of the words are not shown (the transcript still has every word)."""
-    from .keywords import _keep, phrases as key_phrases
+def _key_events(kept: list, st: CaptionStyle, hi: str, topic: str = "") -> list[str]:
+    """Key words only: just the keywords (the topic word, and the strongest word of each key point), larger, in the
+    accent colour, held about a second, without punctuation. The other words are not shown (the transcript still
+    has every word)."""
+    from .keywords import _keep, keywords
     texts = [w.text for w, _, _ in kept]
-    phrases = []
-    for i, j in key_phrases(texts, [s for _, s, _ in kept], [e for _, _, e in kept]):
-        idx = list(range(i, j + 1))
-        phrases += [idx[k:k + KEY_MAX_WORDS] for k in range(0, len(idx), KEY_MAX_WORDS)]
+    phrases = [list(range(i, j + 1)) for i, j in keywords(texts, [s for _, s, _ in kept], [e for _, _, e in kept],
+                                                           topic)]
     out = []
     for n, p in enumerate(phrases):
         start = kept[p[0]][1]
@@ -147,7 +146,8 @@ def _key_events(kept: list, st: CaptionStyle, hi: str) -> list[str]:
 
 def ass(edl: EDL, style: CaptionStyle | str | None = None, *, size: tuple[int, int] = (W, H),
         caption_y: int | None = None, captions_top: bool = False, emphasis: set[int] | None = None,
-        extra_styles: list[str] | None = None, extra_events: list[str] | None = None, key_only: bool = False) -> str:
+        extra_styles: list[str] | None = None, extra_events: list[str] | None = None, key_only: bool = False,
+        key_topic: str = "") -> str:
     """The whole subtitle file. `emphasis` holds indexes into edl.words to highlight. `extra_*` carry graphics."""
     st = STYLES.get(style, STYLES["highlight"]) if isinstance(style, str) or style is None else style
     w, h = size
@@ -167,7 +167,7 @@ def ass(edl: EDL, style: CaptionStyle | str | None = None, *, size: tuple[int, i
 
     kept = [x for x in edl.kept_words() if x[0].text]
     if key_only:                                     # owner, 25 Dec 2026: only the important words, larger
-        events += _key_events(kept, st, hi)
+        events += _key_events(kept, st, hi, key_topic)
         return header(w, h, styles) + "\n".join(events + (extra_events or [])) + "\n"
     groups, pos = [], 0
     for line in lines(edl, st):

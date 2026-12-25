@@ -90,3 +90,62 @@ def phrases(texts: list[str], starts: list[float], ends: list[float]) -> list[tu
             got.append((a, b))
             chosen.append((i, j))
     return sorted(chosen)
+
+
+# Common words that are never "the keyword" on their own, even when long.
+GENERIC = {"important", "really", "happened", "happen", "happens", "thing", "things", "something", "someone",
+           "somebody", "people", "today", "everything", "anything", "nothing", "little", "maybe", "always",
+           "sometimes", "first", "second", "third", "fourth", "fifth", "number", "point", "points", "minute",
+           "minutes", "second", "seconds", "means", "mean", "means", "write", "start", "stop", "think", "feel",
+           "felt", "tell", "talk", "make", "makes", "give", "take", "keep", "need", "want", "know", "said", "says",
+           "everyone", "anyone", "together", "another", "other", "others", "every", "simple", "easy", "great",
+           "ever", "never", "very", "much", "zaroori", "sabse", "pehla", "doosra", "teesra", "chautha", "ज़रूरी", "सबसे", "पहला", "दूसरा"}
+TOPIC_GAP, KEY_GAP = 2.0, 1.5        # seconds: the same topic word again; any two keywords
+
+
+def keywords(texts: list[str], starts: list[float], ends: list[float], topic: str = "") -> list[tuple[int, int]]:
+    """Owner, 25 Dec 2026: "only the keyword", e.g. just "gaslighting", not a phrase. The topic word every time it
+    is said, plus the strongest word of each important phrase when it is a real keyword (long or repeated, not a
+    common word). Two words only when both belong to the topic ("self awareness"). Returns (first, last) word
+    indexes in spoken order."""
+    if not texts:
+        return []
+    stop, loose = lists()
+    norm = [normalise(t) for t in texts]
+    freq: dict[str, int] = {}
+    for t in norm:
+        freq[t] = freq.get(t, 0) + 1
+
+    def usable(t: str) -> bool:
+        return len(t) >= 4 and t not in stop and t not in loose and t not in GENERIC
+
+    # From a title, only real keywords: its longest word, and its words that are said more than once.
+    cand = [w for w in (normalise(x) for x in topic.split()) if usable(w)]
+    longest = max((w for w in cand if len(w) >= 5), key=len, default=None)
+    topic_words = {w for w in cand if freq.get(w, 0) >= 2} | ({longest} if longest else set())
+    if not topic_words:                                  # no topic given: the most repeated real word, if any
+        rep = sorted((t for t in freq if usable(t) and len(t) >= 5 and freq[t] >= 2), key=lambda t: (-freq[t], -len(t)))
+        topic_words = set(rep[:1])
+
+    def strength(k: int) -> float:
+        t = norm[k]
+        if not usable(t):
+            return -1.0
+        return (5 if t in topic_words else 0) + min(len(t), 12) / 4 + 0.8 * min(freq[t] - 1, 3) + (2 if t.isdecimal() else 0)
+
+    picked: list[tuple[int, int]] = []
+
+    def free(a: int, b: int, gap: float) -> bool:
+        return all(starts[a] > ends[y] + gap or ends[b] + gap < starts[x] for x, y in picked)
+
+    for k, t in enumerate(norm):                         # 1. the topic word, every time (not twice within 2 s)
+        if t in topic_words and free(k, k, TOPIC_GAP):
+            b = k + 1 if k + 1 < len(norm) and norm[k + 1] in topic_words and norm[k + 1] != t else k
+            picked.append((k, b))
+    for i, j in phrases(texts, starts, ends):            # 2. one strong keyword from each key phrase
+        best = max(range(i, j + 1), key=lambda k: (strength(k), -k))
+        t = norm[best]
+        strong = strength(best) > 0 and (len(t) >= 6 or freq[t] >= 2 or t.isdecimal())
+        if strong and t not in topic_words and free(best, best, KEY_GAP):
+            picked.append((best, best))
+    return sorted(picked)
