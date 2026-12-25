@@ -111,6 +111,62 @@ class _WizardState extends ConsumerState<_Wizard> {
   bool _busy = false;
   String? _error;
 
+  /// Required fields left empty after the counsellor pressed Save: marked in red until filled (owner, 25 Dec 2026).
+  Set<String> _red = {};
+
+  static const _pageOf = {
+    'display_name': 0,
+    'qualification': 0,
+    'specialties': 0,
+    'languages': 0,
+    'city': 0,
+    'photo': 1,
+    'colour_primary': 1,
+    'colour_accent': 1,
+    'whatsapp': 2,
+    'offer': 3,
+    'tone': 3,
+  };
+
+  bool _filled(String f) => switch (f) {
+    'specialties' => _specialties.isNotEmpty,
+    'languages' => _languages.isNotEmpty,
+    'photo' => _photo != null || widget.kit.hasPhoto,
+    'whatsapp' => _whatsapp.value != null,
+    'tone' => (_tone ?? '').isNotEmpty,
+    _ => _c.containsKey(f) && _t(f).isNotEmpty,
+  };
+
+  /// Still red: asked for and not yet filled.
+  bool _isRed(String f) => _red.contains(f) && !_filled(f);
+
+  Widget _need(String f) => _isRed(f)
+      ? Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 4),
+          child: Text(
+            'Required: please fill this in',
+            key: ValueKey('bk-need-$f'),
+            style: const TextStyle(color: AppColors.crisis, fontSize: 12),
+          ),
+        )
+      : const SizedBox.shrink();
+
+  /// Stops on this page when one of its required fields is empty, marking them; true when the page is complete.
+  bool _checkPage(int page) {
+    final gaps = [
+      for (final e in _pageOf.entries)
+        if (e.value == page && !_filled(e.key)) e.key,
+    ];
+    if (gaps.isEmpty) return true;
+    setState(() {
+      _red = {..._red, ...gaps};
+      _error = 'Please fill the fields marked in red: ${gaps.map(_label).join(', ')}.';
+    });
+    return false;
+  }
+
+  String _label(String f) => f == 'photo' ? 'Photo' : _options.label(f);
+
   @override
   void initState() {
     super.initState();
@@ -193,6 +249,7 @@ class _WizardState extends ConsumerState<_Wizard> {
   };
 
   Future<void> _saveAndGo(int to) async {
+    if (!_checkPage(_page)) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -202,16 +259,18 @@ class _WizardState extends ConsumerState<_Wizard> {
       if (!mounted) return;
       if (to >= _pages.length) {
         ref.invalidate(brandKitProvider);
-        final done = _saved.complete;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              done
-                  ? 'Brand Kit saved. Everything you make will use it.'
-                  : 'Saved. Still needed: ${_saved.missing.map(_options.label).join(', ')}.',
-            ),
-          ),
-        );
+        if (!_saved.complete) {
+          // Never leave silently with gaps: go to the first page that has one and mark them in red.
+          final gaps = _saved.missing;
+          setState(() {
+            _red = {..._red, ...gaps};
+            _page = gaps.map((g) => _pageOf[g] ?? 0).reduce((a, b) => a < b ? a : b);
+            _error = 'Saved. Still needed (marked in red): ${gaps.map(_label).join(', ')}.';
+          });
+          return;
+        }
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Brand Kit saved. Everything you make will use it.')));
         Navigator.of(context).pop();
         return;
       }
@@ -265,7 +324,13 @@ class _WizardState extends ConsumerState<_Wizard> {
           controller: _c[f],
           maxLines: maxLines,
           keyboardType: keyboard,
-          decoration: InputDecoration(labelText: label, hintText: hint, helperText: help, helperMaxLines: 2),
+          decoration: InputDecoration(
+            labelText: label,
+            hintText: hint,
+            helperText: help,
+            helperMaxLines: 2,
+            errorText: _isRed(f) ? 'Required: please fill this in' : null,
+          ),
         ),
       );
 
@@ -316,10 +381,12 @@ class _WizardState extends ConsumerState<_Wizard> {
     const Text('Specialties (1 to 3)', style: AppText.label),
     const SizedBox(height: 8),
     _chips(_options.specialties, _specialties, (v) => setState(() => _specialties = v), max: 3),
+    _need('specialties'),
     const SizedBox(height: 16),
     const Text('Languages you create in', style: AppText.label),
     const SizedBox(height: 8),
     _chips(_options.languages, _languages, (v) => setState(() => _languages = v)),
+    _need('languages'),
     const SizedBox(height: 16),
     _field('city', 'City', hint: 'Pune'),
   ];
@@ -348,6 +415,7 @@ class _WizardState extends ConsumerState<_Wizard> {
                   onPressed: _busy ? null : () => _pickImage('photo'),
                   child: Text(_photo == null ? 'Choose photo' : 'Change photo'),
                 ),
+                _need('photo'),
               ],
             ),
           ),
@@ -449,6 +517,7 @@ class _WizardState extends ConsumerState<_Wizard> {
       initial: widget.kit.fields['whatsapp'] as String?,
       onChanged: (v) => setState(() => _whatsapp = v),
     ),
+    _need('whatsapp'),
     const SizedBox(height: 4),
     const Text('Used on your free guides and lead page so people can reach you.', style: AppText.caption),
     const SizedBox(height: 16),
@@ -493,6 +562,7 @@ class _WizardState extends ConsumerState<_Wizard> {
           ),
       ],
     ),
+    _need('tone'),
     const SizedBox(height: 16),
     TextField(
       key: const ValueKey('bk-must-say'),
@@ -631,7 +701,12 @@ class _WizardState extends ConsumerState<_Wizard> {
                   if (_page > 0)
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: _busy ? null : () => setState(() => _page--),
+                        onPressed: _busy
+                            ? null
+                            : () => setState(() {
+                                _page--;
+                                _error = null;
+                              }),
                         child: const Text('Back'),
                       ),
                     ),

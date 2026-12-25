@@ -327,7 +327,13 @@ void main() {
         find.textContaining('Recording with the teleprompter is in the YourCounselor Android app.'),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('rw-ai-edit')), findsNothing, reason: 'only when AI Reel Studio is on');
+      // Owner, 25 Dec 2026: always shown; when AI Reel Studio is off the tap says why instead of hiding it.
+      await tester.tap(find.byKey(const ValueKey('rw-ai-edit')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('reel-blocked')), findsOneWidget);
+      expect(find.textContaining("AI video editing isn't open for your account yet"), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('rw-edit')));
       await tester.pumpAndSettle();
       expect(find.text('This script is approved'), findsOneWidget, reason: 'approved words are locked');
@@ -427,6 +433,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('tp-stop')));
       await tester.pumpAndSettle();
       expect(find.text('Review your take'), findsOneWidget);
+      expect(f.recorder.isOpen, isFalse, reason: 'owner: the camera goes off as soon as the take ends');
       expect(find.textContaining('0:42 · 1080×1920 · 3.0 MB'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('rv-save')));
       await tester.pumpAndSettle();

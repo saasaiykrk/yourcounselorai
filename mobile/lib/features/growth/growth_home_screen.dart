@@ -9,6 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
 import 'growth_credits_card.dart';
+import 'reels/reel_access.dart';
 import 'reels/reel_studio_screen.dart';
 
 /// Growth Studio's home (the Growth tab). Step 1 is the Brand Kit; the other tools follow
@@ -110,14 +111,13 @@ class GrowthHomeScreen extends ConsumerWidget {
   }
 }
 
-/// AI Reel Studio: shown once the server offers it.
+/// AI Reel Studio: always shown; when editing can't open, the tap says why (owner, 25 Dec 2026).
 class _ReelStudioCard extends ConsumerWidget {
   const _ReelStudioCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = ref.watch(reelCreditsProvider).asData?.value;
-    if (c == null || !c.available) return const SizedBox.shrink();
+    ref.watch(reelCreditsProvider);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppCard(
@@ -135,8 +135,11 @@ class _ReelStudioCard extends ConsumerWidget {
             FilledButton.icon(
               key: const ValueKey('growth-reel-studio'),
               icon: const Icon(Icons.auto_awesome_rounded),
-              onPressed: () =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReelStudioScreen())),
+              onPressed: () => openReelStudio(
+                context,
+                ref,
+                () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReelStudioScreen())),
+              ),
               label: const Text('Edit a video'),
             ),
           ],
