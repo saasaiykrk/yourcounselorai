@@ -5,7 +5,7 @@ Contents: The rule · Content sheet · Page types · Writing · Worked example �
 ## The rule
 Every page must let the reader **understand** (one idea, one picture), **do** (steps, words, questions, a choice) and **stay safe** (mistakes, limits, when to get help). A page with only the first is a definition. A page with only the second is a checklist.
 
-Measured on the seven approved pages: **220–345 words, 5–9 blocks, one main picture or table, 2–15 icons.** Aim there. Under 130 words is thin; over 380 is a page to split.
+Measured on the seven approved pages: **220–345 words, 5–9 blocks, one main picture or table, 2–15 icons.** Aim there. Under 110 words is thin; over 380 is a page to split.
 
 ## Content sheet
 Write this out before designing. Not every page uses every slot, but use at least seven of the nine.
@@ -35,6 +35,8 @@ Write this out before designing. Not every page uses every slot, but use at leas
 | **Book on one page** | A whole subject | numbered cards + path | One key idea and 3 contents per part, readable without zoom |
 
 If a topic fits two types, choose by what the reader will do with it.
+
+These are the common nine. `formats.md` lists all 40 formats, with what each needs. Worksheets and trackers are fine at 70–160 words, and picture-led pages (iceberg, labelled picture, mind map, big numbers) at 110–200.
 
 ## Writing
 - Short everyday words, one idea a line. Most bullets 3–9 words. Start actions with a verb.

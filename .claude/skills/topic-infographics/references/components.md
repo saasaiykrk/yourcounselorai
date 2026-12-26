@@ -4,6 +4,8 @@ Contents: Page frame · Colours · Icons · Shapes · Blocks · Layout recipes �
 
 `assets/examples/practice-book.html` holds seven full approved pages. Copy from it; it is the fastest way to a good page. (1 book on one page · 2 card grid · 3 versus · 4 talk topic · 5 staged plan · 6 toolkit with journey and table · 7 A/B comparison table)
 
+`new-formats.html` holds one full page for each of 17 more formats (order listed in `formats.md`).
+
 Also: `burnout.html` (problem page with a cycle) and `cash-flow-hindi.html` (Hindi, outside psychology, `--lang hi`).
 
 ## Page frame
@@ -32,6 +34,19 @@ JSON inside a tag. `w`/`h` in px: a half-width card holds up to 440, full width 
 | `pyramid` | levels, base matters most | `levels` top first | 460×360; 3–6 levels |
 | `matrix` | two forces, four cases | `x`,`y` = [low, name, high]; `cells` TL, TR, BL, BR | 900×480, or 460×420 |
 | `curve` | steps upward, or an acronym | `items` with `mark`, `title`, `text` | 900×300; 3–7 stops |
+| `iceberg` | visible and hidden | `above`, `below`: `title`, `items` (up to 6 and 9) | 946×560 and up |
+| `labelled` | names on a picture | `preset` "body", or `icon`, or `image` (file beside the pages file); `points`: `x`,`y` in % of the picture, `title`, `text`; `size` | 900×500 and up |
+| `spectrum` | degrees | `left`, `right`, `stops` 3–5; `colors` | 900×190 |
+| `tree` | yes/no choices | `{"q":"..","branches":[["Yes",{..}],["No",{..}]]}`; an answer is `{"a":"..","text":"..","tone":"good/care/stop"}`; `box_h` | 946×600; up to 5 answers |
+| `timeline` | dates | `items`: `when`, `title`, `text`; `"across":true` for a strip of up to 6 | 900×(80 per item); strip 900×300 |
+| `funnel` | drop-off | `stages` widest first: `num`, `title`, `text` | 490×500 and up |
+| `bridge` | from, gap, to | `from`, `gap`, `to`: `title`, `items`; `planks` 2–4: `title`, `text` | 946×480 and up |
+| `fishbone` | causes | `effect`; `causes` 4 or 6: `title`, `items` (2) | 904×440 and up |
+| `mindmap` | a subject | `center`, `branches` 4–8: `title`, `items` | 904×560 and up |
+| `chart` | real numbers | `kind` bar, line or split; `data` [["Label",12],...]; `unit`, `mark` (index to stress), `label_w` | bar 900×(50 per bar); line 436×230; split 900×100 |
+| `map` | places | `preset` "india" or `tiles` [["CODE",col,row],...]; `groups`: `title`, `text`, `codes`; `legend_w` | 900×545 |
+| `periodic` | many short items | `groups` names; `cells` [["Sy","Name",group number],...]; `cols` | 946×640 and up |
+| `tracker` | days to tick | `title`, `rows`, `cols` (a number or a list), `label_w` | 946×(65 per row) |
 
 Need another picture? Draw an inline `<svg>` with text at 14 px or more, or build it from HTML blocks.
 
@@ -59,6 +74,11 @@ Need another picture? Draw an inline `<svg>` with text at 14 px or more, or buil
 <!-- small heading -->   <h3 class="mid">One topic, four ways to use it</h3>
 <!-- caution -->         <div class="note"><b>Look deeper if you hear:</b> …</div>   (class "note red" for a firm never)
 <!-- closing line -->    <div class="bar">Plain words, <b>then the point.</b></div>
+<!-- worksheet box -->   <div class="card k ask"><h3>1. Question?</h3><p>Hint</p><div class="write" style="--n:4"></div></div>   (--n = lines at least)
+<!-- 1–10 scale -->      <div class="scale"><i>1</i>…<i>10</i></div><div class="ends"><span>low end</span><span>high end</span></div>
+<!-- what to say -->     <div class="says fill"><div class="say p"><small>The moment</small><p>“The words”</p><em>Tip</em></div>…</div>
+<!-- big numbers -->     <div class="nums fill"><div class="card p"><b class="n">1 in 7</b><p>what it means</p><p class="src">Source, year</p></div>…</div>
+<!-- case story -->      <div class="story fill"><div class="card k big"><small>BEFORE</small><h3>..</h3>…</div><i></i><div class="card y big">…</div><i></i><div class="card g big">…</div></div>
 <!-- source -->          <p class="src">Source: …, checked December 2026</p>
 ```
 

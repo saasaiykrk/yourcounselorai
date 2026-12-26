@@ -1,6 +1,6 @@
 ---
 name: topic-infographics
-description: Turns any topic into a deep, concise poster-style infographic (one page, a set, or a whole book with a one-page summary) as print-ready PDF and share-ready PNGs. Asks only for what is missing, plans the content, picks the right picture for the idea, builds it and checks the layout. Use whenever someone asks for an infographic, a one-pager, a cheat sheet, a visual summary, a "book in one page", a poster that explains something, a carousel-style explainer, or says "make one like the Job Change page" or just gives a topic (Job Change, Sleep, Cash Flow, CBT) and wants it explained visually. Works for any subject and for English, Hindi or Marathi. Not for slide decks, ad creatives, or charts of someone's own data.
+description: Turns any topic into a deep, concise poster-style infographic (one page, a set, or a whole book with a one-page summary) as print-ready PDF and share-ready PNGs. Asks only for what is missing, plans the content, picks the right picture for the idea, builds it and checks the layout. Use whenever someone asks for an infographic, a one-pager, a cheat sheet, a visual summary, a "book in one page", a poster that explains something, a carousel-style explainer, a worksheet, tracker, decision tree, timeline, mind map or iceberg page, asks which infographic formats exist, or says "make one like the Job Change page" or just gives a topic (Job Change, Sleep, Cash Flow, CBT) and wants it explained visually. Works for any subject and for English, Hindi or Marathi. Not for slide decks, ad creatives, or analysing or charting someone's own data.
 ---
 
 # Topic infographics
@@ -12,7 +12,7 @@ One page that a busy person can read in two minutes and use the same day. The be
 1. **Ask** what is missing (below).
 2. **Research** what you are not sure of.
 3. **Fill the content sheet** (`references/depth.md`), before any design.
-4. **Choose the picture and layout** (`references/components.md`).
+4. **Choose the format and layout** (`references/formats.md`, `references/components.md`).
 5. **Write the pages file and build it.**
 6. **Fix, look, fix.** Then deliver.
 
@@ -27,7 +27,9 @@ The topic alone is never enough to know the reader, and the reader decides every
 | **Whose name, logo and colours?** | It is printed on every page | `yourcounselor` for their own work, else `neutral` |
 | **Anything that must be in it?** | Their own method, offer, link, numbers, language, country | "Nothing extra", English, their country |
 
-Then add **at most one question that belongs to this topic**, only if its answer would change the page (a health topic: "for the public or for professionals?"; a price topic: "which city?"). Never ask about fonts, layout, size or which diagram: those are your calls. Default size is 4:5 (`4x5`), good for phones and print; use `a4` if they mention printing or a book.
+Also offer the **2 or 3 formats that suit the topic best**, one line each, your pick first (`references/formats.md` has all 40 and how to choose). "Go" means your pick.
+
+Then add **at most one question that belongs to this topic**, only if its answer would change the page (a health topic: "for the public or for professionals?"; a price topic: "which city?"). Never ask about fonts, layout or size: those are your calls. Default size is 4:5 (`4x5`), good for phones and print; use `a4` if they mention printing or a book.
 
 If everything is already known, or they said "just make it", don't ask. State your assumptions in one line and build. Pages in a running set inherit the earlier answers.
 
@@ -48,7 +50,7 @@ Read `references/depth.md`. Decide the page type, then fill its slots with real 
 
 ## 4. Picture and layout
 
-Read `references/components.md`. Pick **the picture that carries the idea** first: overlap → venn, loop → cycle, layers → rings, stages → drums or curve, two forces → matrix, two options → versus. Then arrange the other blocks around it. In a set, vary the shape from page to page, but keep the header, footer, colours and box labels the same.
+Read `references/formats.md` to settle the format, then `references/components.md` for the tags. Pick **the picture that carries the idea** first: overlap → venn, loop → cycle, layers → rings, stages → drums or curve, two forces → matrix, two options → versus, hidden causes → iceberg, yes/no choices → tree, degrees → spectrum, a gap to cross → bridge. Then arrange the other blocks around it. In a set, vary the shape from page to page, but keep the header, footer, colours and box labels the same.
 
 ## 5. Build
 

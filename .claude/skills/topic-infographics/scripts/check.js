@@ -10,7 +10,7 @@
     const t = textBox(e), size = parseFloat(getComputedStyle(e).fontSize);
     if (t.bottom > foot - 2) add(problems, 'runs into the footer: ' + say(e));
     if (t.right > P.right - 8 || t.left < P.left + 8) add(problems, 'runs off the side: ' + say(e));
-    const c = e.closest('.card, td, th, .bar, .note, .drum, .hook');
+    const c = e.closest('.card, td, th, .bar, .note, .drum, .hook, .say, .pgrid>div');
     if (c) { const b = c.getBoundingClientRect(); if (t.bottom > b.bottom + 1 || t.right > b.right + 1 || t.top < b.top - 1) add(problems, 'spills out of its box: ' + say(e)); }
     if (size < 12.5) add(problems, `too small to read (${size}px): ` + say(e));
   });
@@ -36,13 +36,20 @@
   });
   const h1 = page.querySelector('h1'), lines = Math.round(textBox(h1).height / parseFloat(getComputedStyle(h1).lineHeight));
   if (lines > 1) add(notes, `title takes ${lines} lines; shorten it unless you meant that`);
-  page.querySelectorAll('.card').forEach(c => { if (c.querySelector('.card,.shape,svg.venn')) return; const b = c.getBoundingClientRect(), t = textBox(c), gap = b.bottom - t.bottom;
+  page.querySelectorAll('.card').forEach(c => { if (c.querySelector('.card,.write,.scale')) return;
+    const pic = c.querySelector('.shape,svg.venn,.tracker,.ptable');
+    if (pic) {
+      const room = c.getBoundingClientRect().bottom - Math.max(...[...c.children].map(e => e.getBoundingClientRect().bottom));
+      if (room > 60) add(notes, `empty space (${Math.round(room)}px) under the picture; make its h bigger` + ': ' + say(c));
+      return;
+    } const b = c.getBoundingClientRect(), t = textBox(c), gap = b.bottom - t.bottom;
     if (gap > 70 && gap / b.height > .34) add(notes, `empty space (${Math.round(gap)}px) under ${say(c)}`); });
   const last = kids.length ? Math.max(...kids.map(k => k.getBoundingClientRect().bottom)) : P.top;
   if (foot - last > 60) add(notes, `${Math.round(foot - last)}px empty above the footer; put class "fill" on the main block or add content`);
   const words = main.innerText.trim().split(/\s+/).length;
   if (words > 380) add(notes, 'over 380 words; cut or split into two pages');
-  if (words < 130) add(notes, 'under 130 words; probably too thin, see references/depth.md');
-  const pics = page.querySelectorAll('main svg').length; if (!pics) add(notes, 'no picture or icon on this page');
+  const form = page.querySelector('.write, .tracker, .scale');
+  if (words < (form ? 70 : 110)) add(notes, 'under 110 words; probably too thin, see references/depth.md');
+  if (!page.querySelector('main svg, main .ptable, main .tracker, main .write, main .says, main .nums, main .story')) add(notes, 'no picture or icon on this page');
   return { words, problems, notes };
 })

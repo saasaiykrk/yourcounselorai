@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import shapes  # noqa: E402
 from shapes import SHAPES  # noqa: E402
 
 SIZES = {"4x5": (1000, 1250), "a4": (1000, 1414), "letter": (1000, 1294), "square": (1000, 1000)}
@@ -47,7 +48,7 @@ def shape(m):
         sys.exit(f'<shape type="{a["type"]}"> does not hold valid JSON: {e}')
     try:
         return SHAPES[a["type"]](data, int(a.get("w", 460)), int(a.get("h", 420)))
-    except (KeyError, IndexError) as e:
+    except (KeyError, IndexError, TypeError, ValueError, FileNotFoundError) as e:
         sys.exit(f'<shape type="{a["type"]}"> is missing something: {e}. See references/components.md')
 
 
@@ -140,6 +141,10 @@ def main():
         return
     if not a.pages:
         ap.error("give a pages file")
+    here = Path(a.pages).resolve().parent
+    kinds = {"svg": "image/svg+xml", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+    shapes.IMAGE = lambda p: uri(here / p, kinds.get(p.rsplit(".", 1)[-1].lower(), "image/png"))
+    shapes.ICON = lambda n: ICONS[n][0]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     stem = out / (a.name or Path(a.pages).stem)

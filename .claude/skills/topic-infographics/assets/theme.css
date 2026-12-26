@@ -55,3 +55,23 @@ dl{display:grid;grid-template-columns:74px 1fr;gap:7px 9px;font-size:15.5px;line
 .head{display:flex;gap:10px;align-items:center;margin-bottom:6px}.head svg{flex:none;color:var(--deep)}.best{display:inline-block;background:var(--deep);color:#fff;font-weight:600;font-size:14.5px;padding:2px 9px;border-radius:5px;margin-right:6px}
 :lang(hi) h1,:lang(mr) h1{letter-spacing:0;line-height:1.25}:lang(hi) body,:lang(mr) body{line-height:1.5}
 footer.plain{height:20px}
+
+/* --- formats added December 2026 --- */
+.when{display:inline-block;background:var(--deep);color:#fff;border-radius:6px;font-weight:600;font-size:14.5px;padding:1px 9px;margin-bottom:3px}
+.way{background:var(--paper);border:2px solid var(--soft);border-radius:20px;padding:1px 10px;font-weight:600;font-size:14.5px}
+.card .way{background:#fff}
+.write{flex:1;min-height:calc(var(--n,3)*34px);margin-top:6px;background:repeating-linear-gradient(transparent 0 32px,var(--soft) 32px 34px)}
+.card.ask{display:flex;flex-direction:column}.card.ask>p{color:var(--muted);font-size:15.5px}
+.scale{display:flex;justify-content:space-between;gap:6px;margin:9px 0 3px}.scale i{font:600 16px Pop;width:42px;height:42px;line-height:38px;text-align:center;border:2.5px solid var(--deep);border-radius:50%;background:#fff}
+.ends{display:flex;justify-content:space-between;font-size:14.5px;color:var(--muted)}
+.says{display:grid;grid-template-columns:1fr 1fr;gap:20px 13px}.say{position:relative;border-radius:16px;padding:12px 17px 14px;background:#F0E6FB;display:flex;flex-direction:column}
+.say:after{content:"";position:absolute;left:34px;bottom:-15px;border:8px solid transparent;border-top-color:inherit;border-left-color:inherit}
+.say.p{background:#F0E6FB;border-color:#F0E6FB}.say.k{background:#FDE7F0;border-color:#FDE7F0}.say.g{background:#E5F5EA;border-color:#E5F5EA}.say.y{background:#FFF6DA;border-color:#FFF6DA}.say.o{background:#FFEDDD;border-color:#FFEDDD}.say.t{background:#E0F3F6;border-color:#E0F3F6}
+.say small{font-weight:800;font-size:14px;letter-spacing:.6px;color:var(--accent-ink);text-transform:uppercase}.say p{font-size:22.5px;font-weight:600;line-height:1.32;margin:4px 0 6px}.say em{font-style:normal;font-size:16.5px;color:var(--muted);margin-top:auto}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:13px}.nums .card{display:flex;flex-direction:column;justify-content:center;padding:14px 22px}.nums b.n{font:82px/1 Fra,Deva,serif;color:var(--primary)}.nums p{font-size:18.5px;line-height:1.35;margin-top:7px}.nums .src{text-align:left;margin-top:7px}
+.story{display:grid;grid-template-columns:1fr 34px 1fr 34px 1fr;align-items:stretch}.story>i{align-self:center;justify-self:center;border:15px solid transparent;border-left:19px solid var(--accent);margin-left:14px}.story .card>small{font-weight:800;letter-spacing:1px;color:var(--accent-ink);font-size:14px}
+.tag{display:inline-block;font-size:15px}.ptable{display:flex;flex-direction:column;gap:10px;margin:0 auto}.pkey{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 20px;font-size:15.5px}.pkey i{display:inline-block;width:18px;height:18px;border-radius:5px;margin-right:7px;vertical-align:-3px}
+.pgrid{display:grid;gap:7px;flex:1;grid-auto-rows:1fr}.pgrid>div{border-radius:9px;padding:6px 8px;text-align:center;position:relative;display:flex;flex-direction:column;justify-content:center}.pgrid small{position:absolute;left:8px;top:5px;font-size:12.5px;color:var(--muted)}.pgrid b{font:34px/1.1 Fra,Deva,serif;color:var(--dark)}.pgrid span{font-size:14.5px;line-height:1.18}
+.tracker{table-layout:fixed;background:#fff}.tracker th{background:var(--dark);color:#fff;font-weight:600;font-size:15px;padding:6px 2px}.tracker th:first-child{text-align:left;padding-left:12px}.tracker td{border-bottom:1.5px solid #0000001a;text-align:center;padding:3px 0}.tracker td:first-child{text-align:left;padding:3px 12px;font-weight:600;font-size:16px;line-height:1.2}.tracker i{display:inline-block;width:26px;height:26px;border:2.5px solid var(--soft);border-radius:7px;vertical-align:middle}
+.lg .lab{font-size:16.5px;line-height:1.28}.lg .lab b{font-size:18.5px}
+.lg .lab.core b{font-size:21px}
