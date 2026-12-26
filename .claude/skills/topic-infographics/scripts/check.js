@@ -1,0 +1,48 @@
+() => [...document.querySelectorAll('.page')].map(page => {
+  const problems = [], notes = [], add = (l, t) => { if (l.length < 8 && !l.includes(t)) l.push(t); };
+  const say = e => '"' + (e.textContent || e.tagName).trim().replace(/\s+/g, ' ').slice(0, 38) + '"';
+  const foot = page.querySelector('footer').getBoundingClientRect().top, P = page.getBoundingClientRect();
+  const main = page.querySelector('main'), seen = new Set();
+  // where words really are, not where their boxes are
+  const textBox = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+  const leaves = [...main.querySelectorAll('*')].filter(e => !e.closest('svg') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()));
+  leaves.forEach(e => {
+    const t = textBox(e), size = parseFloat(getComputedStyle(e).fontSize);
+    if (t.bottom > foot - 2) add(problems, 'runs into the footer: ' + say(e));
+    if (t.right > P.right - 8 || t.left < P.left + 8) add(problems, 'runs off the side: ' + say(e));
+    const c = e.closest('.card, td, th, .bar, .note, .drum, .hook');
+    if (c) { const b = c.getBoundingClientRect(); if (t.bottom > b.bottom + 1 || t.right > b.right + 1 || t.top < b.top - 1) add(problems, 'spills out of its box: ' + say(e)); }
+    if (size < 12.5) add(problems, `too small to read (${size}px): ` + say(e));
+  });
+  page.querySelectorAll('svg text').forEach(e => { const k = e.getScreenCTM().a || 1, s = parseFloat(getComputedStyle(e).fontSize) * Math.hypot(e.getScreenCTM().a, e.getScreenCTM().b);
+    if (s < 12.5) add(problems, `diagram text too small (${s.toFixed(0)}px): ` + say(e)); });
+  // sibling blocks on top of each other
+  const kids = [...main.children].filter(e => e.getBoundingClientRect().height);
+  kids.forEach((a, i) => kids.slice(i + 1).forEach(b => { const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
+    if (Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 3 && Math.min(x.right, y.right) - Math.max(x.left, y.left) > 3) add(problems, 'blocks overlap: ' + say(a) + ' and ' + say(b)); }));
+  // a block whose content is taller than the block itself slides under the next one
+  kids.forEach(k => k.querySelectorAll('.card, .shape, table').forEach(e => { const x = e.getBoundingClientRect(), y = k.getBoundingClientRect();
+    if (x.bottom > y.bottom + 2) add(problems, 'too tall for its row, covers the next block: ' + say(e)); }));
+  const top = e => { while (e.parentElement !== main) e = e.parentElement; return e; };
+  const T = leaves.filter(e => !e.querySelector('*') || e.matches('li,p,td,th')).map(e => [e, textBox(e), top(e)]);
+  T.forEach(([a, x, p], i) => T.slice(i + 1).forEach(([b, y, q]) => { if (p === q || a.contains(b)) return;
+    if (Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 3 && Math.min(x.right, y.right) - Math.max(x.left, y.left) > 3) add(problems, 'words on top of words: ' + say(a) + ' and ' + say(b)); }));
+  page.querySelectorAll('.shape').forEach(s => {
+    const S = s.getBoundingClientRect(), L = [...s.querySelectorAll('.lab')].filter(l => l.textContent.trim());
+    const holder = s.closest('.card'); if (holder) { const h = holder.getBoundingClientRect(); if (S.bottom > h.bottom + 1 || S.right > h.right + 1) add(problems, 'diagram is bigger than its box; lower w or h'); }
+    if (S.bottom > foot) add(problems, 'diagram runs into the footer; lower h');
+    L.forEach((a, i) => { const x = textBox(a); if (x.left < S.left - 3 || x.right > S.right + 3 || x.top < S.top - 3 || x.bottom > S.bottom + 3) add(problems, 'diagram label leaves the picture: ' + say(a));
+      L.slice(i + 1).forEach(b => { const y = textBox(b); if (Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 2 && Math.min(x.right, y.right) - Math.max(x.left, y.left) > 2) add(problems, 'diagram labels overlap: ' + say(a) + ' and ' + say(b)); }); });
+  });
+  const h1 = page.querySelector('h1'), lines = Math.round(textBox(h1).height / parseFloat(getComputedStyle(h1).lineHeight));
+  if (lines > 1) add(notes, `title takes ${lines} lines; shorten it unless you meant that`);
+  page.querySelectorAll('.card').forEach(c => { if (c.querySelector('.card,.shape,svg.venn')) return; const b = c.getBoundingClientRect(), t = textBox(c), gap = b.bottom - t.bottom;
+    if (gap > 70 && gap / b.height > .34) add(notes, `empty space (${Math.round(gap)}px) under ${say(c)}`); });
+  const last = kids.length ? Math.max(...kids.map(k => k.getBoundingClientRect().bottom)) : P.top;
+  if (foot - last > 60) add(notes, `${Math.round(foot - last)}px empty above the footer; put class "fill" on the main block or add content`);
+  const words = main.innerText.trim().split(/\s+/).length;
+  if (words > 380) add(notes, 'over 380 words; cut or split into two pages');
+  if (words < 130) add(notes, 'under 130 words; probably too thin, see references/depth.md');
+  const pics = page.querySelectorAll('main svg').length; if (!pics) add(notes, 'no picture or icon on this page');
+  return { words, problems, notes };
+})
