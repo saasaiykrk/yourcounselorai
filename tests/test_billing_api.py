@@ -387,8 +387,8 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual(o["order"]["amount"], 59900)
         self.paid(o)
         me = self.client.get("/v1/billing/me").json()
-        self.assertEqual((me["plan"]["id"], me["balance"]["guided"]), ("launch", 2))
-        self.assertIn("guided_included", me["features"])
+        self.assertEqual((me["plan"]["id"], me["balance"]["guided"], me["balance"]["growth"]), ("launch", 0, 4))
+        self.assertNotIn("guided_included", me["features"], "single AI-Guided reports are bought")
         self.assertNotIn("launch", [p["id"] for p in self.client.get("/v1/billing/plans").json()["plans"]],
                          "hidden once used")
         r = self.client.post("/v1/billing/orders", json={"plan": "launch", "period": "month"})
@@ -407,7 +407,7 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual(second.status_code, 200, second.text)
         self.verify(o2, p2)                                                   # reported again
         self.webhook("payment.captured", "payment", self.rzp.payments[p2])   # and by the webhook
-        self.assertEqual(self.balance()["guided"], 2, "one trial's reports, not two")
+        self.assertEqual(self.balance()["growth"], 4, "one trial's credits, not two")
         trials = [e for e in billing_db.entitlements(self.cid) if e["plan"] == "launch" and not e.get("parent_id")]
         self.assertEqual(len(trials), 1, "one trial month, not two")
         self.assertEqual([r["amount"] for r in self.rzp.refunds], [59900], "the second payment refunded once")

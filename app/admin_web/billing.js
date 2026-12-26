@@ -12,7 +12,7 @@ const TIERS = ["launch", "learn", "practice", "byok_scale", "scale"];
 const CARDS = [...TIERS, "per_report", "print", "growth_pack", "reel_pack"];
 const UNLOCKS = { learn: "Full practice library",
                   practice: "Library · PDF downloads with your name · booking page · appointments",
-                  launch: "Everything in Practice for one month · the AI-Guided reports and credits below · once per account",
+                  launch: "Everything in Practice for one month · the credits below (AI-Guided reports are bought singly) · once per account",
                   byok_scale: "Everything in Practice · unlimited AI-Guided Case Taking with their own AI key",
                   scale: "Everything in Practice · AI-Guided reports every month · extra ones at the price below · free credits every day (below)" };
 const COSTS = "What each action uses is fixed: an AI script, a free-guide PDF, a remake or Write these with AI 1 credit; an AI video edit 2 credits a minute of the uploaded video. A failed one is given back.";

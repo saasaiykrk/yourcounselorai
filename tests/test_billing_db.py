@@ -96,26 +96,23 @@ class BillingDbTests(unittest.TestCase):
         billing_db.daily_ensure(self.cid, 4)
         self.assertEqual(billing_db.balance(self.cid)["growth"], 14, "a new day, 4 new free credits")
 
-    def test_launch_trial_gives_a_month_with_its_reports_and_reels_once(self):
+    def test_launch_trial_gives_a_month_with_four_credits_and_no_reports_once(self):
+        # Owner, 26 Dec 2026: 4 Growth Studio credits; AI-Guided reports are bought singly.
         self.assertFalse(billing_db.had_plan(self.cid, "launch"))
         o = self.order("launch")
         billing_db.fulfil(o["id"], pay(), self.cfg)
         b = billing_db.balance(self.cid)
-        self.assertEqual((b["guided"], b["reel"], b["growth"]), (2, 0, 40))
+        self.assertEqual((b["guided"], b["reel"], b["growth"]), (0, 0, 4))
         pf = billing_db.plan_features(self.cid, self.cfg)
-        self.assertIn("guided_included", pf["features"])
+        self.assertNotIn("guided_included", pf["features"])
         self.assertIn("booking", pf["features"])
         self.assertTrue(billing_db.had_plan(self.cid, "launch"))
-        billing_db.reserve(self.cid, "guided", "r1")
-        billing_db.consume(self.cid, "r1")
-        billing_db.reserve(self.cid, "guided", "r2")
-        billing_db.consume(self.cid, "r2")
         with self.assertRaises(billing.NoCredit):
-            billing_db.reserve(self.cid, "guided", "r3")
+            billing_db.reserve(self.cid, "guided", "r1")
         ents = billing_db.entitlements(self.cid)
         plan_row = next(e for e in ents if e["plan"] == "launch" and e.get("period") == "month")
         kids = [e for e in ents if e.get("parent_id") == plan_row["id"]]
-        self.assertEqual({e["plan"] for e in kids}, {"launch", "growth_pack"})
+        self.assertEqual({e["plan"] for e in kids}, {"growth_pack"})
         self.assertTrue(all(e["expires_at"] == plan_row["expires_at"] for e in kids), "they end with the month")
 
     def test_payment_grants_once_even_when_reported_twice(self):

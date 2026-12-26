@@ -654,7 +654,8 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
         notices = []
         if plan and plan["expires_at"]:
             ends = datetime.fromisoformat(plan["expires_at"])
-            if ends - now < timedelta(days=7 if plan["trial"] else 3):
+            renewed = any(s["state"] == "scheduled" for s in subs)        # the next period is already bought
+            if ends - now < timedelta(days=7) and not renewed:             # owner, 26 Dec 2026: 7 days before
                 notices.append({"kind": "expiring", "message": (
                     f"Your free months end on {ends:%d %b %Y}. Choose a plan to keep the library." if plan["trial"]
                     else f"Your {plan['name']} plan ends on {ends:%d %b %Y}.")})

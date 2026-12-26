@@ -233,22 +233,22 @@ class PriceTests(unittest.TestCase):
         c = billing.validate(billing.from_storage(old))
         self.assertEqual((c["plans"]["growth_pack"]["price"], c["plans"]["growth_pack"]["price_others"]), (44900, 50000))
         self.assertEqual((c["plans"]["reel_pack"]["credits"], c["plans"]["reel_pack"]["days"]), (4, 365))
-        self.assertEqual(c["plans"]["launch"]["credits"], 40)
+        self.assertEqual((c["plans"]["launch"]["credits"], c["plans"]["launch"]["guided_reports"]), (4, 0))
         self.assertEqual(c["plans"]["scale"]["price_year"], 1999900, "the admin's prices are kept")
         self.assertEqual(c["credits_version"], billing.CREDITS_VERSION)
         saved = billing.validate(billing.from_storage({**c, "plans": {**c["plans"], "growth_pack": {
             **c["plans"]["growth_pack"], "price": 45900}}}))
         self.assertEqual(saved["plans"]["growth_pack"]["price"], 45900, "saved since: the admin's packs are kept")
 
-    def test_launch_trial_is_one_month_with_reports_and_credits(self):
+    def test_launch_trial_is_one_month_with_four_credits_and_no_reports(self):
         p = self.c["plans"]["launch"]
         self.assertEqual((p["price_month"], p["was_month"], p["sell_month"], p["sell_year"]), (59900, 299900, True, False))
-        self.assertEqual((p["guided_reports"], p["credits"]), (2, 40))
+        self.assertEqual((p["guided_reports"], p["credits"]), (0, 4), "owner, 26 Dec 2026")
         view = {v["id"]: v for v in billing.public_plans(self.c)["plans"]}["launch"]
         self.assertEqual((view["periods"], view["once"], view["badge"]), (["month"], True, "Special launch offer"))
-        self.assertEqual(view["table"]["guided"], "2 reports included")
-        self.assertEqual(view["table"]["growth"], "40 credits included · buy 50 for ₹500")
-        self.assertIn("guided_included", billing.FEATURES["launch"])
+        self.assertIsNone(view["table"]["guided"], "single reports are bought")
+        self.assertEqual(view["table"]["growth"], "4 credits included · buy 50 for ₹500")
+        self.assertNotIn("guided_included", billing.FEATURES["launch"])
         self.assertNotIn("daily_credits", billing.FEATURES["launch"])
         price = billing.price_for(self.c, "launch", None, period="month")
         self.assertEqual((price.amount, price.days, price.credits), (59900, 30, 0))

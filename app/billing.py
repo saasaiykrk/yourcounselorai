@@ -78,7 +78,7 @@ FEATURES = {
     "byok_scale": ("library", "pdf", "booking", "appointments", "guided_own_key", "byok_growth", "byok_daily_credits"),
     "scale": ("library", "pdf", "booking", "appointments", "guided_included", "daily_credits"),
     # Launch Trial: Practice for one month, plus a few AI-Guided reports and its credits (owner, Dec 2026).
-    "launch": ("library", "pdf", "booking", "appointments", "guided_included"),
+    "launch": ("library", "pdf", "booking", "appointments"),        # owner, 26 Dec 2026: no reports included
 }
 # Bought by the month (owner, 26 December 2026), BYOK Scale also gets its monthly AI-Guided reports on our key.
 # "reel_daily" = one AI Reel Studio edit a day, India time, no carry-over (db: reel_daily_use).
@@ -126,11 +126,11 @@ DEFAULT_CONFIG: dict = {
                                          "Make a separate key just for YourCounselor and set a monthly spend limit "
                                          "on it. Your key is checked, stored encrypted and never shown again."),
         "scale": _tier(4, "Scale", 299900, 2399900, 2999900, guided_per_month=10, extra_price=12900, daily_credits=4),
-        # One month at ₹599 (was ₹2,999), once per account: 2 AI-Guided reports and 40 credits (10 sets of a script,
-        # its free guide and a 1-minute video), once, not a day: it keeps the offer inside ₹599. The admin can change both.
+        # One month at ₹599 (was ₹2,999), once per account (owner, 26 December 2026): 4 Growth Studio credits and no
+        # AI-Guided reports (single reports can be bought). The admin can change both.
         "launch": {**_tier(1, "Launch Trial", 59900, 0, badge="Special launch offer",
                            description="One month of YourCounselor at a launch price. Once per account.",
-                           sell_year=False, was_month=299900), "guided_reports": 2, "credits": 40},
+                           sell_year=False, was_month=299900), "guided_reports": 0, "credits": 4},
         "print": {"enabled": True, "visible": True, "order": 6,
                   "name": "Print one page",
                   "description": "Print or save this page as a PDF as often as you need for 24 hours.",
@@ -170,12 +170,13 @@ CREDITS_VERSION = 2       # stored with every configuration saved since the cred
 def from_storage(cfg: dict) -> dict:
     """A stored configuration, before validate(). Saved before one credits wallet (owner, 26 December 2026), its packs
     meant something else (50 Growth credits for ₹1,000; one Complete reel for ₹39): they start from the new defaults,
-    and the Launch Trial's Complete reels become its credits. The admin's other settings and prices are kept."""
+    and the Launch Trial gives 4 credits and no reports (owner, 26 December 2026). The admin's other settings and
+    prices are kept."""
     if not isinstance(cfg, dict) or cfg.get("credits_version") == CREDITS_VERSION or not isinstance(cfg.get("plans"), dict):
         return cfg
     plans = {k: v for k, v in cfg["plans"].items() if k not in ("growth_pack", "reel_pack")}
     if isinstance(plans.get("launch"), dict):
-        plans["launch"] = {k: v for k, v in plans["launch"].items() if k != "reels"}
+        plans["launch"] = {**{k: v for k, v in plans["launch"].items() if k != "reels"}, "guided_reports": 0, "credits": 4}
     return {**cfg, "plans": plans}
 
 
