@@ -146,6 +146,7 @@ jobs:
     # Run it from Actions → ci → Run workflow for analysis, widget tests and a test APK.
     # Tick "android_only" to run just this job (nothing else in the workflow runs).
     if: github.event_name == 'workflow_dispatch'
+    timeout-minutes: 45      # private repository (26 Dec 2026): a stuck build stops instead of using up the monthly minutes
     runs-on: ubuntu-latest
     defaults:
       run:
