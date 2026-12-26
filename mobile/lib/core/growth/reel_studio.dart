@@ -466,7 +466,7 @@ abstract interface class ReelStudioRepository {
 }
 
 /// The largest video the server accepts (it checks again), and the longest.
-const reelMaxBytes = 600 * 1024 * 1024;
+const reelMaxBytes = 400 * 1024 * 1024; // owner, 26 Dec 2026 (fits a 1-minute 4K video)
 const reelMaxMinutes = 1; // owner, 24 Dec 2026: scripts are 1 minute; admins up to reelMaxMinutesLong
 
 /// Admins only (long YouTube videos).

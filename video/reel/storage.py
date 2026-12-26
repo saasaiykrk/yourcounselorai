@@ -13,7 +13,7 @@ from pathlib import Path
 
 UPLOAD_TTL = timedelta(minutes=30)
 DOWNLOAD_TTL = timedelta(minutes=30)
-MAX_UPLOAD_BYTES = 600 * 1024 * 1024      # a 3-minute 4K phone video is well under this
+MAX_UPLOAD_BYTES = 400 * 1024 * 1024      # owner, 26 Dec 2026: fits a 1-minute 4K phone video
 MAX_LONG_UPLOAD_BYTES = 3 * 1024 * 1024 * 1024   # with an edit list: up to 15 minutes
 VIDEO_TYPES = ("video/mp4", "video/quicktime", "video/webm", "video/x-matroska", "video/3gpp")
 

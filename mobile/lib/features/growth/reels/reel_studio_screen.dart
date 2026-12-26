@@ -2,6 +2,7 @@
 // confirm no client appears, then the server edits it. The counsellor checks the words, watches progress, previews
 // and saves the reel to their phone or PC; "Done" deletes our working copy at once (otherwise after 24 hours).
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -89,7 +90,10 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
   ReelStudioRepository get _repo => ref.read(reelStudioRepositoryProvider);
 
   Future<void> _pick() async {
-    final f = await ImagePicker().pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 3));
+    final f = await ImagePicker().pickVideo(
+      source: ImageSource.gallery,
+      maxDuration: Duration(seconds: _maxSeconds),
+    );
     if (f != null) _setFile(f);
   }
 
@@ -97,10 +101,17 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
     setState(() {
       _file = f;
       _size = null;
+      _seconds = null;
       _note = null;
     });
     f.length().then((n) => mounted && _file == f ? setState(() => _size = n) : null, onError: (_) {});
+    // Owner, 26 Dec 2026: a video over the limit is stopped here, before it uploads (the server checks it too).
+    ref.read(videoSecondsProvider)(f.path).then((v) => mounted && _file == f ? setState(() => _seconds = v) : null);
   }
+
+  /// The chosen video's length, when the phone could read it.
+  double? _seconds;
+  bool get _tooLong => (_seconds ?? 0) > _maxSeconds + 0.5;
 
   /// The format the counsellor picked (asked every time): full screen, half and half, or the video's own shape.
   String? _format;
@@ -322,13 +333,16 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
                     Text(
                       file == null
                           ? 'Up to ${reelMinutes(_maxMinutes)}, maximum ${reelSize(_maxBytes)}'
+                          : _tooLong
+                          ? '${reelClock(_seconds!)} long: videos can be up to ${reelMinutes(_maxMinutes)}. Trim it in '
+                                "your phone's gallery, then choose it again."
                           : _size == null
                           ? 'Ready'
                           : _tooBig
                           ? '${reelSize(_size!)}: too large (maximum ${reelSize(_maxBytes)})'
                           : '${reelSize(_size!)} · ready to send (up to ${reelMinutes(_maxMinutes)}, max ${reelSize(_maxBytes)})',
                       key: const ValueKey('rs-size'),
-                      style: AppText.caption.copyWith(color: _tooBig ? AppColors.crisis : null),
+                      style: AppText.caption.copyWith(color: _tooBig || _tooLong ? AppColors.crisis : null),
                     ),
                   ],
                 ),
@@ -726,7 +740,7 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
         FilledButton.icon(
           key: const ValueKey('rs-make'),
           icon: const Icon(Icons.auto_awesome_rounded),
-          onPressed: _busy || file == null || !_noClient || _tooBig || _format == null ? null : _make,
+          onPressed: _busy || file == null || !_noClient || _tooBig || _tooLong || _format == null ? null : _make,
           label: const Text('Make my reel'),
         ),
         if (file != null && _format == null)
@@ -2063,3 +2077,21 @@ String _laterName(String kind) => switch (kind) {
   'draw' => 'drawings',
   _ => kind,
 };
+
+/// A video file's length in seconds, read on the phone before upload (null when it can't be read: the web, or a
+/// format the player doesn't know; the server still checks). Tests replace it.
+final videoSecondsProvider = Provider<Future<double?> Function(String path)>(
+  (ref) => (path) async {
+    if (kIsWeb || path.isEmpty) return null;
+    final c = VideoPlayerController.file(File(path));
+    try {
+      await c.initialize().timeout(const Duration(seconds: 8));
+      final ms = c.value.duration.inMilliseconds;
+      return ms > 0 ? ms / 1000 : null;
+    } catch (_) {
+      return null;
+    } finally {
+      await c.dispose();
+    }
+  },
+);

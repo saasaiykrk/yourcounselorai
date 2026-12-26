@@ -340,7 +340,10 @@ class ApiTests(unittest.TestCase):
     def test_an_edit_list_is_checked_tidied_and_allows_a_long_video(self):
         el = 'Main psychologist hoon|TEXT|Small name strip, lower left: your name, Psychologist|None|None|4\n'
         big = {**self.body, "size_bytes": 2 * 1024 ** 3}
-        self.assertEqual(self.c.post("/v1/reels", json=big).status_code, 413, "a reel stays under 600 MB")
+        self.assertEqual(self.c.post("/v1/reels", json=big).status_code, 413, "a reel stays under 400 MB")
+        over = {**self.body, "size_bytes": 400 * 1024 ** 2 + 1}
+        self.assertEqual(self.c.post("/v1/reels", json=over).status_code, 413, "owner, 26 Dec 2026: 400 MB")
+        self.assertEqual(self.c.post("/v1/reels", json={**self.body, "size_bytes": 399 * 1024 ** 2}).status_code, 200)
         r = self.c.post("/v1/reels", json={**big, "options": {"edit_list": "# header only\n" + el}},
                         params={"x_who": "admin"})
         self.assertEqual(r.status_code, 200, r.text)
