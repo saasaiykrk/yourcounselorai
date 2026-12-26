@@ -98,7 +98,8 @@ python3 <skill>/scripts/build.py pages.html --out out --brand yourcounselor --si
 - `--icons "money save"` finds icon names (about 2,500 available).
 - `--book "Book title"` prints in the footer; `--first 12` sets the first page number; `--lang hi` for Hindi, `mr` for Marathi.
 - New brand: copy `assets/brands/neutral.json` next to your pages file, change name, logo (a file beside it) and colours, and pass its path. Dark, deep, primary and accent all carry white text; the script warns if one is too light.
-- It needs Playwright with Chromium (Python or Node). Without it you still get the HTML file; say so rather than claiming a PDF.
+- It draws with Playwright and Chromium (Python or Node), or a Chrome already on the machine. If it prints `NO BROWSER`, try once to install one (`python3 -m playwright install chromium`, or `apt-get install -y chromium`).
+- Still no browser? Send both `-share.html` files. They are the finished pages, with fonts and drawings inside. Tell the person: open each in Chrome, press Print, choose "Save as PDF", paper as offered, margins none, background graphics on. Say plainly that the page was not checked and that you made no PDF or image. Never redraw the page with another tool (an image generator, Word, matplotlib): the look is locked and it would come out different.
 
 ## Fix, look, fix
 

@@ -2,7 +2,8 @@ const fs = require('fs'), path = require('path'), url = require('url');
 const { chromium } = require('playwright');
 (async () => {
   const [html, pdf, png, w, h] = process.argv.slice(2);
-  const b = await chromium.launch();
+  const own = process.env.INFOGRAPHIC_BROWSER;
+  const b = await chromium.launch().catch(e => { if (!own) throw e; return chromium.launch({ executablePath: own, args: ['--no-sandbox'] }); });
   const p = await b.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: 2 });
   await p.goto(url.pathToFileURL(html).href);
   await p.evaluate(() => (window.inked || document.fonts.ready).then(() => 1));

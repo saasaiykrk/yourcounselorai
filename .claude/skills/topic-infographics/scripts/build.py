@@ -129,21 +129,38 @@ def compose(src, a, hand=False):
     return f'<!doctype html><html lang="{a.lang}"><meta charset="utf-8"><meta name="viewport" content="width={w}"><title>{escape(title)}</title><style>{css}</style><body>{"".join(out)}{pen}</body></html>', (w, h)
 
 
+def system_browser():
+    """A Chrome or Chromium already on this machine, for places where Playwright came without its own."""
+    names = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "chrome", "microsoft-edge")
+    return os.environ.get("INFOGRAPHIC_BROWSER") or next((shutil.which(n) for n in names if shutil.which(n)), "")
+
+
 def render(html, pdf, pngs, size):
-    """Python Playwright when it is installed, else Node Playwright."""
+    """Python Playwright when it is installed, else Node Playwright. Returns None when there is no browser to draw with."""
+    own = system_browser()
     check = (ROOT / "scripts/check.js").read_text()
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
         node = shutil.which("node")
         if not node:
-            sys.exit(f"Wrote {html}, but found no Playwright to make the PDF. Install it, or print the HTML to PDF from a browser.")
-        r = subprocess.run([node, str(ROOT / "scripts/render.js"), str(html), str(pdf), str(pngs), str(size[0]), str(size[1])], capture_output=True, text=True)
+            return None
+        r = subprocess.run([node, str(ROOT / "scripts/render.js"), str(html), str(pdf), str(pngs), str(size[0]), str(size[1])], capture_output=True, text=True, env={**os.environ, "INFOGRAPHIC_BROWSER": own})
         if r.returncode:
-            sys.exit(f"Wrote {html}, but the PDF step failed:\n{r.stderr[-1500:]}")
+            print(f"The PDF step failed: {r.stderr[-600:]}", file=sys.stderr)
+            return None
         return json.loads(r.stdout)
     with sync_playwright() as p:
-        br = p.chromium.launch()
+        try:
+            br = p.chromium.launch()
+        except Exception as first:
+            try:
+                br = p.chromium.launch(executable_path=own, args=["--no-sandbox"]) if own else None
+            except Exception as second:
+                first, br = second, None
+            if not br:
+                print(f"The PDF step failed: {str(first)[:600]}", file=sys.stderr)
+                return None
         pg = br.new_page(viewport={"width": size[0], "height": size[1]}, device_scale_factor=2)
         pg.goto(Path(html).as_uri())
         pg.evaluate("(window.inked||document.fonts.ready).then(()=>1)")
@@ -189,7 +206,12 @@ def main():
         hp = Path(f"{stem}-share.html").resolve()
         hp.write_text(html, encoding="utf-8")
         print(f"{style.upper()} (from {source.name})")
-        for i, p in enumerate(render(hp, f"{stem}.pdf", stem, size), a.first):
+        result = render(hp, f"{stem}.pdf", stem, size)
+        if result is None:
+            bad += 1
+            print(f"Wrote {hp.name}. NO BROWSER here, so no PDF or PNG was made and the page was NOT checked.")
+            continue
+        for i, p in enumerate(result, a.first):
             bad += len(p["problems"])
             print(f'Page {i}: {p["words"]} words' + ("" if p["problems"] or p["notes"] else ", clean"))
             for x in p["problems"]:
