@@ -123,10 +123,13 @@ class ValidateTests(unittest.TestCase):
     def test_limits(self):
         ok = Media(60, 1080, 1920, 30, True, 0)
         validate(ok)
+        validate(Media(600, 1080, 1920, 30, True, 0))         # owner, 26 Dec 2026: counsellors up to 10 minutes
+        with self.assertRaisesRegex(MediaError, "up to 10 minutes long"):
+            validate(Media(601, 1080, 1920, 30, True, 0))
+        validate(Media(900, 1080, 1920, 30, True, 0), 900)    # admins: up to 15 minutes
         with self.assertRaisesRegex(MediaError, "up to 1 minute long"):
-            validate(Media(75, 1080, 1920, 30, True, 0))      # owner, 24 Dec 2026: 1 minute for counsellors
-        validate(Media(600, 1080, 1920, 30, True, 0), 900)    # admins: up to 15 minutes
-        for bad in (Media(200, 1080, 1920, 30, True, 0), Media(60, 1080, 1920, 30, False, 0),
+            validate(Media(75, 1080, 1920, 30, True, 0), 60)
+        for bad in (Media(700, 1080, 1920, 30, True, 0), Media(60, 1080, 1920, 30, False, 0),
                     Media(2, 1080, 1920, 30, True, 0), Media(60, 200, 150, 30, True, 0)):
             with self.assertRaises(MediaError):
                 validate(bad)

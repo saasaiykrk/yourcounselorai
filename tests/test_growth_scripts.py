@@ -327,7 +327,7 @@ class ScriptApiTests(unittest.TestCase):
         b = r.json()
         self.assertEqual(b["keyword"], "CALM")
         self.assertIn("#exams #pune", b["caption"])
-        self.assertEqual(len(self.credits.held), 1, "one Growth credit")
+        self.assertEqual((len(self.credits.held), self.credits.kinds), (1, ["post_texts"]), "one credit")
         self.assertEqual(self.model.calls[0]["script"], "Sleep well.")
         self.assertEqual(self.store.list_scripts("c1"), [], "nothing saved until the counsellor saves")
         bad = self.client.post("/v1/growth/scripts/own/suggest", json={"title": "x", "text": "Call 98123 45678"})
@@ -343,6 +343,7 @@ class ScriptApiTests(unittest.TestCase):
         self.assertEqual(self.model.calls[2]["previous_output"]["keyword"], "LISTEN")
         self.assertIn("3 new hook options", self.model.calls[2]["rewrite"])
         self.assertEqual(len(self.client.get("/v1/growth/scripts").json()["scripts"]), 2)
+        self.assertEqual(self.credits.kinds, ["script", "remake"], "a new script, then a remake: 1 credit each")
 
     def test_sensitive_topic_needs_the_crisis_line(self):
         t = next(t for t in topic_bank.bank().values() if t.sensitive and t.specialty_id == "counselling")

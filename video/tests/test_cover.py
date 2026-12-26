@@ -318,6 +318,17 @@ class CoverApiTests(unittest.TestCase):
         self.assertEqual((req["frame"], req["headline"], req["first_frame"]), (1, "Small steps help", True))
         self.assertEqual(self.woken, [1])
 
+    def test_up_to_five_new_covers_for_one_reel(self):
+        # Owner, 26 Dec 2026: covers are free, but each starts the video server: 5 new ones a reel.
+        self.finish()
+        for i in range(5):
+            r = self.c.post(f"/v1/reels/{self.jid}/cover", json={"frame": 1, "headline": f"Small steps {i}"})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(r.json()["result"]["cover"]["made"], i + 1)
+        r = self.c.post(f"/v1/reels/{self.jid}/cover", json={"frame": 1, "headline": "One more"})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (429, "cover_limit"))
+        self.assertIn("5 new covers", r.json()["detail"]["message"])
+
     def test_their_own_picture(self):
         self.finish()
         up = f"/v1/reels/{self.jid}/cover/upload"

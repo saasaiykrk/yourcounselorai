@@ -10,7 +10,6 @@ Growth Studio free-guide endpoints (step 6, version 2: 2-page guides). Installed
   PUT  /v1/growth/handouts/{id}/look    another look for the same content (no AI call)
   GET  /v1/growth/handouts/{id}/pdf     the PDF, drawn now with the counsellor's current Brand Kit and booking page
 """
-import contextlib
 import dataclasses
 import os
 import uuid
@@ -36,8 +35,7 @@ def view(row: dict, brand: dict | None = None) -> dict:
 
 
 def install(app, store, ai, brand_kit_required, credits=None):
-    """`credits`: an AI script's first guide is part of that script (free); a remake, or a guide for one of the
-    counsellor's own scripts, is one "guide" charge (Scale's daily PDF, else a Growth credit)."""
+    """`credits`: every AI free-guide PDF is one "guide" charge (1 credit; owner, 26 Dec 2026)."""
     from fastapi import Depends, HTTPException
     from fastapi.responses import Response
     from pydantic import BaseModel
@@ -170,9 +168,9 @@ def install(app, store, ai, brand_kit_required, credits=None):
         def with_format(g):
             return {**g, "format": {"type": gtype, "look": look, "angle": angle}, "take_confirmed": False}
 
-        # The first guide of an AI script is part of that script. A remake, or a guide for the counsellor's own
-        # script, is a "guide": Scale's free guide PDF of the day, else one Growth credit (BYOK Scale: their own key).
-        with charged(credits, c, "guide") if existing or own else contextlib.nullcontext():
+        # Every free-guide PDF made by AI is a "guide": 1 credit (owner, 26 Dec 2026: an AI script and its guide are
+        # 1 + 1), today's free credits first (BYOK Scale: their own key, no credit).
+        with charged(credits, c, "guide"):
             gen = make()
             _, pages = render(c, with_format(gen.output), language, topic.sensitive)
             fix = handouts.page_fix(pages)

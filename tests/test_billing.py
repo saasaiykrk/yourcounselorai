@@ -55,7 +55,7 @@ class ConfigTests(unittest.TestCase):
                          "sub_30": {"price": 199900}, "sub_50": {}, "byok": {"fee": 0}}}
         c = billing.validate(old)
         self.assertEqual(c["plans"]["per_report"]["prices"]["guided"], 14900, "the per-report prices are kept")
-        self.assertEqual(c["plans"]["scale"]["price_year"], 1999900, "new plans start at the defaults")
+        self.assertEqual(c["plans"]["scale"]["price_year"], 2399900, "new plans start at the defaults")
         self.assertNotIn("rollover", c)
 
     def test_the_default_plans_are_the_launch_prices(self):
@@ -63,15 +63,16 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual([p[n]["name"] for n in billing.TIERS],
                          ["Learn", "Practice", "Launch Trial", "BYOK Scale", "Scale"])
         self.assertEqual({n: (p[n]["price_month"], p[n]["price_year"], p[n]["was_year"]) for n in billing.TIERS},
-                         {"learn": (59900, 499900, 0), "practice": (99900, 599900, 999900), "launch": (59900, 0, 0),
-                          "byok_scale": (199900, 1499900, 1999900), "scale": (299900, 1999900, 2999900)})
+                         # Owner, 26 Dec 2026: a year costs about 8 months; BYOK Scale's year stays ₹14,999.
+                         {"learn": (49900, 399900, 0), "practice": (99900, 799900, 999900), "launch": (59900, 0, 0),
+                          "byok_scale": (199900, 1499900, 1999900), "scale": (299900, 2399900, 2999900)})
         self.assertEqual((p["learn"]["trial_days"], p["scale"]["guided_per_month"], p["scale"]["extra_price"]),
                          (90, 10, 12900))
         self.assertEqual(p["per_report"]["prices"], {"guided": 19900, "direct": 9900}, "per report unchanged")
         self.assertEqual((p["print"]["price"], p["print"]["hours"]), (4900, 24), "single print unchanged")
 
     def test_what_each_plan_unlocks(self):
-        self.assertEqual(billing.FEATURES["learn"], ("library", "reel_packs"))  # reels: every plan
+        self.assertEqual(billing.FEATURES["learn"], ("library",))       # credits can be bought on every plan
         self.assertNotIn("guided_own_key", billing.FEATURES["practice"])
         self.assertIn("guided_own_key", billing.FEATURES["byok_scale"])
         self.assertIn("guided_included", billing.FEATURES["scale"])
@@ -83,7 +84,7 @@ class ConfigTests(unittest.TestCase):
         b = copy.deepcopy(a)
         b["plans"]["scale"]["price_year"] = 2499900
         b["enabled"] = True
-        self.assertEqual(billing.diff(a, b), {"enabled": [False, True], "plans.scale.price_year": [1999900, 2499900]})
+        self.assertEqual(billing.diff(a, b), {"enabled": [False, True], "plans.scale.price_year": [2399900, 2499900]})
         b["plans"]["practice"]["enabled"] = False
         self.assertEqual(billing.newly_disabled(a, b), ["practice"])
 
@@ -92,20 +93,24 @@ class PriceTests(unittest.TestCase):
     def setUp(self):
         self.c = billing.validate(cfg(enabled=True))
 
-    def test_complete_reels_are_bought_in_any_quantity(self):
-        p = billing.price_for(self.c, "reel_pack", None, quantity=10)
-        self.assertEqual((p.amount, p.credits, p.report_type, p.quantity), (39000, 10, "reel", 10))
+    def test_members_top_up_four_credits_at_a_time_up_to_five(self):
+        # Owner, 26 Dec 2026: Scale and BYOK Scale buy 4 credits for ₹39, 1 to 5 at a time; others buy in 50s.
+        p = billing.price_for(self.c, "reel_pack", None, quantity=5, member=True)
+        self.assertEqual((p.amount, p.credits, p.report_type, p.quantity, p.days), (19500, 20, "growth", 5, 365))
+        self.assertEqual(billing.price_for(self.c, "reel_pack", None, member=True).amount, 3900)
         with self.assertRaises(billing.NotPurchasable):
-            billing.price_for(self.c, "reel_pack", None, quantity=51)
+            billing.price_for(self.c, "reel_pack", None, quantity=6, member=True)
+        with self.assertRaises(billing.NotPurchasable) as e:
+            billing.price_for(self.c, "reel_pack", None)
+        self.assertIn("50s", e.exception.detail)
         with self.assertRaises(billing.NotPurchasable):
             billing.price_for(self.c, "per_report", "guided", quantity=2)
-        self.assertTrue(all("reel_packs" in billing.FEATURES[t] for t in billing.TIERS), "every plan")
 
     def test_prices_come_from_the_configuration(self):
         p = billing.price_for(self.c, "per_report", "guided")
         self.assertEqual((p.amount, p.credits, p.days, p.report_type), (19900, 1, None, "guided"))
         p = billing.price_for(self.c, "practice", None, period="year")
-        self.assertEqual((p.amount, p.credits, p.days, p.period), (599900, 0, 365, "year"))
+        self.assertEqual((p.amount, p.credits, p.days, p.period), (799900, 0, 365, "year"))
         p = billing.price_for(self.c, "practice", None, period="month")
         self.assertEqual((p.amount, p.days), (99900, 30))
         self.c["plans"]["practice"]["price_year"] = 549900
@@ -161,10 +166,17 @@ class PriceTests(unittest.TestCase):
         del old["plans"]["print"]
         self.assertEqual(billing.validate(old)["plans"]["print"]["price"], 4900, "saved configs from before get the default")
 
-    def test_a_growth_pack_is_fifty_growth_credits_for_a_thousand_rupees_for_a_year(self):
+    def test_credits_in_fifties_cost_less_for_members_and_last_a_year(self):
+        # Owner, 26 Dec 2026: everyone ₹500 for each 50 (100 = ₹1,000); Scale / BYOK Scale 50 = ₹449, 100 = ₹849.
         p = billing.price_for(self.c, "growth_pack", None)
-        self.assertEqual((p.amount, p.credits, p.days, p.report_type, p.item), (100000, 50, 365, "growth", None))
-        self.assertEqual(billing.price_for(self.c, "growth_pack", "growth").amount, 100000)
+        self.assertEqual((p.amount, p.credits, p.days, p.report_type, p.item), (50000, 50, 365, "growth", None))
+        self.assertEqual(billing.price_for(self.c, "growth_pack", "growth", quantity=2).amount, 100000)
+        self.assertEqual(billing.price_for(self.c, "growth_pack", None, quantity=3).credits, 150)
+        self.assertEqual(billing.price_for(self.c, "growth_pack", None, member=True).amount, 44900)
+        self.assertEqual(billing.price_for(self.c, "growth_pack", None, quantity=2, member=True).amount, 84900)
+        self.assertEqual(billing.price_for(self.c, "growth_pack", None, quantity=3, member=True).amount, 84900 + 44900)
+        with self.assertRaises(billing.NotPurchasable):
+            billing.price_for(self.c, "growth_pack", None, quantity=11)
         for bad in ({"report_type": "guided"}, {"item": "cbt"}, {"period": "month"}):
             with self.assertRaises(billing.NotPurchasable, msg=bad):
                 billing.price_for(self.c, "growth_pack", bad.get("report_type"), item=bad.get("item"),
@@ -174,7 +186,7 @@ class PriceTests(unittest.TestCase):
             billing.price_for(self.c, "growth_pack", None)
 
     def test_growth_pack_settings_are_checked_and_old_configs_get_the_default(self):
-        for bad in ({"price": -1}, {"credits": 0}, {"days": 0}, {"days": 401}):
+        for bad in ({"price": -1}, {"credits": 0}, {"days": 0}, {"days": 401}, {"price_100": -1}, {"price_others": 50}):
             c = cfg()
             c["plans"]["growth_pack"].update(bad)
             with self.assertRaises(billing.ConfigError, msg=bad):
@@ -184,33 +196,60 @@ class PriceTests(unittest.TestCase):
         self.assertEqual(billing.validate(old)["plans"]["growth_pack"]["credits"], 50)
 
     def test_who_gets_growth_studio(self):
-        self.assertNotIn("growth_packs", billing.FEATURES["learn"], "Learn has no Growth Studio")
-        self.assertEqual({t for t in billing.TIERS if "growth_packs" in billing.FEATURES[t]},
-                         {"practice", "launch", "byok_scale", "scale"})
-        # Daily pack (owner, 26 Dec 2026): Scale 1 script + 1 more guide PDF + 1 reel edit; BYOK Scale its own key.
-        self.assertEqual({t for t in billing.TIERS if "growth_daily" in billing.FEATURES[t]}, {"scale"})
-        self.assertEqual({t for t in billing.TIERS if "pdf_daily" in billing.FEATURES[t]}, {"scale"})
+        # Credits (owner, 26 Dec 2026): Scale 4 free a day, BYOK Scale 2 (once its key is connected) and its own key
+        # for scripts and guides; everyone can buy credits.
+        self.assertEqual({t for t in billing.TIERS if "daily_credits" in billing.FEATURES[t]}, {"scale"})
+        self.assertEqual({t for t in billing.TIERS if "byok_daily_credits" in billing.FEATURES[t]}, {"byok_scale"})
         self.assertEqual({t for t in billing.TIERS if "byok_growth" in billing.FEATURES[t]}, {"byok_scale"})
-        self.assertEqual({t for t in billing.TIERS if "reel_daily" in billing.FEATURES[t]}, {"byok_scale", "scale"})
+        self.assertEqual((self.c["plans"]["scale"]["daily_credits"], self.c["plans"]["byok_scale"]["daily_credits"]),
+                         (4, 2))
         view = {p["id"]: p for p in billing.public_plans(self.c)["plans"]}
-        self.assertEqual(view["scale"]["table"]["growth"], "Every day: 1 script, 1 extra guide PDF, 1 AI reel edit · 50 for ₹1,000")
-        self.assertEqual(view["byok_scale"]["table"]["growth"], "Scripts and free guides on your own Gemini key · 1 AI reel edit a day")
-        self.assertEqual(view["practice"]["table"]["growth"], "Buy 50 for ₹1,000")
-        self.assertIsNone(view["learn"]["table"]["growth"])
+        self.assertEqual(view["scale"]["table"]["growth"], "4 free credits a day · buy 100 for ₹849")
+        self.assertEqual(view["byok_scale"]["table"]["growth"],
+                         "Scripts and free guides on your own Gemini key · 2 free credits a day · buy 100 for ₹849")
+        self.assertEqual(view["practice"]["table"]["growth"], "Buy 50 for ₹500")
+        self.assertEqual(view["learn"]["table"]["growth"], "Buy 50 for ₹500")
+        self.assertEqual((view["scale"]["daily_credits"], view["byok_scale"]["daily_credits"]), (4, 2))
         self.assertNotIn("growth_pack", view, "bought from Growth Studio, not the plans list")
         usd = billing.in_currency({**self.c, "usd_rate": 85}, "USD")
-        self.assertEqual(usd["plans"]["growth_pack"]["price"], 1199)
+        self.assertEqual((usd["plans"]["growth_pack"]["price"], usd["plans"]["growth_pack"]["price_100"],
+                          usd["plans"]["growth_pack"]["price_others"]), (599, 999, 599))
+        with self.assertRaises(billing.ConfigError):
+            billing.validate({"plans": {"scale": {"daily_credits": -1}}})
 
-    def test_launch_trial_is_one_month_with_reports_and_reels(self):
+    def test_what_each_action_uses(self):
+        self.assertEqual(billing.CREDIT_COSTS, {"script": 1, "remake": 1, "guide": 1, "post_texts": 1})
+        # 2 credits a minute of the uploaded video, every started minute after a 10-second grace.
+        for seconds, credits in ((0, 2), (30, 2), (60, 2), (70, 2), (71, 4), (130, 4), (131, 6), (160, 6),
+                                 (180, 6), (190, 6), (191, 8), (600, 20)):
+            self.assertEqual(billing.video_credits(seconds), credits, seconds)
+
+    def test_settings_saved_before_the_credits_wallet_get_the_new_packs(self):
+        # The live settings of 23 Dec 2026: 50 Growth credits for ₹1,000 and a ₹39 Complete reel, Launch's 10 reels.
+        old = {"enabled": True, "plans": {"growth_pack": {"price": 100000, "credits": 50, "days": 365},
+                                          "reel_pack": {"price": 3900, "credits": 1, "days": 90},
+                                          "launch": {"reels": 10, "guided_reports": 2},
+                                          "scale": {"price_year": 1999900}}}
+        c = billing.validate(billing.from_storage(old))
+        self.assertEqual((c["plans"]["growth_pack"]["price"], c["plans"]["growth_pack"]["price_others"]), (44900, 50000))
+        self.assertEqual((c["plans"]["reel_pack"]["credits"], c["plans"]["reel_pack"]["days"]), (4, 365))
+        self.assertEqual(c["plans"]["launch"]["credits"], 40)
+        self.assertEqual(c["plans"]["scale"]["price_year"], 1999900, "the admin's prices are kept")
+        self.assertEqual(c["credits_version"], billing.CREDITS_VERSION)
+        saved = billing.validate(billing.from_storage({**c, "plans": {**c["plans"], "growth_pack": {
+            **c["plans"]["growth_pack"], "price": 45900}}}))
+        self.assertEqual(saved["plans"]["growth_pack"]["price"], 45900, "saved since: the admin's packs are kept")
+
+    def test_launch_trial_is_one_month_with_reports_and_credits(self):
         p = self.c["plans"]["launch"]
         self.assertEqual((p["price_month"], p["was_month"], p["sell_month"], p["sell_year"]), (59900, 299900, True, False))
-        self.assertEqual((p["guided_reports"], p["reels"]), (2, 10))
+        self.assertEqual((p["guided_reports"], p["credits"]), (2, 40))
         view = {v["id"]: v for v in billing.public_plans(self.c)["plans"]}["launch"]
         self.assertEqual((view["periods"], view["once"], view["badge"]), (["month"], True, "Special launch offer"))
         self.assertEqual(view["table"]["guided"], "2 reports included")
-        self.assertEqual(view["table"]["growth"], "10 Complete reels included")
+        self.assertEqual(view["table"]["growth"], "40 credits included · buy 50 for ₹500")
         self.assertIn("guided_included", billing.FEATURES["launch"])
-        self.assertNotIn("growth_daily", billing.FEATURES["launch"])
+        self.assertNotIn("daily_credits", billing.FEATURES["launch"])
         price = billing.price_for(self.c, "launch", None, period="month")
         self.assertEqual((price.amount, price.days, price.credits), (59900, 30, 0))
         with self.assertRaises(billing.NotPurchasable):
@@ -220,14 +259,14 @@ class PriceTests(unittest.TestCase):
             billing.validate(bad)
         self.assertIn("launch: one month only (switch off Sell yearly)", e.exception.problems)
         with self.assertRaises(billing.ConfigError):
-            billing.validate({"plans": {"launch": {"reels": -1}}})
-        self.assertEqual(billing.validate({"plans": {"launch": {"reels": 30}}})["plans"]["launch"]["reels"], 30)
+            billing.validate({"plans": {"launch": {"credits": -1}}})
+        self.assertEqual(billing.validate({"plans": {"launch": {"credits": 60}}})["plans"]["launch"]["credits"], 60)
         usd = billing.in_currency({**self.c, "usd_rate": 85}, "USD")["plans"]["launch"]
         self.assertEqual((usd["price_month"], usd["was_month"]), (799, 3599))
 
     def test_monthly_scale_and_byok_scale(self):
         # Owner, 26 December 2026: bought by the month, Scale (₹2,999) gives 10 AI-Guided reports a month; BYOK Scale
-        # (₹1,999) gives 2 AI-Guided reports a month. The daily pack is the same monthly and yearly.
+        # (₹1,999) gives 2 AI-Guided reports a month. Daily credits are the same monthly and yearly.
         p = self.c["plans"]
         self.assertEqual((p["scale"]["price_month"], p["byok_scale"]["price_month"]), (299900, 199900))
         self.assertEqual(p["byok_scale"]["month_reports"], 2)
@@ -235,21 +274,21 @@ class PriceTests(unittest.TestCase):
         self.assertEqual(billing.plan_features("byok_scale", "year"), frozenset(billing.FEATURES["byok_scale"]))
         self.assertEqual(billing.plan_features("scale", "admin"), frozenset(billing.FEATURES["scale"]))
         sm = billing.plan_features("scale", "month")
-        self.assertTrue({"guided_included", "growth_daily", "reel_daily"} <= sm)
+        self.assertTrue({"guided_included", "daily_credits"} <= sm)
         bm = billing.plan_features("byok_scale", "month")
-        self.assertTrue({"guided_own_key", "guided_included", "reel_daily"} <= bm)
-        self.assertNotIn("growth_daily", bm, "BYOK Scale writes on its own key, not a free script of ours")
+        self.assertTrue({"guided_own_key", "guided_included", "byok_daily_credits"} <= bm)
+        self.assertNotIn("daily_credits", bm, "BYOK Scale writes on its own key; its own daily credits")
         self.assertIn("byok_growth", bm)
-        self.assertNotIn("reel_daily", billing.plan_features("practice", "month"))
-        self.assertIn("reel_daily", billing.ALL_FEATURES)
+        self.assertNotIn("daily_credits", billing.plan_features("practice", "month"))
         self.assertEqual(billing.price_for(self.c, "scale", None, period="month").credits, 10)
         self.assertEqual(billing.price_for(self.c, "byok_scale", None, period="month").credits, 2)
         self.assertEqual(billing.price_for(self.c, "byok_scale", None, period="year").credits, 0)
         views = {v["id"]: v for v in billing.public_plans(self.c)["plans"]}
-        self.assertEqual(views["scale"]["month_table"]["growth"], "Every day: 1 script, 1 extra guide PDF, 1 AI reel edit · 50 for ₹1,000")
+        self.assertEqual(views["scale"]["month_table"]["growth"], "4 free credits a day · buy 100 for ₹849")
         self.assertEqual(views["scale"]["month_table"]["guided"], "10 per month · extra ₹129 each")
-        self.assertEqual(views["scale"]["table"]["growth"], "Every day: 1 script, 1 extra guide PDF, 1 AI reel edit · 50 for ₹1,000", "yearly the same")
-        self.assertEqual(views["byok_scale"]["month_table"]["growth"], "Scripts and free guides on your own Gemini key · 1 AI reel edit a day")
+        self.assertEqual(views["scale"]["table"]["growth"], "4 free credits a day · buy 100 for ₹849", "yearly the same")
+        self.assertEqual(views["byok_scale"]["month_table"]["growth"],
+                         "Scripts and free guides on your own Gemini key · 2 free credits a day · buy 100 for ₹849")
         self.assertEqual(views["byok_scale"]["month_table"]["guided"],
                          "2 per month, or unlimited with your own AI key")
         self.assertEqual(views["byok_scale"]["table"]["guided"], "Unlimited, with your own AI key")
@@ -265,7 +304,7 @@ class PriceTests(unittest.TestCase):
         view = billing.public_plans(self.c)
         self.assertEqual([p["id"] for p in view["plans"]], ["per_report", "launch", "learn", "byok_scale", "scale"])
         scale = view["plans"][4]
-        self.assertEqual(scale, {**scale, "kind": "tier", "badge": "Launch offer", "price_year": 1999900,
+        self.assertEqual(scale, {**scale, "kind": "tier", "badge": "Launch offer", "price_year": 2399900,
                                  "was_year": 2999900, "price_month": 299900, "periods": ["month", "year"]})
         self.assertEqual(scale["table"]["guided"], "10 per month · extra ₹129 each")
         self.assertEqual(view["plans"][3]["table"]["guided"], "Unlimited, with your own AI key")

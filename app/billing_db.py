@@ -17,17 +17,21 @@ from .billing import AlreadyCharged, InProgress, NoCredit  # noqa: F401  (raised
 from .db import _conn
 
 STALE_RESERVATION = timedelta(minutes=20)   # a report that never finished gives its credit back
-CREDIT_PLANS = ("per_report", "scale", "launch", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack", "reel_pack")
+CREDIT_PLANS = ("per_report", "scale", "launch", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack", "reel_pack",
+                "daily")
 # Which credits pay for which report. sub_30/sub_50 are retired plans: any grant still running keeps working.
+# Growth Studio credits (owner, 26 Dec 2026): one wallet, rows with report_type 'growth' (bought, granted, Launch's,
+# today's free ones: "daily"). Rows of a Complete reel bought before then ('reel') no longer pay for anything.
 _PAYS = {"guided": ("scale", "launch", "byok_scale", "scale_extra", "manual", "sub_30", "sub_50"), "direct": ("manual", "sub_30", "sub_50"),
-         "growth": ("growth_pack",), "reel": ("reel_pack",)}
+         "growth": ("growth_pack", "reel_pack", "daily"), "reel": ()}
 _TIERS_SQL = "('learn','practice','launch','byok_scale','scale')"
 
 
 def _counts_credits(e: dict) -> bool:
     """Rows that hold credits (and so can run out). A plan's own row (Learn, Practice, ...) holds none:
     it is the access; Scale's reports are in its monthly allowance rows."""
-    return e["plan"] in ("per_report", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack", "reel_pack") or (
+    return e["plan"] in ("per_report", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack", "reel_pack",
+                         "daily") or (
         e["plan"] in ("scale", "launch", "byok_scale") and e.get("period") == "allowance")
 
 
@@ -49,7 +53,7 @@ def get_config() -> tuple[int, dict]:
         row = None            # migration 006 not applied yet: pricing cannot have been switched on
     if not row:
         return 0, billing.validate({})
-    return row["version"], billing.validate(row["config"])
+    return row["version"], billing.validate(billing.from_storage(row["config"]))
 
 
 def save_config(cfg: dict, admin_id, changes: dict) -> int:
@@ -196,18 +200,12 @@ def _grant(c, cid, plan: str, order: dict | None, cfg: dict, *, credits: int | N
     elif plan == "scale_extra":
         credits, report_type = 1, "guided"
     elif plan in ("growth_pack", "reel_pack"):
-        # Bought: the pack's size and validity at the time of the order. Granted by an admin: as given.
-        report_type = "growth" if plan == "growth_pack" else "reel"
+        # Credits (blocks of 50, or members' top-ups of 4). Bought: the size and validity at the time of the order.
+        # Granted by an admin: as given.
+        report_type = "growth"
         qty = int(order.get("quantity") or 1) if order else 1
         credits = credits or (order["credits"] if order and order.get("credits") else p["credits"] * qty)
         expires = now + timedelta(days=days or p["days"])
-        if plan == "reel_pack":
-            # A Complete reel = one script with its free guide (a Growth credit) + one AI edit (the reel credit).
-            # The Growth part is a child of the reel entitlement, so a refund or cancellation ends both.
-            ent = dict(_insert_ent(c, cid, plan, report_type, item, credits, now, expires, order, note, actor, None))
-            _insert_ent(c, cid, "growth_pack", "growth", None, credits, now, expires, None,
-                        "included with Complete reel", actor, None, parent=ent["id"])
-            return ent
     else:  # manual
         expires = now + timedelta(days=days) if days else None
     return dict(_insert_ent(c, cid, plan, report_type, item, credits, now, expires, order, note, actor, None))
@@ -252,16 +250,14 @@ def _grant_tier(c, cid, plan, order, cfg, *, days=None, actor=None, note=None) -
                     starts + timedelta(days=days), None, "BYOK Scale: AI-Guided reports for this month", actor,
                     "allowance", parent=ent["id"])
     if plan == "launch":
-        # Its reports and Complete reels last as long as the trial, and end with it (children of the plan row).
+        # Its reports and credits last as long as the trial, and end with it (children of the plan row).
         p, ends = cfg["plans"]["launch"], starts + timedelta(days=days)
         if p["guided_reports"]:
             _insert_ent(c, cid, "launch", None, None, p["guided_reports"], starts, ends, None,
                         "Launch Trial: AI-Guided reports", actor, "allowance", parent=ent["id"])
-        if p["reels"]:
-            _insert_ent(c, cid, "reel_pack", "reel", None, p["reels"], starts, ends, None,
-                        "Launch Trial: Complete reels", actor, None, parent=ent["id"])
-            _insert_ent(c, cid, "growth_pack", "growth", None, p["reels"], starts, ends, None,
-                        "Launch Trial: scripts for its Complete reels", actor, None, parent=ent["id"])
+        if p.get("credits"):
+            _insert_ent(c, cid, "growth_pack", "growth", None, p["credits"], starts, ends, None,
+                        "Launch Trial: credits", actor, None, parent=ent["id"])
     return dict(ent)
 
 
@@ -437,35 +433,44 @@ def forget_event(event_id: str) -> None:
 
 # --- credits ---------------------------------------------------------------------------
 def _release_stale(c, cid) -> None:
-    stale = c.execute(
-        """select r.request_key, r.entitlement_id from credit_ledger r
-           where r.clinician_id=%s and r.kind='reserve' and r.created_at < %s
-             and (select count(*) from credit_ledger x where x.clinician_id=r.clinician_id
-                    and x.request_key=r.request_key and x.kind in ('consume','release'))
-                 < (select count(*) from credit_ledger y where y.clinician_id=r.clinician_id
-                    and y.request_key=r.request_key and y.kind='reserve')""",
-        (str(cid), _now() - STALE_RESERVATION)).fetchall()
-    for s in stale:
-        _undo_reserve(c, cid, s["request_key"], s["entitlement_id"], "stale reservation released")
+    keys = c.execute("""select distinct request_key from credit_ledger where clinician_id=%s and kind='reserve'
+                          and request_key is not null and created_at < %s and created_at > %s""",
+                     (str(cid), _now() - STALE_RESERVATION, _now() - timedelta(days=30))).fetchall()
+    for k in keys:
+        for ent_id, amount in _open_reservation(c, cid, k["request_key"]):
+            _undo_reserve(c, cid, k["request_key"], ent_id, amount, "stale reservation released")
 
 
-def _open_reservation(c, cid, key: str):
-    rows = c.execute("""select kind, entitlement_id from credit_ledger where clinician_id=%s and request_key=%s
+def _open_reservation(c, cid, key: str) -> list[tuple[str, int]]:
+    """The credits still held for this request: [(entitlement, how many)]. A request can hold several credits
+    (an AI video edit) from several rows; they are spent or given back together."""
+    rows = c.execute("""select kind, entitlement_id, amount from credit_ledger where clinician_id=%s and request_key=%s
                         order by id""", (str(cid), key)).fetchall()
-    opened = [r for r in rows if r["kind"] == "reserve"]
-    closed = [r for r in rows if r["kind"] in ("consume", "release")]
-    return opened[-1]["entitlement_id"] if len(opened) > len(closed) else None
+    held: list[tuple[str, int]] = []
+    for r in rows:
+        if r["kind"] == "reserve":
+            held.append((r["entitlement_id"], max(1, -int(r["amount"] or -1))))
+        elif r["kind"] == "consume":                  # one row spends everything held (one per request in the db)
+            held = []
+        elif r["kind"] == "release":
+            for i, (e, _) in enumerate(held):
+                if str(e) == str(r["entitlement_id"]):
+                    del held[i]
+                    break
+    return held
 
 
-def _undo_reserve(c, cid, key, ent_id, reason: str) -> None:
-    c.execute("update entitlements set credits_reserved = credits_reserved - 1 where id=%s and credits_reserved > 0",
-              (str(ent_id),))
+def _undo_reserve(c, cid, key, ent_id, amount: int, reason: str) -> None:
+    c.execute("""update entitlements set credits_reserved = greatest(0, credits_reserved - %s) where id=%s""",
+              (amount, str(ent_id)))
     c.execute("""insert into credit_ledger (clinician_id, entitlement_id, kind, amount, request_key, reason)
-                 values (%s,%s,'release',1,%s,%s)""", (str(cid), str(ent_id), key, reason[:200]))
+                 values (%s,%s,'release',%s,%s,%s)""", (str(cid), str(ent_id), amount, key, reason[:200]))
 
 
-def reserve(cid, report_type: str, request_key: str) -> str:
-    """Holds one credit for this report. Raises AlreadyCharged, InProgress or NoCredit."""
+def reserve(cid, report_type: str, request_key: str, amount: int = 1, reason: str | None = None) -> str:
+    """Holds `amount` credits for this request (soonest-ending first: today's free credits, then bought ones).
+    Raises AlreadyCharged, InProgress or NoCredit (nothing is held unless all of them can be)."""
+    amount = max(1, int(amount))
     with _conn() as c, c.transaction():
         _lock(c, cid)
         _release_stale(c, cid)
@@ -474,42 +479,83 @@ def reserve(cid, report_type: str, request_key: str) -> str:
             raise AlreadyCharged()
         if _open_reservation(c, cid, request_key):
             raise InProgress()
-        ent = c.execute(
-            """select id from entitlements
+        type_sql = "report_type='growth'" if report_type == "growth" else "true"
+        ents = c.execute(
+            f"""select id, credits_total - credits_used - credits_reserved as left from entitlements
                where clinician_id=%s and status='active' and starts_at <= now()
                  and (expires_at is null or expires_at > now())
                  and credits_used + credits_reserved < credits_total
-                 and (plan = any(%s) or (plan='per_report' and report_type=%s))
-               order by expires_at nulls last, created_at limit 1 for update""",
-            (str(cid), list(_PAYS[report_type]), report_type)).fetchone()
-        if not ent:
+                 and ((plan = any(%s) and {type_sql}) or (plan='per_report' and report_type=%s))
+               order by expires_at nulls last, created_at for update""",
+            (str(cid), list(_PAYS[report_type]), report_type)).fetchall()
+        if sum(e["left"] for e in ents) < amount:
             raise NoCredit()
-        c.execute("update entitlements set credits_reserved = credits_reserved + 1 where id=%s", (str(ent["id"]),))
-        c.execute("""insert into credit_ledger (clinician_id, entitlement_id, kind, amount, report_type, request_key)
-                     values (%s,%s,'reserve',-1,%s,%s)""", (str(cid), str(ent["id"]), report_type, request_key))
-        return str(ent["id"])
+        need, first = amount, None
+        for e in ents:
+            take = min(need, e["left"])
+            c.execute("update entitlements set credits_reserved = credits_reserved + %s where id=%s",
+                      (take, str(e["id"])))
+            c.execute("""insert into credit_ledger (clinician_id, entitlement_id, kind, amount, report_type, request_key,
+                                                    reason) values (%s,%s,'reserve',%s,%s,%s,%s)""",
+                      (str(cid), str(e["id"]), -take, report_type, request_key, (reason or "")[:200] or None))
+            first, need = first or str(e["id"]), need - take
+            if not need:
+                break
+        return first
 
 
 def consume(cid, request_key: str) -> None:
-    """The report was delivered: the held credit is spent."""
+    """Delivered: the held credits are spent."""
     with _conn() as c, c.transaction():
         _lock(c, cid)
-        ent_id = _open_reservation(c, cid, request_key)
-        if ent_id is None:
-            return
-        c.execute("""update entitlements set credits_reserved = credits_reserved - 1, credits_used = credits_used + 1
-                     where id=%s""", (str(ent_id),))
-        c.execute("""insert into credit_ledger (clinician_id, entitlement_id, kind, amount, request_key)
-                     values (%s,%s,'consume',0,%s)""", (str(cid), str(ent_id), request_key))
+        held_now = _open_reservation(c, cid, request_key)
+        for ent_id, amount in held_now:
+            c.execute("""update entitlements set credits_reserved = greatest(0, credits_reserved - %s),
+                                                 credits_used = credits_used + %s where id=%s""",
+                      (amount, amount, str(ent_id)))
+        if held_now:
+            c.execute("""insert into credit_ledger (clinician_id, entitlement_id, kind, amount, request_key)
+                         values (%s,%s,'consume',0,%s)""", (str(cid), str(held_now[0][0]), request_key))
 
 
 def release(cid, request_key: str, reason: str) -> None:
-    """The report failed or was held back: the held credit is given back."""
+    """Failed or held back: the held credits are given back."""
     with _conn() as c, c.transaction():
         _lock(c, cid)
-        ent_id = _open_reservation(c, cid, request_key)
-        if ent_id is not None:
-            _undo_reserve(c, cid, request_key, ent_id, reason)
+        for ent_id, amount in _open_reservation(c, cid, request_key):
+            _undo_reserve(c, cid, request_key, ent_id, amount, reason)
+
+
+def held(cid, request_key: str) -> int:
+    """Credits held for this request now."""
+    with _conn() as c:
+        return sum(a for _, a in _open_reservation(c, cid, request_key))
+
+
+# --- today's free credits (Scale 4, BYOK Scale 2; owner, 26 Dec 2026) -------------------------
+def daily_ensure(cid, credits: int) -> None:
+    """Today's free credits (India time) as a row that ends at midnight, so they are spent first and never carry
+    over. Made on first use each day; a day already started is not changed."""
+    if credits <= 0:
+        return
+    with _conn() as c, c.transaction():
+        _lock(c, cid)
+        start = c.execute(f"select ({_INDIA_DAY})::timestamp at time zone 'Asia/Kolkata' s").fetchone()["s"]
+        if c.execute("select 1 from entitlements where clinician_id=%s and plan='daily' and starts_at=%s",
+                     (str(cid), start)).fetchone():
+            return
+        _insert_ent(c, cid, "daily", "growth", None, credits, start, start + timedelta(days=1), None,
+                    "Today's free credits", None, None)
+
+
+def daily_left(cid) -> int | None:
+    """Today's free credits not yet used; None if today's row isn't made yet."""
+    with _conn() as c:
+        row = c.execute(f"""select credits_total - credits_used - credits_reserved l from entitlements
+                            where clinician_id=%s and plan='daily'
+                              and starts_at = ({_INDIA_DAY})::timestamp at time zone 'Asia/Kolkata'""",
+                        (str(cid),)).fetchone()
+    return None if row is None else max(0, row["l"])
 
 
 def was_charged(cid, request_key: str) -> bool:
@@ -552,7 +598,7 @@ def entitlements(cid, include_old: bool = True) -> list[dict]:
         for e in rows:
             e["state"] = _state(e, now)
             e["remaining"] = max(0, e["credits_total"] - e["credits_used"] - e["credits_reserved"])
-            if e["state"] == "expired" and e["remaining"] > 0:
+            if e["state"] == "expired" and e["remaining"] > 0 and e["plan"] != "daily":
                 c.execute("""insert into credit_ledger (clinician_id, entitlement_id, kind, amount, reason)
                              values (%s,%s,'expire',%s,'period ended') on conflict do nothing""",
                           (str(cid), str(e["id"]), -e["remaining"]))
@@ -567,8 +613,9 @@ def balance(cid) -> dict:
     for t in billing.REPORT_TYPES:
         out[t] = sum(e["remaining"] for e in ents if e["plan"] in _PAYS[t]
                      or (e["plan"] == "per_report" and e["report_type"] == t))
-    out["growth"] = sum(e["remaining"] for e in ents if e["plan"] in _PAYS["growth"])
-    out["reel"] = sum(e["remaining"] for e in ents if e["plan"] in _PAYS["reel"])
+    out["growth"] = sum(e["remaining"] for e in ents if e["plan"] in _PAYS["growth"] and e["report_type"] == "growth")
+    out["daily"] = sum(e["remaining"] for e in ents if e["plan"] == "daily")
+    out["reel"] = 0
     return out
 
 

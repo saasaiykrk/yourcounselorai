@@ -433,15 +433,16 @@ class HandoutApiTests(unittest.TestCase):
         bad = self.client.put("/v1/growth/brand-kit", json={"session_minutes": 500})
         self.assertEqual(bad.status_code, 422)
 
-    def test_the_first_guide_is_part_of_its_script_and_a_remake_costs_one_credit(self):
+    def test_every_ai_guide_costs_one_credit_and_the_look_and_pdf_are_free(self):
+        # Owner, 26 Dec 2026: an AI script and its free guide are 1 + 1 credits.
         sid = self.add_script()
         g = self.make(sid)
-        self.assertEqual(self.credits.held, [], "the first guide is free")
+        self.assertEqual(len(self.credits.held), 1, "the first guide is 1 credit")
         self.client.put(f"/v1/growth/handouts/{g['id']}/look", json={"look": "bold"})
         self.assertIn(self.client.get(f"/v1/growth/handouts/{g['id']}/pdf").status_code, (200, 409))
-        self.assertEqual(self.credits.held, [], "changing the look and the PDF are free")
+        self.assertEqual(len(self.credits.held), 1, "changing the look and the PDF are free")
         self.make(sid, remake=True)
-        self.assertEqual(len(self.credits.held), 1)
+        self.assertEqual(len(self.credits.held), 2)
         self.assertEqual(self.credits.settled[-1][1], True)
         self.credits.refuse = True
         r = self.client.post("/v1/growth/handouts", json={"script_id": sid, "remake": True})
@@ -464,7 +465,7 @@ class HandoutApiTests(unittest.TestCase):
     def test_a_guide_from_my_own_script_is_one_guide_charge_and_treated_as_sensitive(self):
         sid = self.add_own()
         g = self.make(sid, t="cheat_sheet", keyword="SUNDAY", guide_type="cheat_sheet")
-        self.assertEqual(self.credits.kinds, ["guide"], "Scale's free PDF of the day, else one credit")
+        self.assertEqual(self.credits.kinds, ["guide"], "1 credit (today's free ones first)")
         sent = self.model.calls[0]
         self.assertTrue(sent["topic"]["own_script"])
         self.assertEqual(sent["topic"]["points"], [], "the guide finds its 4 points in my words")
@@ -489,12 +490,12 @@ class HandoutApiTests(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()["detail"]["error"]), (409, "keyword_first"))
         self.assertEqual(self.model.calls, [], "no AI call")
 
-    def test_an_ai_scripts_first_guide_stays_free_and_a_remake_is_a_guide_charge(self):
+    def test_an_ai_scripts_first_guide_and_a_remake_are_guide_charges(self):
         sid = self.add_script()
         self.make(sid)
-        self.assertEqual(getattr(self.credits, "kinds", []), [])
-        self.make(sid, remake=True)
         self.assertEqual(self.credits.kinds, ["guide"])
+        self.make(sid, remake=True)
+        self.assertEqual(self.credits.kinds, ["guide", "guide"])
 
     def test_options(self):
         o = self.client.get("/v1/growth/handouts/options").json()

@@ -299,7 +299,7 @@ class BillingApiTests(unittest.TestCase):
         r = self.verify(o4, self.rzp.pay(o4["checkout"]["order_id"], status="failed"))
         self.assertEqual(r.json()["order"]["status"], "failed")
         self.assertEqual(self.balance()["guided"], 0)
-        self.assertEqual(billing_db.plan_features(self.cid, main.BILLING.config()[1])["features"], {"library", "reel_packs"},
+        self.assertEqual(billing_db.plan_features(self.cid, main.BILLING.config()[1])["features"], {"library"},
                          "only the free months")
         mine = {x["status"] for x in self.client.get("/v1/billing/orders").json()["orders"]}
         self.assertNotIn("paid", mine)
@@ -367,7 +367,7 @@ class BillingApiTests(unittest.TestCase):
         r = self.client.post("/v1/billing/orders", json={"plan": "practice", "period": "year"})
         self.assertEqual(r.status_code, 409)
         r = self.client.post("/v1/billing/orders", json={"plan": "scale", "period": "year", "amount": 1})
-        self.assertEqual(r.json()["order"]["amount"], 1999900, "an amount sent by the app is ignored")
+        self.assertEqual(r.json()["order"]["amount"], 2399900, "an amount sent by the app is ignored")
         self.assertEqual(r.json()["order"]["period"], "year")
         self.assertIn("Scale · yearly", r.json()["checkout"]["description"])
         for bad in ({"plan": "scale"}, {"plan": "scale", "period": "week"}, {"plan": "sub_30"}, {"plan": "byok"}):
@@ -506,7 +506,7 @@ class BillingApiTests(unittest.TestCase):
         self.configure({"enabled": True})
         me = self.client.get("/v1/billing/me").json()
         self.assertEqual((me["plan"]["id"], me["plan"]["trial"]), ("learn", True))
-        self.assertEqual(me["features"], ["library", "reel_packs"])
+        self.assertEqual(me["features"], ["library"])
         self.paid(self.buy("scale"))
         me = self.client.get("/v1/billing/me").json()
         self.assertEqual((me["plan"]["id"], me["plan"]["period"], me["plan"]["trial"]), ("scale", "month", False))
@@ -544,20 +544,24 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual((r.json()["detail"]["plan"], r.json()["detail"]["price"]), ("per_report", 9900))
 
     # --- AI Reel Studio: anyone can buy reels, plan or not (owner, 21 December 2026) ----------------
-    def test_a_counsellor_with_no_plan_can_buy_any_number_of_reels(self):
+    def test_a_counsellor_with_no_plan_buys_credits_in_fifties_not_top_ups(self):
+        # Owner, 26 Dec 2026: anyone can buy credits; without Scale or BYOK Scale, in blocks of 50 (₹500 each).
         cfg = billing.validate({"enabled": True})
         cfg["plans"]["learn"]["trial_days"] = 0                # no free months: this account has no plan at all
         self.configure(cfg)
         c = {**db.get_clinician(self.cid), "id": self.cid}
         self.assertEqual(main.BILLING.features(self.cid), frozenset(), "no plan")
-        offer = main.BILLING.reel_status(c)["offer"]
-        self.assertIsNotNone(offer, "the per-reel price is offered without a plan")
-        self.assertEqual(offer["price"], 3900)
-        r = self.client.post("/v1/billing/orders", json={"plan": "reel_pack", "quantity": 7})
+        st = main.BILLING.reel_status(c)
+        self.assertEqual([(o["plan"], o["credits"], o["price"]) for o in st["offers"]],
+                         [("growth_pack", 50, 50000), ("growth_pack", 100, 100000)])
+        r = self.client.post("/v1/billing/orders", json={"plan": "reel_pack", "quantity": 1})
+        self.assertEqual(r.status_code, 409, "top-ups are for Scale and BYOK Scale")
+        r = self.client.post("/v1/billing/orders", json={"plan": "growth_pack", "quantity": 2})
         self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(r.json()["order"]["amount"], 3900 * 7)
+        self.assertEqual(r.json()["order"]["amount"], 100000)
+        self.assertIn("100 credits", r.json()["checkout"]["description"])
         self.paid(r.json())
-        self.assertEqual(self.balance()["reel"], 7)
+        self.assertEqual((self.balance()["growth"], self.balance()["reel"]), (100, 0))
 
     # --- Growth Studio credits (P1-14) --------------------------------------------------------------
     def key_connected(self):
@@ -589,37 +593,45 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual(self.grow().kind, "free")
         self.assertFalse(main.BILLING.growth_status({"id": self.cid})["pricing"])
 
-    def test_learn_has_no_growth_studio_and_cannot_buy_packs(self):
+    def test_learn_buys_credits_in_fifties_and_spends_one_a_script(self):
         self.configure({"enabled": True})                      # Learn's free months start on the first check
         e = self.grow()
-        self.assertEqual((e.status_code, e.detail["error"], e.detail["feature"]), (402, "plan_required", "growth"))
-        self.assertIn("Scale", e.detail["message"])
-        self.assertTrue(main.BILLING.growth_status({"id": self.cid})["locked"])
-        r = self.client.post("/v1/billing/orders", json={"plan": "growth_pack"})
-        self.assertEqual(r.status_code, 402, "Learn can't buy Growth credits")
+        self.assertEqual((e.status_code, e.detail["error"], e.detail["needed"], e.detail["have"]),
+                         (402, "payment_required", 1, 0))
+        self.assertEqual([(o["credits"], o["price"]) for o in e.detail["offers"]], [(50, 50000), (100, 100000)])
+        self.assertIn("needs 1 credit. You have 0.", e.detail["message"])
+        self.assertFalse(main.BILLING.growth_status({"id": self.cid})["locked"], "Learn can buy credits")
+        self.paid(self.buy("growth_pack"))
+        self.assertEqual(self.balance()["growth"], 50)
+        self.assertEqual(self.grow().kind, "credit")
 
-    def test_practice_buys_a_pack_of_fifty_for_a_year_and_spends_one_per_script(self):
+    def test_practice_buys_fifty_for_a_year_and_each_action_uses_its_credits(self):
         self.configure({"enabled": True})
         self.paid(self.buy("practice"))
         e = self.grow()
         self.assertEqual((e.status_code, e.detail["error"], e.detail["plan"], e.detail["price"], e.detail["credits"]),
-                         (402, "payment_required", "growth_pack", 100000, 50), "no free script on Practice")
+                         (402, "payment_required", "growth_pack", 50000, 50), "no free credits on Practice")
         o = self.buy("growth_pack")
-        self.assertEqual(o["order"]["amount"], 100000)
+        self.assertEqual(o["order"]["amount"], 50000)
         self.assertIn("50 credits", o["checkout"]["description"])
         self.paid(o)
         self.assertEqual(self.balance()["growth"], 50)
-        self.assertEqual((self.balance()["guided"], self.balance()["any"]), (0, 0), "Growth credits are only for Growth")
+        self.assertEqual((self.balance()["guided"], self.balance()["any"]), (0, 0), "credits are only for Growth")
         ent = next(e for e in billing_db.entitlements(self.cid) if e["plan"] == "growth_pack")
         self.assertEqual((ent["expires_at"] - ent["starts_at"]).days, 365)
-        f = self.grow()
-        self.assertEqual((f.kind, f.reserved), ("credit", True))
-        self.settle(f, True)
+        for kind in ("script", "guide", "remake", "post_texts"):     # 1 credit each
+            f = self.grow(kind)
+            self.assertEqual((f.kind, f.reserved), ("credit", True), kind)
+            self.settle(f, True)
         f = self.grow()
         self.settle(f, False)                                 # the AI failed: given back
-        self.assertEqual(self.balance()["growth"], 49)
+        self.assertEqual(self.balance()["growth"], 46)
+        history = [r for r in billing_db.ledger(self.cid) if r["kind"] == "reserve"]
+        self.assertEqual({r["reason"] for r in history},
+                         {"An AI script", "A free-guide PDF", "A remake", "Writing these with AI"})
         st = self.growth_status()
-        self.assertEqual((st["daily"], st["credits"], st["locked"]), (False, 49, False))
+        self.assertEqual((st["daily_total"], st["credits"], st["locked"], st["member"]), (0, 46, False, False))
+        self.assertEqual(st["costs"], {"script": 1, "remake": 1, "guide": 1, "post_texts": 1, "video_per_minute": 2})
 
     def test_own_scripts_and_raw_downloads_need_scale_or_credits(self):
         # Owner, 24 Dec 2026: Scale / BYOK Scale (the free script a day), or anyone with credits left.
@@ -635,124 +647,78 @@ class BillingApiTests(unittest.TestCase):
         self.paid(self.buy("scale"))
         self.assertTrue(self.growth_status()["own"])
 
-    def test_scale_gets_one_free_script_a_day_that_does_not_carry_over(self):
+    def test_scale_gets_four_free_credits_a_day_used_first_with_no_carry_over(self):
         self.configure({"enabled": True})
         self.paid(self.buy("scale"))
-        self.assertEqual(self.growth_status()["message"], "Today's free script is ready to use.")
-        f = self.grow()
-        self.assertEqual(f.kind, "daily")
+        st = self.growth_status()
+        self.assertEqual((st["daily_total"], st["daily_left"], st["credits"], st["member"]), (4, 4, 4, True))
+        f = self.grow()                                       # a script: 1 of today's 4
         self.settle(f, True)
-        self.assertTrue(self.growth_status()["daily_used"])
+        self.settle(self.grow("guide"), True)                 # its free guide: 1 more
+        f, key = self.reel(2)                                 # a 1-minute video: 2
+        self.assertEqual(f, "credit")
+        main.BILLING.reel_settle(self.cid, key, f, True)
+        st = self.growth_status()
+        self.assertEqual((st["daily_left"], st["credits"], st["daily_used"]), (0, 0, True))
         e = self.grow()
-        self.assertEqual((e.status_code, e.detail["plan"]), (402, "growth_pack"))
-        self.assertIn("used today's free script", e.detail["message"])
-        billing_db.admin_grant(self.cid, "growth_pack", self.admin_id, "test", main.BILLING.config()[1], 2, None)
-        self.assertEqual(self.grow().kind, "credit", "after the free one, pack credits")
-        # Tomorrow (India time) there is a new free script; yesterday's unused one is gone, not added.
-        _sql_exec("update growth_daily_use set day = day - 1 where clinician_id=%s", self.cid)
-        self.assertFalse(self.growth_status()["daily_used"])
-        self.assertEqual(self.grow().kind, "daily")
-        self.assertEqual(self.grow().kind, "credit")
+        self.assertEqual((e.status_code, e.detail["needed"], e.detail["have"]), (402, 1, 0))
+        self.assertEqual([(o["plan"], o["credits"], o["price"]) for o in e.detail["offers"]],
+                         [("reel_pack", 4, 3900), ("growth_pack", 50, 44900), ("growth_pack", 100, 84900)],
+                         "members: top-ups of 4 and member prices")
+        r = self.client.post("/v1/billing/orders", json={"plan": "reel_pack", "quantity": 2})
+        self.assertEqual(r.json()["order"]["amount"], 7800)
+        self.paid(r.json())
+        self.assertEqual(self.balance()["growth"], 8)
+        # Tomorrow (India time): 4 new free credits; yesterday's unused ones are gone, the bought ones stay.
+        _sql_exec("update entitlements set starts_at = starts_at - interval '1 day', expires_at = now() - interval "
+                  "'1 second' where clinician_id=%s and plan='daily'", self.cid)
+        st = self.growth_status()
+        self.assertEqual((st["daily_left"], st["credits"]), (4, 12))
 
-    # --- Monthly Scale and BYOK Scale (owner, 26 December 2026) ---------------------------------------
-    def reel(self):
-        """Start one AI reel edit: the funding ("daily", "credit"), or the HTTPException it raised."""
+    # --- AI video edits: 2 credits a minute (owner, 26 December 2026) --------------------------------
+    def reel(self, credits=2):
+        """Start one AI reel edit holding `credits`: the funding, or the HTTPException it raised."""
         c = {**db.get_clinician(self.cid), "id": self.cid}
         key = "reel-" + uuid.uuid4().hex
         try:
-            return main.BILLING.reel_authorize(c, key), key
+            return main.BILLING.reel_authorize(c, key, credits), key
         except main.HTTPException as e:
             return e, key
 
-    def test_monthly_scale_gives_ten_reports_a_free_script_and_a_reel_edit_a_day(self):
+    def test_a_video_uses_two_credits_a_minute_and_a_failed_edit_gives_all_back(self):
         self.configure({"enabled": True})
-        self.paid(self.buy("scale", period="month"))
-        self.assertEqual(self.balance()["guided"], 10)
-        self.assertEqual(self.grow().kind, "daily", "1 free script a day")
-        c = {**db.get_clinician(self.cid), "id": self.cid}
-        st = main.BILLING.reel_status(c)
-        self.assertEqual((st["daily"], st["daily_used"]), (True, False))
-        f, key = self.reel()
-        self.assertEqual(f, "daily")
-        main.BILLING.reel_settle(self.cid, key, f, True)
-        self.assertTrue(main.BILLING.reel_status(c)["daily_used"])
-        e, _ = self.reel()
-        self.assertEqual(e.status_code, 402, "one a day; more are bought")
-        billing_db.admin_grant(self.cid, "reel_pack", self.admin_id, "test", main.BILLING.config()[1], 1, None)
-        self.assertEqual(self.reel()[0], "credit", "after the free one, reel credits")
-        # Tomorrow (India time) there is a new one; an unused day does not carry over.
-        _sql_exec("update reel_daily_use set day = day - 1 where clinician_id=%s", self.cid)
-        self.assertEqual(self.reel()[0], "daily")
-
-    def test_a_failed_daily_reel_edit_can_be_used_again_the_same_day(self):
-        self.configure({"enabled": True})
-        self.paid(self.buy("scale", period="month"))
-        f, key = self.reel()
-        self.assertEqual(f, "daily")
+        self.paid(self.buy("practice"))
+        billing_db.admin_grant(self.cid, "growth_pack", self.admin_id, "test", main.BILLING.config()[1], 8, None)
+        e, _ = self.reel(10)                                  # a 5-minute video, 8 credits
+        self.assertEqual((e.status_code, e.detail["needed"], e.detail["have"]), (402, 10, 8))
+        self.assertIn("This video needs 10 credits. You have 8.", e.detail["message"])
+        self.assertEqual(self.balance()["growth"], 8, "nothing held")
+        f, key = self.reel(6)                                 # 2:40
+        self.assertEqual((f, self.balance()["growth"]), ("credit", 2))
+        self.assertTrue(main.BILLING.reel_more(self.cid, key, 2), "the file was longer: 2 more")
+        self.assertFalse(main.BILLING.reel_more(self.cid, key + "x", 2), "not enough left")
         main.BILLING.reel_settle(self.cid, key, f, False)
-        self.assertEqual(self.reel()[0], "daily")
+        self.assertEqual(self.balance()["growth"], 8, "a failed edit gives every credit back")
+        f, key = self.reel(6)
+        main.BILLING.reel_settle(self.cid, key, f, True)
+        self.assertEqual(self.balance()["growth"], 2)
+        self.assertEqual(self.reel(6)[0].status_code, 402)
+        st = main.BILLING.reel_status({**db.get_clinician(self.cid), "id": self.cid})
+        self.assertEqual((st["credits"], st["per_minute"], st["grace_seconds"]), (2, 2, 10))
 
-    def test_before_migration_032_the_daily_edit_falls_back_to_reel_credits(self):
-        # The server deploys on merge; the table is made by hand in Supabase. Until then, nothing breaks.
+    def test_a_video_edit_started_before_the_credits_wallet_still_settles(self):
         self.configure({"enabled": True})
-        self.paid(self.buy("scale", period="month"))
-        billing_db.admin_grant(self.cid, "reel_pack", self.admin_id, "test", main.BILLING.config()[1], 1, None)
+        billing_db.admin_grant(self.cid, "scale", self.admin_id, "test", main.BILLING.config()[1], None, 30)
+        main.BILLING.reel_settle(self.cid, "old-job", "daily", False)      # its daily row may be gone: no error
 
-        def missing(*_a):
-            raise RuntimeError("relation reel_daily_use does not exist")
-        with mock.patch.object(billing_db, "reel_daily_take", missing), \
-                mock.patch.object(billing_db, "reel_daily_used", missing):
-            c = {**db.get_clinician(self.cid), "id": self.cid}
-            self.assertEqual((main.BILLING.reel_status(c)["daily"]), False)
-            self.assertEqual(self.reel()[0], "credit")
-
-    # --- The daily pack (owner, 26 December 2026): monthly and yearly alike -------------------------------
-    def test_yearly_scale_gets_the_daily_pack_too(self):
+    def test_yearly_scale_gets_the_free_credits_too(self):
         self.configure({"enabled": True})
         self.paid(self.buy("scale", period="year"))
-        self.assertEqual(self.grow().kind, "daily", "1 script")
-        self.assertEqual(self.grow("guide").kind, "daily_guide", "1 more guide PDF")
-        self.assertEqual(self.reel()[0], "daily", "1 AI reel edit")
+        self.assertEqual(self.growth_status()["daily_total"], 4)
+        self.assertEqual(self.reel(4)[0], "credit", "4 free credits: a 2-minute video")
+        self.assertEqual(self.balance()["growth"], 0)
 
-    def test_scale_daily_pdf_then_credits_and_it_resets_at_midnight(self):
-        self.configure({"enabled": True})
-        self.paid(self.buy("scale", period="month"))
-        st = self.growth_status()
-        self.assertEqual((st["pdf_daily"], st["pdf_daily_used"], st["own_key"]), (True, False, False))
-        f = self.grow("guide")
-        self.assertEqual(f.kind, "daily_guide")
-        self.settle(f, True)
-        self.assertTrue(self.growth_status()["pdf_daily_used"])
-        e = self.grow("guide")
-        self.assertEqual(e.status_code, 402, "one a day; then Growth credits")
-        self.assertIn("used today's free guide PDF", e.detail["message"])
-        self.assertEqual(self.grow().kind, "daily", "the script of the day is separate from the PDF")
-        billing_db.admin_grant(self.cid, "growth_pack", self.admin_id, "test", main.BILLING.config()[1], 1, None)
-        self.assertEqual(self.grow("guide").kind, "credit")
-        _sql_exec("update guide_daily_use set day = day - 1 where clinician_id=%s", self.cid)
-        self.assertEqual(self.grow("guide").kind, "daily_guide", "a new one tomorrow (India time), no carry-over")
-
-    def test_a_failed_daily_pdf_can_be_used_again_the_same_day(self):
-        self.configure({"enabled": True})
-        self.paid(self.buy("scale", period="year"))
-        f = self.grow("guide")
-        self.settle(f, False)
-        self.assertFalse(self.growth_status()["pdf_daily_used"])
-        self.assertEqual(self.grow("guide").kind, "daily_guide")
-
-    def test_before_migration_033_the_daily_pdf_falls_back_to_credits(self):
-        self.configure({"enabled": True})
-        self.paid(self.buy("scale", period="year"))
-        billing_db.admin_grant(self.cid, "growth_pack", self.admin_id, "test", main.BILLING.config()[1], 1, None)
-
-        def missing(*_a):
-            raise RuntimeError("relation guide_daily_use does not exist")
-        with mock.patch.object(billing_db, "guide_daily_take", missing), \
-                mock.patch.object(billing_db, "guide_daily_used", missing):
-            self.assertFalse(main.BILLING.growth_status({"id": self.cid})["pdf_daily"])
-            self.assertEqual(self.grow("guide").kind, "credit")
-
-    def test_monthly_byok_scale_gives_two_reports_a_reel_edit_a_day_and_own_key_growth(self):
+    def test_monthly_byok_scale_gives_two_reports_two_free_credits_and_own_key_growth(self):
         self.configure({"enabled": True})
         self.key_connected()
         self.paid(self.buy("byok_scale", period="month"))
@@ -761,16 +727,19 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual(self.balance()["guided"], 1)
         self.assertEqual(self.grow().kind, "own_key", "scripts on their own key, no credit")
         self.assertEqual(self.grow("guide").kind, "own_key")
-        self.assertEqual(self.reel()[0], "daily")
+        self.assertEqual(self.growth_status()["daily_total"], 2)
+        self.assertEqual(self.reel(2)[0], "credit", "a 1-minute video from today's 2 free credits")
+        self.assertEqual(self.reel(2)[0].status_code, 402)
 
-    def test_yearly_byok_scale_runs_growth_on_its_own_key_and_has_a_reel_edit_a_day(self):
+    def test_yearly_byok_scale_runs_growth_on_its_own_key_with_two_free_credits(self):
         self.configure({"enabled": True})
         self.key_connected()
         self.paid(self.buy("byok_scale", period="year"))
         self.assertEqual(self.balance()["guided"], 0)
         self.assertEqual(self.grow().kind, "own_key")
-        self.assertTrue(main.BILLING.reel_status({"id": self.cid})["daily"])
-        self.assertEqual(self.reel()[0], "daily")
+        st = main.BILLING.reel_status({"id": self.cid})
+        self.assertEqual((st["daily"], st["daily_total"]), (True, 2))
+        self.assertEqual(self.reel(2)[0], "credit")
 
     def test_byok_scale_has_a_quiet_cap_of_30_a_day(self):
         from app import billing
@@ -786,7 +755,7 @@ class BillingApiTests(unittest.TestCase):
             self.settle(self.grow(), True)
         e = self.grow("guide")
         self.assertEqual((e.status_code, e.detail["error"]), (429, "daily_cap"))
-        self.assertEqual(self.balance()["growth"], 0, "never a credit")
+        self.assertFalse([r for r in billing_db.ledger(self.cid) if r["kind"] == "reserve"], "never a credit")
         self.assertEqual(self.growth_status()["own_key_left"], 0)
         _sql_exec("update byok_day_use set day = day - 1 where clinician_id=%s", self.cid)
         self.assertEqual(self.grow().kind, "own_key", "it starts again at midnight, India time")
@@ -797,8 +766,10 @@ class BillingApiTests(unittest.TestCase):
         st = self.growth_status()
         self.assertEqual((st["own_key"], st["own_key_ready"]), (True, False))
         self.assertIn("Add it under Pricing", st["message"])
-        self.assertFalse(main.BILLING.reel_status({"id": self.cid})["daily"], "no free video edit without the key")
+        self.assertFalse(main.BILLING.reel_status({"id": self.cid})["daily"], "no free credits without the key")
         self.assertEqual(self.reel()[0].status_code, 402, "no free video edit without the key")
+        billing_db.admin_grant(self.cid, "growth_pack", self.admin_id, "bought", main.BILLING.config()[1], 4, None)
+        self.assertEqual(self.reel()[0], "credit", "bought credits work without the key")
         e = self.grow()
         self.assertEqual((e.status_code, e.detail["error"]), (409, "own_key_needed"), "nothing runs without the key")
         e = self.grow("guide")
@@ -806,14 +777,15 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual(self.growth_status()["own_key_left"], 0)
         self.key_connected()
         st = self.growth_status()
-        self.assertEqual((st["own_key_ready"], st["own_key_left"]), (True, 30))
+        self.assertEqual((st["own_key_ready"], st["own_key_left"], st["daily_total"]), (True, 30, 2))
         self.assertEqual(self.grow().kind, "own_key")
 
-    def test_byok_and_scale_together_use_the_scale_daily_pack_on_our_key(self):
+    def test_byok_and_scale_together_use_scales_free_credits_on_our_key(self):
         self.configure({"enabled": True})
         billing_db.admin_grant(self.cid, "byok_scale", self.admin_id, "test", main.BILLING.config()[1], None, 30)
         billing_db.admin_grant(self.cid, "scale", self.admin_id, "test", main.BILLING.config()[1], None, 30)
-        self.assertEqual(self.grow().kind, "daily")
+        self.assertEqual(self.grow().kind, "credit")
+        self.assertEqual(self.growth_status()["daily_total"], 4)
         self.assertIsNone(main.BILLING.growth_own_model(self.cid))
 
     def test_own_scripts_stay_open_on_monthly_byok_scale_after_its_reports_are_used(self):
@@ -834,14 +806,13 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(self.balance()["guided"], 0)
 
-    def test_a_failed_free_script_can_be_used_again_the_same_day(self):
+    def test_a_failed_script_gives_back_todays_free_credit(self):
         self.configure({"enabled": True})
         billing_db.admin_grant(self.cid, "scale", self.admin_id, "test", main.BILLING.config()[1], None, 30)
         f = self.grow()
-        self.assertEqual(f.kind, "daily")
+        self.assertEqual(self.growth_status()["daily_left"], 3)
         self.settle(f, False)
-        self.assertFalse(self.growth_status()["daily_used"])
-        self.assertEqual(self.grow().kind, "daily")
+        self.assertEqual(self.growth_status()["daily_left"], 4)
 
     def test_an_admin_gives_growth_credits(self):
         self.configure({"enabled": True})

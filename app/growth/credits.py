@@ -2,10 +2,11 @@
 What an AI generation in Growth Studio costs (P1-14): the rules live in app/billing.py and BillingService; this is
 the small seam the Growth routes call, so they stay testable without billing.
 
-  * Counted: a new script (its first free guide included), a script remake, a guide remake, a guide for one of the
-    counsellor's own scripts. One each ("script" or "guide": Scale's daily pack has one of each a day).
-  * Free: editing by hand, approving, changing a guide's look, booking line or "My take", the PDF.
-  * A generation that fails (AI error, every draft blocked) gives its credit, or today's free script, back.
+  * Counted (owner, 26 Dec 2026; app/billing.py CREDIT_COSTS): a new AI script ("script"), a script remake
+    ("remake"), every AI free-guide PDF ("guide": a script's first, a new version, one for an own script) and
+    "Write these with AI" for an own script ("post_texts"). 1 credit each, today's free credits first.
+  * Free: editing by hand, approving, changing a guide's look, booking line or "My take", the PDF again.
+  * A generation that fails (AI error, every draft blocked) gives its credits back.
 """
 from __future__ import annotations
 
@@ -46,7 +47,7 @@ class Billed:
 
 @contextmanager
 def charged(credits, c: dict, kind: str = "script"):
-    """Holds one Growth credit (or today's free script or guide PDF) for the body; spent if it finishes, given back
+    """Holds the credits for this kind of work for the body; spent if it finishes, given back
     if it raises. Raises the 402 before any AI call when there is nothing to pay with."""
     funding = credits.authorize(c, "growth-" + uuid.uuid4().hex, kind)
     try:

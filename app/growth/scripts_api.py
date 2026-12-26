@@ -225,7 +225,7 @@ def install(app, store, ai, brand_kit_required, credits=None):
         if store.scripts_today(c["id"]) >= scripts.DAILY_LIMIT:
             raise HTTPException(429, {"error": "too_many", "message": "That's today's limit. Try again tomorrow."})
         t = topic_for(c, row["topic_id"])
-        with charged(credits, c):
+        with charged(credits, c, "remake"):
             gen = run(c, t, hook_family=row["hook_family"], language=row["language"],
                       length=max(scripts.LENGTHS[0], min(scripts.LENGTHS[1],
                                                          scripts.estimate_seconds(row["script"], row["language"]))),
@@ -345,7 +345,7 @@ def install(app, store, ai, brand_kit_required, credits=None):
             raise HTTPException(422, {"error": "invalid", "message": problems[0], "problems": problems})
         no_identifiers(body.title, body.text)
         language = scripts.own_language(body.text, body.language)
-        with charged(credits, c):
+        with charged(credits, c, "post_texts"):
             try:
                 out = ai.generate("own-script-post", {"title": body.title, "script": body.text, "language": language,
                                                       "taken_keywords": store.taken_keywords(c["id"])},

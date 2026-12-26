@@ -11,7 +11,9 @@ POST   /v1/reels/{id}/done     the counsellor saved their reel: delete the files
 GET    /v1/reels               my reels
 DELETE /v1/reels/{id}          delete the reel and its files now
 
-Payment (₹25 per reel) is added in Phase 6; until then the switch stays off in production.
+Payment (owner, 26 Dec 2026): 2 credits a minute of the uploaded video (app/billing.py video_credits), held at Start
+from the length the phone read, and topped up by the worker if the file is longer. Admins edit for free. A reel can
+have up to MAX_COVERS new covers.
 """
 
 import re
@@ -27,6 +29,7 @@ from .pipeline import MODES, STEPS
 from .cover import MAX_HEADLINE, MAX_WORDS
 from .editlist import MAX_CHARS as MAX_LIST_CHARS, EditListError, parse as parse_list
 from .media import LONG_SECONDS, MAX_SECONDS
+from app.billing import video_credits
 from .storage import MAX_LONG_UPLOAD_BYTES, MAX_UPLOAD_BYTES, VIDEO_TYPES
 from .transcribe import Word
 from app.growth.languages import ALL as _LANGS
@@ -35,6 +38,7 @@ IMAGE_TYPES = ("image/jpeg", "image/png", "image/webp")
 MAX_COVER_BYTES = 10 * 1024 * 1024
 ACTIVE = ("awaiting_upload", "queued", "running", "awaiting_review")
 MAX_ACTIVE = 3
+MAX_COVERS = 5                                 # new covers a counsellor can make for one reel (owner, 26 Dec 2026)
 END_CARDS = ("follow", "comment", "share", "save", "none")
 LANGUAGES = tuple(_LANGS)                      # 16 languages (app/growth/languages.py)
 LAYOUTS = ("auto", "stage", "full")
@@ -80,7 +84,8 @@ def _cover_view(job: dict) -> dict | None:
     return {"headline": c.get("headline", ""), "source": c.get("source"), "frame": c.get("frame"),
             "first_frame": bool(c.get("first_frame")), "version": c.get("version", 1),
             "moments": [round(m.get("at", 0), 1) for m in c.get("candidates") or []],
-            "pending": bool((job.get("options") or {}).get("cover_request")), "error": rep.get("cover_error")}
+            "pending": bool((job.get("options") or {}).get("cover_request")), "error": rep.get("cover_error"),
+            "made": int((job.get("options") or {}).get("covers") or 0)}
 
 
 def headline_problem(text: str) -> str | None:
@@ -156,6 +161,7 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         content_type: str
         size_bytes: int = Field(gt=0)
         no_client_confirmed: bool = False
+        seconds: float | None = Field(default=None, ge=0, le=3600)   # the length the phone read (None: not known)
         options: ReelOptions = ReelOptions()
 
     @app.post("/v1/reels")
@@ -167,9 +173,13 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         if body.content_type not in VIDEO_TYPES:
             raise HTTPException(415, "Please choose a video file (MP4, MOV or WebM).")
         o = body.options
-        admin = bool(c.get("is_admin"))           # owner: only admins edit videos longer than 1 minute
+        admin = bool(c.get("is_admin"))           # owner: counsellors up to 10 minutes, admins 15
         if body.size_bytes > (MAX_LONG_UPLOAD_BYTES if admin else MAX_UPLOAD_BYTES):
             raise HTTPException(413, "This video file is too large.")
+        limit = LONG_SECONDS if admin else MAX_SECONDS
+        if body.seconds is not None and body.seconds > limit + 0.5:
+            raise HTTPException(422, f"Videos can be up to {int(limit // 60)} minutes long. Trim it in your phone's "
+                                     "gallery, then choose it again.")
         if o.edit_list:
             try:
                 o.edit_list = "\n".join(f"{r.spoken}|{r.kind}|{r.what}|{r.search}|{r.backup}|{r.seconds:g}"
@@ -191,7 +201,7 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
             raise HTTPException(422, "Please check the reel options.")
         if sum(_in_progress(j) for j in jobs.mine(c["id"])) >= MAX_ACTIVE:
             raise HTTPException(429, "You already have reels being made. Please wait for them to finish.")
-        job = jobs.create(c["id"], body.mode, {**o.model_dump(), "max_seconds": LONG_SECONDS if admin else MAX_SECONDS})
+        job = jobs.create(c["id"], body.mode, {**o.model_dump(), "max_seconds": limit, "seconds": body.seconds})
         return {**_view(job), "upload": {"method": "PUT", "url": storage.upload_url(job["source_key"],
                                                                                     body.content_type),
                                          "headers": {"Content-Type": body.content_type}}}
@@ -208,8 +218,12 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         long = float((job.get("options") or {}).get("max_seconds") or MAX_SECONDS) > MAX_SECONDS
         if storage.size(job["source_key"]) > (MAX_LONG_UPLOAD_BYTES if long else MAX_UPLOAD_BYTES):
             raise HTTPException(413, "This video file is too large.")
-        funding = billing.reel_authorize(c, str(job_id)) if billing else "free"   # 402 with the ₹25 offer
-        jobs.queue(job_id, c["id"], {"funding": funding})
+        credits = video_credits((job.get("options") or {}).get("seconds") or 60)
+        if billing and not c.get("is_admin"):     # 402 with what is on sale when there aren't enough credits
+            funding = billing.reel_authorize(c, str(job_id), credits)
+        else:
+            funding = "free"
+        jobs.queue(job_id, c["id"], {"funding": funding, "credits": credits})
         if wake:
             wake()
         return _view(jobs.get(job_id, c["id"]))
@@ -217,7 +231,11 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
     @app.get("/v1/reels/credits")
     def reel_credits(c: dict = Depends(verified_clinician)):
         status = billing.reel_status(c) if billing else {"pricing": False, "credits": 0, "offer": None}
-        return {**status, "max_seconds": LONG_SECONDS if c.get("is_admin") else MAX_SECONDS}
+        if c.get("is_admin"):
+            status = {**status, "pricing": False}           # admins edit for free
+        return {**status, "max_seconds": LONG_SECONDS if c.get("is_admin") else MAX_SECONDS,
+                "max_bytes": MAX_LONG_UPLOAD_BYTES if c.get("is_admin") else MAX_UPLOAD_BYTES,
+                "max_covers": MAX_COVERS}
 
     def _give_back(job):
         if billing and job["status"] not in ("done", "failed", "expired"):
@@ -297,6 +315,9 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
     @app.post("/v1/reels/{job_id}/cover")
     def reel_cover(job_id: uuid.UUID, body: CoverIn, c: dict = Depends(verified_clinician)):
         job = _done_job(job_id, c)
+        if not c.get("is_admin") and int((job.get("options") or {}).get("covers") or 0) >= MAX_COVERS:
+            raise HTTPException(429, {"error": "cover_limit", "message": f"That's {MAX_COVERS} new covers for this "
+                                      "reel, the most it can have. Choose one of the covers you made."})
         headline = " ".join(body.headline.split())
         if len(headline.split()) > MAX_WORDS:
             raise HTTPException(422, {"error": "cover_headline", "message": f"Please keep the headline to {MAX_WORDS} "
