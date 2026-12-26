@@ -232,6 +232,26 @@ class RendererTests(unittest.TestCase):
         with self.assertRaises(guide_render.LanguageNotAvailable):
             self.render(language="mr")
 
+    def test_guides_use_only_our_bundled_fonts_never_the_servers(self):
+        """26 Dec 2026: the font rules were HTML-escaped (&#39;), so no bundled font loaded and the live server drew
+        Hindi as empty boxes with its one basic font. Every guide, in every look and language, embeds only ours."""
+        import re
+        page = guide_render.html(HINDI, BRAND, guide_type="cheat_sheet", look="clean", branding="own", language="hi")
+        self.assertIn("font-family: 'YC Noto Sans Devanagari'", page)
+        self.assertNotIn("&#39;YC", page)
+        for lang, guide in (("hi", HINDI), ("en", EXAMPLES["cheat_sheet"]), ("hinglish", EXAMPLES["cheat_sheet"])):
+            for look in guide_render.LOOKS:
+                from weasyprint import HTML
+                page = guide_render.html(guide, BRAND, guide_type="cheat_sheet", look=look, branding="own",
+                                         language=lang)
+                pdf = HTML(string=page, base_url=str(guide_render.TEMPLATES),
+                           url_fetcher=guide_render._local_only).write_pdf(uncompressed_pdf=True)
+                fonts = set(re.findall(rb"/BaseFont\s*/[A-Z]{6}\+([A-Za-z0-9-]+)", pdf))
+                self.assertTrue(fonts, (lang, look))
+                self.assertTrue(all(f.startswith(b"YC-") for f in fonts), (lang, look, fonts))
+                if lang == "hi":
+                    self.assertTrue(any(b"Devanagari" in f for f in fonts), (look, fonts))
+
     def test_the_engine_reads_only_bundled_fonts_and_embedded_images(self):
         with self.assertRaises(ValueError):
             guide_render._local_only("https://example.com/x.png")

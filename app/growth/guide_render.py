@@ -233,6 +233,13 @@ def _env():
     return env
 
 
+def _safe_css(css: str):
+    """Our own fixed CSS (font names and bundled file paths, no user text): not HTML-escaped, or the quotes become
+    &#39; and no bundled font loads (26 Dec 2026: Hindi came out as empty boxes on the server)."""
+    import jinja2
+    return jinja2.utils.markupsafe.Markup(css)
+
+
 def _font_faces() -> str:
     faces = [("Inter", "Inter-Regular", 400, "normal"), ("Inter", "Inter-SemiBold", 600, "normal"),
              ("Inter", "Inter-Italic", 400, "italic"), ("Poppins", "Poppins-Regular", 400, "normal"),
@@ -270,7 +277,7 @@ def html(guide: dict, brand: dict, *, guide_type: str, look: str, branding: str,
     return _env().get_template(f"{guide_type}.html").render(
         g=guide, b=brand, L=LABELS[language], lang=language, look=look, branding=branding, pal=pal, book=book,
         qr=qr_svg(book["url"], pal["p"]) if book["url"] else None, photo=photo_uri, initials=initials,
-        series=series, safe=safety(brand, language, sensitive), font_faces=_font_faces(), made_with_yc=made_with_yc,
+        series=series, safe=safety(brand, language, sensitive), font_faces=_safe_css(_font_faces()), made_with_yc=made_with_yc,
         fit=max(0, min(FIT_STEPS, fit)),
         meta=" · ".join(str(v) for v in (brand.get("qualification"), brand.get("registration_no"), brand.get("city")) if v))
 

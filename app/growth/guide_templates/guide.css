@@ -106,7 +106,7 @@ ul.ticks li::before { content: ""; position: absolute; left: 0; top: 0.6mm; widt
 /* Clean professional: Poppins + Inter, white, soft tiles */
 .look-clean h1, .look-clean .name, .look-clean .book-line { font-family: 'YC Poppins', 'YC Noto Sans Devanagari'; }
 .look-clean h1 { font-weight: 800; }
-.look-clean .points-row li .n { font-family: 'YC Poppins'; }
+.look-clean .points-row li .n { font-family: 'YC Poppins', 'YC Noto Sans Devanagari'; }
 
 /* Warm notebook: cream ruled paper, handwritten headings */
 .look-notebook { background: #FBF7EE; }
@@ -130,7 +130,7 @@ ul.ticks li::before { content: ""; position: absolute; left: 0; top: 0.6mm; widt
 .look-calm .points-row li.star { background: #FFFFFF; outline: 1pt solid {{ pal.a }}; }
 .look-calm .take, .look-calm .quick, .look-calm .book, .look-calm .dark { border-radius: 6mm; }
 .look-calm .take { background: #FFFFFF; }
-.look-calm .label { font-family: 'YC Nunito Sans'; font-weight: 700; }
+.look-calm .label { font-family: 'YC Nunito Sans', 'YC Noto Sans Devanagari'; font-weight: 700; }
 
 /* Bold magazine: Fraunces headings, big type, strong blocks */
 .look-bold h1 { font-family: 'YC Fraunces', 'YC Noto Serif Devanagari'; font-weight: 700; font-size: 29pt; line-height: 1.02; }
@@ -141,7 +141,7 @@ ul.ticks li::before { content: ""; position: absolute; left: 0; top: 0.6mm; widt
 .look-bold .title-block .hook { color: {{ pal.a }}; }
 .look-bold .points-row li { border-radius: 0; border-top: 2pt solid {{ pal.p }}; background: transparent; padding-left: 0; }
 .look-bold .points-row li.star { border-top-color: {{ pal.a }}; outline: none; background: transparent; }
-.look-bold .points-row li .n { font-family: 'YC Fraunces'; font-size: 20pt; }
+.look-bold .points-row li .n { font-family: 'YC Fraunces', 'YC Noto Serif Devanagari'; font-size: 20pt; }
 .look-bold .take, .look-bold .quick, .look-bold .book, .look-bold .dark, .look-bold .panel, .look-bold .help { border-radius: 1mm; }
 .look-bold .take-text { font-family: 'YC Fraunces', 'YC Noto Serif Devanagari'; font-style: normal; font-size: 11pt; }
 
@@ -157,7 +157,7 @@ ul.ticks li::before { content: ""; position: absolute; left: 0; top: 0.6mm; widt
 .tile p { font-size: 8.4pt; margin-top: 1mm; }
 .steps { display: flex; flex-wrap: wrap; gap: 3mm 5mm; }
 .step { width: 48%; display: flex; gap: 2.5mm; }
-.step .big { font-weight: 800; font-size: 18pt; color: {{ pal.p_line }}; line-height: 1; font-family: 'YC Poppins'; }
+.step .big { font-weight: 800; font-size: 18pt; color: {{ pal.p_line }}; line-height: 1; font-family: 'YC Poppins', 'YC Noto Sans Devanagari'; }
 .step b { font-size: 9.8pt; }
 .step p { font-size: 8.4pt; color: {{ pal.muted }}; }
 .say { font-size: 10pt; margin-bottom: 1.2mm; }
