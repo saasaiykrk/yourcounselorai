@@ -74,6 +74,7 @@ class ReelOptions {
     this.language,
     this.captionStyle,
     this.captionWords = 'all',
+    this.captionPlace = 'auto',
     this.layout = 'auto',
     this.customColours = false,
     this.studioVoice = true,
@@ -107,6 +108,9 @@ class ReelOptions {
 
   /// 'all' (every word) or 'key' (key words only: the topic and important words, larger).
   final String captionWords;
+
+  /// Where the captions sit (owner, 26 Dec 2026): 'auto' (clear of the face), 'bottom', 'middle' or 'top'.
+  final String captionPlace;
   final String layout;
   final bool customColours;
   final bool studioVoice;
@@ -134,6 +138,7 @@ class ReelOptions {
     String? Function()? language,
     String? Function()? captionStyle,
     String? captionWords,
+    String? captionPlace,
     String? layout,
     bool? customColours,
     bool? studioVoice,
@@ -156,6 +161,7 @@ class ReelOptions {
     language: language != null ? language() : this.language,
     captionStyle: captionStyle != null ? captionStyle() : this.captionStyle,
     captionWords: captionWords ?? this.captionWords,
+    captionPlace: captionPlace ?? this.captionPlace,
     layout: layout ?? this.layout,
     customColours: customColours ?? this.customColours,
     studioVoice: studioVoice ?? this.studioVoice,
@@ -179,6 +185,7 @@ class ReelOptions {
     if (language != null) 'language': language,
     if (captionStyle != null) 'caption_style': captionStyle,
     if (captionWords != 'all') 'caption_words': captionWords,
+    if (captionPlace != 'auto') 'caption_place': captionPlace,
     'layout': layout,
     'custom_colours': customColours,
     'studio_voice': studioVoice,
@@ -459,7 +466,7 @@ abstract interface class ReelStudioRepository {
 }
 
 /// The largest video the server accepts (it checks again), and the longest.
-const reelMaxBytes = 600 * 1024 * 1024;
+const reelMaxBytes = 400 * 1024 * 1024; // owner, 26 Dec 2026 (fits a 1-minute 4K video)
 const reelMaxMinutes = 1; // owner, 24 Dec 2026: scripts are 1 minute; admins up to reelMaxMinutesLong
 
 /// Admins only (long YouTube videos).

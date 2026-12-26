@@ -263,7 +263,15 @@ void main() {
       expect(find.textContaining('0:38 · 5.0 MB'), findsOneWidget);
       expect(find.text('Record again'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('rw-share')));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      // Owner, 26 Dec 2026: the message comes first, filled with the caption; it can be changed for this share.
+      expect(find.byKey(const ValueKey('share-message-sheet')), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byKey(const ValueKey('share-message'))).controller!.text,
+        _script().captionText,
+      );
+      await tester.tap(find.byKey(const ValueKey('share-message-go')));
+      await tester.pumpAndSettle();
       expect(f.sharer.shared.single.$1, '/private/reels/s1.mp4');
       expect(f.sharer.shared.single.$2, _script().captionText);
     });
@@ -595,13 +603,25 @@ void main() {
       f.sharer.outcome = ShareOutcome.dismissed;
       await tester.tap(find.byKey(const ValueKey('rv-share')));
       await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('share-message')), 'My own message for this share.');
+      await tester.tap(find.byKey(const ValueKey('share-message-go')));
+      await tester.pumpAndSettle();
       expect(f.store.videos['s1'], isNotNull, reason: 'saved before sharing');
+      expect(f.sharer.shared.single.$2, 'My own message for this share.', reason: 'the changed message goes');
       expect(f.sharer.shared.single.$1, '/private/reels/s1.mp4');
       expect(find.text('Share cancelled. Your video stays saved here.'), findsOneWidget);
       f.sharer.fail = true;
       await tester.tap(find.byKey(const ValueKey('rv-share')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('share-message-go')));
+      await tester.pumpAndSettle();
       expect(find.textContaining("Couldn't share the video"), findsOneWidget);
+      final before = f.sharer.shared.length;
+      await tester.tap(find.byKey(const ValueKey('rv-share')));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byKey(const ValueKey('share-message-sheet')))).pop();
+      await tester.pumpAndSettle();
+      expect(f.sharer.shared.length, before, reason: 'closing the message box shares nothing');
       expect(f.store.videos['s1'], isNotNull);
     });
 

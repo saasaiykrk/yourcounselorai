@@ -97,6 +97,25 @@ class LayoutTests(unittest.TestCase):
         self.assertGreater(z.graphic_x, 1920 / 2)
 
 
+    def test_the_counsellor_places_the_captions(self):
+        # Owner, 26 Dec 2026: Caption position: auto, bottom, middle or top; graphics move out of the way.
+        from video.reel.layout import place_captions
+        out = Output("9:16", 1080, 1920)
+        z = zones(out, plan_frame(m(1080, 1920), FACE_LEFT, out))
+        self.assertEqual(place_captions(z, out, "auto"), z)
+        bottom, middle, top = (place_captions(z, out, p) for p in ("bottom", "middle", "top"))
+        self.assertEqual((bottom.caption_y, bottom.captions_top), (int(1920 * 0.24), False))
+        self.assertEqual((middle.caption_y, middle.captions_top), (int(1920 * 0.46), False))
+        self.assertEqual((top.caption_y, top.captions_top), (int(1920 * 0.16), True))
+        for p, zz in (("bottom", bottom), ("middle", middle), ("top", top)):
+            lo, hi = {"bottom": (0.60, 1.0), "middle": (0.38, 0.64), "top": (0.0, 0.32)}[p]
+            self.assertFalse(lo * 1920 <= zz.graphic_y <= hi * 1920, f"{p}: no graphic on the captions")
+        self.assertEqual(place_captions(z, out, "top", stage=object()), z, "the stage look keeps its places")
+        wide = Output("16:9", 1920, 1080)
+        zw = zones(wide, plan_frame(m(1920, 1080), FACE_LEFT, wide))
+        self.assertTrue(place_captions(zw, wide, "top").captions_top)
+
+
 class AlignTests(unittest.TestCase):
     def test_script_differences_are_reported_not_applied(self):
         r = compare(TALK, "Why do we overthink? First, notice the thought. Third, breathe slowly.")

@@ -17,7 +17,7 @@ from .brain import END_CARD_SECONDS, Plan, make_plan, preset_for, timed_graphics
 from .edl import EDL, Settings, plan
 from .graphics import Brand, Place, render_events
 from .graphics import styles as gfx_styles
-from .layout import output_for, plan_frame, plan_stage, zones
+from .layout import output_for, place_captions, plan_frame, plan_stage, zones
 from .media import MAX_SECONDS, Media, extract_audio, loudness, probe, validate
 from .transcribe import Transcriber, Word, hints_for, listen
 
@@ -91,7 +91,8 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
         music_level: str = "medium", max_seconds: float = MAX_SECONDS,
         logo: Path | None = None, keep_colour: bool = False, framing: str = "auto", layout: str = "auto",
         custom_colours: bool = False, notes: str = "", studio_voice: bool = True,
-        edit_list: str | None = None, allowed_numbers: set[str] | None = None, caption_words: str = "all") -> dict:
+        edit_list: str | None = None, allowed_numbers: set[str] | None = None, caption_words: str = "all",
+        caption_place: str = "auto") -> dict:
     """One reel. mode "edited" trims pauses, fillers and retakes; "full" keeps every second (captions and small
     graphics only). `shape`: 9:16, 16:9, 1:1, 4:5 or "original"/None (keep the source's shape).
     `preset`: a vibe (vibes.py) or an older style name. `layout`: auto (the vibe's), stage or full; stage needs a
@@ -185,7 +186,7 @@ def run(src: str | Path, job: str | Path, transcriber: Transcriber, *, language:
          dropped=editing.dropped, scenes=len(shots), filled=editing.filled, vibe=vibe.key,
          layout="stage" if stage else "full")
 
-    z = zones(out, frame, stage)
+    z = place_captions(zones(out, frame, stage), out, caption_place, stage)   # the counsellor's choice
     b = Brand(primary=vibe.primary, accent=vibe.accent, text=vibe.text if stage else "FFFFFF", font=vibe.font,
               body_font=vibe.body_font, name=b0.name, handle=b0.handle)
     place = Place(out.w, out.h, z.graphic_x, z.graphic_y, z.graphic_w)
