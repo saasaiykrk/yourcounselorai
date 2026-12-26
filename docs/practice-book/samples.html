@@ -1,0 +1,893 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>The Psychologist's Practice Book: sample pages</title><style>
+@font-face{font-family:Pop;src:url(../../app/growth/fonts/Poppins-Regular.ttf);font-weight:400}
+@font-face{font-family:Pop;src:url(../../app/growth/fonts/Poppins-SemiBold.ttf);font-weight:600}
+@font-face{font-family:Pop;src:url(../../app/growth/fonts/Poppins-ExtraBold.ttf);font-weight:800}
+@font-face{font-family:Fra;src:url(../../app/growth/fonts/Fraunces-Bold.ttf)}
+@page{size:1000px 1250px;margin:0}*{box-sizing:border-box;margin:0}
+body{font:400 16px/1.35 Pop;color:#1E1030;-webkit-print-color-adjust:exact}b{font-weight:600}
+.page{width:1000px;height:1250px;background:#FBF8FE;position:relative;padding:26px 26px 78px;display:flex;flex-direction:column;break-after:page;overflow:hidden}
+.page:before{content:"";position:absolute;left:0;top:0;right:0;height:10px;background:linear-gradient(90deg,#3F0079,#8C0FD0 55%,#E83C7D)}
+header{text-align:center;margin:6px 0 14px}h1{font:64px/1.04 Fra;color:#2A0052;letter-spacing:-1px}header p{font-size:21px;color:#5A5068;margin-top:5px}
+main{flex:1;display:flex;flex-direction:column;gap:13px;min-height:0}
+footer{position:absolute;left:0;right:0;bottom:0;height:60px;background:#3F0079;color:#fff;display:flex;align-items:center;padding:0 26px;gap:12px;font-size:19px}
+footer img{height:42px;background:#fff;border-radius:50%;padding:5px}footer span{margin-left:auto;font-size:16px;opacity:.9}footer i{font-style:normal;font-weight:800;margin-left:14px}
+.card{border:2.5px solid #D9CCE8;border-radius:13px;padding:13px 16px;background:#fff}
+.p{background:#F0E6FB;border-color:#B48BE0}.k{background:#FDE7F0;border-color:#EE92B7}.g{background:#E5F5EA;border-color:#7CC596}
+.o{background:#FFEDDD;border-color:#F2AE72}.y{background:#FFF6DA;border-color:#EBC75A}.t{background:#E0F3F6;border-color:#79C2CE}
+h2{font-weight:800;font-size:27px}h3{font-weight:800;font-size:21px;line-height:1.2}h4{font-weight:800;font-size:18px;margin:11px 0 3px}
+ul,ol{padding-left:20px}li{margin:3px 0}.center{text-align:center}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:13px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.bar{background:#2A0052;color:#fff;border-radius:12px;text-align:center;padding:13px;font-size:20px}
+.note{border:2px dashed #B48BE0;border-radius:12px;padding:10px 15px;font-size:15.5px;background:#fff}.note.red{border-color:#C31B6A}
+.mid{text-align:center}
+.path{display:flex;align-items:center;justify-content:space-between;font-size:16px}.path span{background:#6A11BA;color:#fff;border-radius:30px;padding:9px 18px}.path b{font-weight:800}.path em{flex:1;border-top:4px dotted #B48BE0;margin:0 6px}
+.master{flex:1;grid-auto-rows:1fr}.master .card{padding:6px 14px;display:grid;grid-template-columns:50px 1fr 54px;gap:12px;align-items:center}
+.num{font:46px/1 Fra;color:#6A11BA;text-align:center}.idea{font-weight:600;color:#8A1450;margin:3px 0 5px;font-size:16px}.bigic{color:#3F0079}.master li{margin:1px 0}
+.ways{flex:1;grid-auto-rows:1fr;gap:9px}.ways .card{padding:9px 12px}.wh{display:flex;gap:10px;align-items:center;color:#3F0079;margin-bottom:5px}.wh svg{flex:none}.wh h3{font-size:19px}
+dl{display:grid;grid-template-columns:74px 1fr;gap:7px 9px;font-size:15.5px;line-height:1.28}dt{font-weight:800;font-size:12.5px;padding-top:2px;text-align:right;color:#5A5068}dd{margin:0}
+.pick{display:grid;grid-template-columns:150px 1fr 1fr 1fr;gap:16px;align-items:center;background:#2A0052;color:#fff;border-radius:12px;padding:13px 18px}
+.vsrow{position:relative;flex:1}.vs li,.vs p{font-size:17.5px}.vs li{margin:4.5px 0}.vs h4{margin-top:13px;font-size:19px}.vs .tag{font-weight:600;color:#5A5068}.vs h2{font:40px/1.1 Fra}
+.vsb{position:absolute;left:50%;top:44px;transform:translateX(-50%) rotate(-7deg);background:#C31B6A;color:#fff;font-weight:800;font-size:27px;border-radius:12px;padding:8px 13px;border:4px solid #fff}
+.join{border:2.5px solid #B48BE0;background:#fff;border-radius:13px;padding:11px 16px;display:flex;align-items:center;gap:16px}.join h3{width:120px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;flex:1}.steps.five{grid-template-columns:repeat(5,1fr);flex:none}
+.steps div{text-align:center}.steps span{display:inline-block;width:36px;height:36px;line-height:36px;border-radius:50%;background:#6A11BA;color:#fff;font-weight:800;font-size:19px}.steps p{margin-top:4px;font-size:15.5px;line-height:1.25}
+.hook{background:#2A0052;color:#fff;font:33px/1.2 Fra;text-align:center;border-radius:14px;padding:13px 18px 17px}.hook small{display:block;font:600 14px Pop;letter-spacing:2px;color:#F9C6DA;margin-bottom:3px}
+.jc{display:grid;grid-template-columns:1fr 1fr;gap:13px;flex:1}.jc .w{display:flex;flex-direction:column}.jc .w h3{text-align:center}.venn{width:100%;flex:1;min-height:0}.stack{display:flex;flex-direction:column;gap:13px}.stack .card{flex:1}.stack .p{flex:1.35}.stack h3{margin-bottom:7px}.stack li{font-size:17.5px;margin:6px 0}.jc2 .g li{font-size:17.5px;margin:6px 0}
+.jc2 .card{padding:12px 15px}table{border-collapse:collapse;width:100%}.jc2 td,.jc2 th{padding:6px 8px;text-align:left;font-size:15.5px;border-bottom:1.5px solid #E6DDF0;width:50%}.jc2 tr:last-child td{border:0}
+.bad{background:#B3261E;color:#fff}.good{background:#1F6B3A;color:#fff}.g4 .card{font-size:15.5px;padding:11px 13px}.g4 svg{display:block;margin-bottom:4px;color:#3F0079}.g4 b{font-weight:800}
+.phase{display:grid;grid-template-columns:1fr 270px 1fr;flex:1;align-items:stretch}.phase .w{border-color:#2A0052;border-width:2px;padding:9px 20px;display:flex;flex-direction:column;justify-content:center}.phase h4{margin:0 0 3px}
+.phase .w:first-child{padding-right:14px}.drum{margin:-2px -9px;border-radius:135px/34px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:1;position:relative;padding-top:30px}
+.drum:before{content:"";position:absolute;top:0;left:0;right:0;height:64px;border-radius:50%;background:#ffffffa0}.drum b{font-weight:800;font-size:33px}.drum small{font-size:18px;font-weight:600}.drum span{font-size:16px}
+.c1 .drum{background:#F4A3C2}.c2 .drum{background:#F6CF62}.c3 .drum{background:#83CE9D}
+.ninety h3 svg{vertical-align:-5px}.week{display:flex;margin:9px 0;border-radius:8px;overflow:hidden}.week i{font:600 12.5px Pop;color:#fff;text-align:center;padding:9px 0;white-space:nowrap}.formula{font-weight:600;background:#fff;border-radius:8px;padding:8px 11px;margin:8px 0}
+.journey{display:flex;justify-content:space-between;position:relative;padding:2px 8px}.journey:before{content:"";position:absolute;left:60px;right:60px;top:33px;border-top:5px dotted #B48BE0}.journey div{text-align:center;width:128px;position:relative;font-size:15.5px}.journey span{display:flex;width:64px;height:64px;border-radius:50%;background:#6A11BA;margin:0 auto 5px;align-items:center;justify-content:center;border:4px solid #fff}
+.tools{flex:1}.tools th,.cmp th{background:#2A0052;color:#fff;text-align:left;padding:9px 12px;font-weight:600}.tools td{padding:7px 12px;font-size:15.5px;line-height:1.28;border-bottom:3px solid #FBF8FE}.tools td div{display:flex;gap:10px;align-items:center;font-size:17px;width:172px}.tools svg{flex:none;color:#3F0079}
+.r0{background:#F0E6FB}.r1{background:#FDE7F0}.r2{background:#FFF6DA}.r3{background:#E5F5EA}.levels h3{font-size:19px;margin-bottom:4px}
+.cmp{flex:1;background:#fff}.cmp td{padding:6px 12px;border-bottom:1.5px solid #E6DDF0;font-size:15.5px;line-height:1.25}.cmp td:nth-child(1){width:33%}.cmp td:nth-child(2){width:22%;background:#FFF6DA}.cmp .m{width:44px;padding:0 0 0 10px;background:#F0E6FB}.cmp td:last-child{background:#F0E6FB}.cmp svg{display:block}.ab h2{font-size:24px}.ab p{margin:3px 0}
+</style><body><section class="page "><header><h1>Practice Book on One Page</h1><p>How a new psychologist starts, gets known and grows</p></header><main><div class="path"><span><b>START</b> Parts 1–2</span><em></em><span><b>GET KNOWN</b> Parts 3–6</span><em></em><span><b>MULTIPLY</b> Parts 7–8</span><em></em><span><b>STAY STRONG</b> Parts 9–10</span></div><div class="g2 master"><div class="card p"><div class="num">1</div><div><h3>Choose your path</h3><p class="idea">Pick one main way to work and one side way.</p><ul class=""><li>12 ways to practise</li><li>Find your niche</li><li>Degrees and registration</li></ul></div><div class="bigic"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="50"
+  height="50"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="12" cy="12" r="10" />
+  <path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z" />
+</svg></div></div><div class="card k"><div class="num">2</div><div><h3>Start</h3><p class="idea">Small and safe beats big and late.</p><ul class=""><li>Your first 90 days</li><li>Setting your fee</li><li>First 10 clients</li></ul></div><div class="bigic"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="50"
+  height="50"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+  <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+  <path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+  <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg></div></div><div class="card g"><div class="num">3</div><div><h3>Organic marketing</h3><p class="idea">Teach one useful thing, every week.</p><ul class=""><li>LinkedIn, Instagram, Google</li><li>Talks and referrals</li><li>A weekly content rhythm</li></ul></div><div class="bigic"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="50"
+  height="50"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3" />
+  <path d="M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4" />
+  <path d="M5 21h14" />
+</svg></div></div><div class="card o"><div class="num">4</div><div><h3>Paid marketing</h3><p class="idea">Pay to spread only what already works.</p><ul class=""><li>Search and social ads</li><li>Budget and tracking</li><li>What ads must never say</li></ul></div><div class="bigic"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="50"
+  height="50"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" />
+  <path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14" />
+  <path d="M8 6v8" />
+</svg></div></div><div class="card y"><div class="num">5</div><div><h3>What to speak about</h3><p class="idea">Reach people before the crisis.</p><ul class=""><li>Job change, performance</li><li>Relationships, parenting</li><li>20 ready talk plans</li></ul></div><div class="bigic"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="50"
+  height="50"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 19v3" />
+  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+  <rect x="9" y="2" width="6" height="13" rx="3" />
+</svg></div></div><div class="card t"><div class="num">6</div><div><h3>Enquiry to client</h3><p class="idea">Be clear, kind and never pushy.</p><ul class=""><li>The first call</li><li>Fees and consent</li><li>Follow-up without pressure</li></ul></div><div class="bigic"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="50"
+  height="50"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" />
+</svg></div></div><div class="card p"><div class="num">7</div><div><h3>Opportunities</h3><p class="idea">Go where people already gather.</p><ul class=""><li>Schools and colleges</li><li>Companies and sports</li><li>Hospitals and NGOs</li></ul></div><div class="bigic"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="50"
+  height="50"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M10 21H2" />
+  <path d="M10 3H7a2 2 0 0 0-2 2v16" />
+  <path d="M14 12h.01" />
+  <path d="M19 21V5a2 2 0 0 0-1.675-1.974l-6.163-1.013A1 1 0 0 0 10 3v18a1 1 0 0 0 1.124.992z" />
+  <path d="M22 21h-3" />
+</svg></div></div><div class="card k"><div class="num">8</div><div><h3>Scale</h3><p class="idea">Move from hours to systems.</p><ul class=""><li>Groups and workshops</li><li>Courses and supervision</li><li>Building a team</li></ul></div><div class="bigic"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="50"
+  height="50"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M16 7h6v6" />
+  <path d="m22 7-8.5 8.5-5-5L2 17" />
+</svg></div></div><div class="card g"><div class="num">9</div><div><h3>Science and safe practice</h3><p class="idea">Skill and ethics hold it all up.</p><ul class=""><li>Therapy essentials</li><li>Risk, law and consent</li><li>Your own wellbeing</li></ul></div><div class="bigic"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="50"
+  height="50"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+  <path d="m9 12 2 2 4-4" />
+</svg></div></div><div class="card o"><div class="num">10</div><div><h3>Practise online</h3><p class="idea">Set up once, then focus on people.</p><ul class=""><li>The tools you need</li><li>What they cost</li><li>All in one: YourCounselor</li></ul></div><div class="bigic"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="50"
+  height="50"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z" />
+  <path d="M20.054 15.987H3.946" />
+</svg></div></div></div><div class="bar">Skill gets results. Trust gets clients. <b>Systems let you grow without burning out.</b></div></main><footer><img src="../../mobile/assets/brand/logo_mark.png"><b>YourCounselor</b>
+<span>The Psychologist's Practice Book</span><i>1</i></footer></section><section class="page "><header><h1>12 Ways to Practise</h1><p>Who pays, who it fits and how to begin</p></header><main><div class="g3 ways"><div class="card p"><div class="wh"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <rect width="20" height="14" x="2" y="3" rx="2" />
+  <line x1="8" x2="16" y1="21" y2="21" />
+  <line x1="12" x2="12" y1="17" y2="21" />
+</svg><h3>1. Online private practice</h3></div><dl><dt>WHO PAYS</dt><dd>Individuals and couples</dd><dt>FITS IF</dt><dd>you like one-to-one work and flexible hours</dd><dt>START BY</dt><dd><b>Open 6 fixed slots a week</b></dd></dl></div><div class="card p"><div class="wh"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M10 12h4" />
+  <path d="M10 8h4" />
+  <path d="M14 21v-3a2 2 0 0 0-4 0v3" />
+  <path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" />
+  <path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />
+</svg><h3>2. Clinic or shared room</h3></div><dl><dt>WHO PAYS</dt><dd>Local individuals and families</dd><dt>FITS IF</dt><dd>you want local trust and referrals</dd><dt>START BY</dt><dd><b>Rent a room by the hour</b></dd></dl></div><div class="card p"><div class="wh"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M14 21v-3a2 2 0 0 0-4 0v3" />
+  <path d="M18 4.933V21" />
+  <path d="m4 6 7.106-3.79a2 2 0 0 1 1.788 0L20 6" />
+  <path d="m6 11-3.52 2.147a1 1 0 0 0-.48.854V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a1 1 0 0 0-.48-.853L18 11" />
+  <path d="M6 4.933V21" />
+  <circle cx="12" cy="9" r="2" />
+</svg><h3>3. School or college</h3></div><dl><dt>WHO PAYS</dt><dd>The institution</dd><dt>FITS IF</dt><dd>you enjoy young people and steady pay</dd><dt>START BY</dt><dd><b>Offer one free teacher talk</b></dd></dl></div><div class="card k"><div class="wh"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+  <rect width="20" height="14" x="2" y="6" rx="2" />
+</svg><h3>4. Employee wellbeing</h3></div><dl><dt>WHO PAYS</dt><dd>Companies</dd><dt>FITS IF</dt><dd>you can speak the language of work</dd><dt>START BY</dt><dd><b>Pitch one 60-minute session</b></dd></dl></div><div class="card k"><div class="wh"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2" />
+  <path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2" />
+  <path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3" />
+  <path d="M4 22h16" />
+  <path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z" />
+  <path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3" />
+</svg><h3>5. Sports and performance</h3></div><dl><dt>WHO PAYS</dt><dd>Athletes, academies, artists</dd><dt>FITS IF</dt><dd>you love goals, focus and pressure</dd><dt>START BY</dt><dd><b>Meet one local academy coach</b></dd></dl></div><div class="card k"><div class="wh"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="12" cy="12" r="10" />
+  <path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z" />
+</svg><h3>6. Career counselling</h3></div><dl><dt>WHO PAYS</dt><dd>Students, parents, professionals</dd><dt>FITS IF</dt><dd>you like decisions and planning</dd><dt>START BY</dt><dd><b>Learn one valid career tool</b></dd></dl></div><div class="card g"><div class="wh"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M19.414 14.414C21 12.828 22 11.5 22 9.5a5.5 5.5 0 0 0-9.591-3.676.6.6 0 0 1-.818.001A5.5 5.5 0 0 0 2 9.5c0 2.3 1.5 4 3 5.5l5.535 5.362a2 2 0 0 0 2.879.052 2.12 2.12 0 0 0-.004-3 2.124 2.124 0 1 0 3-3 2.124 2.124 0 0 0 3.004 0 2 2 0 0 0 0-2.828l-1.881-1.882a2.41 2.41 0 0 0-3.409 0l-1.71 1.71a2 2 0 0 1-2.828 0 2 2 0 0 1 0-2.828l2.823-2.762" />
+</svg><h3>7. Couple and family</h3></div><dl><dt>WHO PAYS</dt><dd>Couples and families</dd><dt>FITS IF</dt><dd>you stay calm between two sides</dd><dt>START BY</dt><dd><b>Get specific couple training</b></dd></dl></div><div class="card g"><div class="wh"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 7v4" />
+  <path d="M14 21v-3a2 2 0 0 0-4 0v3" />
+  <path d="M14 9h-4" />
+  <path d="M18 11h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2" />
+  <path d="M18 21V5a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16" />
+</svg><h3>8. Hospital or rehab</h3></div><dl><dt>WHO PAYS</dt><dd>Hospital or centre</dd><dt>FITS IF</dt><dd>you want complex cases and a team</dd><dt>START BY</dt><dd><b>Apply, or offer visiting hours</b></dd></dl></div><div class="card g"><div class="wh"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+  <path d="m9 14 2 2 4-4" />
+</svg><h3>9. Assessment and reports</h3></div><dl><dt>WHO PAYS</dt><dd>Clients, schools, doctors</dd><dt>FITS IF</dt><dd>you are precise and test-trained</dd><dt>START BY</dt><dd><b>Master 3 tests, not 30</b></dd></dl></div><div class="card o"><div class="wh"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+  <path d="M16 3.128a4 4 0 0 1 0 7.744" />
+  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+  <circle cx="9" cy="7" r="4" />
+</svg><h3>10. Groups and workshops</h3></div><dl><dt>WHO PAYS</dt><dd>Each participant or a host</dd><dt>FITS IF</dt><dd>you enjoy a room full of people</dd><dt>START BY</dt><dd><b>Run one 4-week group</b></dd></dl></div><div class="card o"><div class="wh"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 19v3" />
+  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+  <rect x="9" y="2" width="6" height="13" rx="3" />
+</svg><h3>11. Speaking and content</h3></div><dl><dt>WHO PAYS</dt><dd>Hosts, publishers, brands</dd><dt>FITS IF</dt><dd>you explain things simply</dd><dt>START BY</dt><dd><b>Post one idea a week</b></dd></dl></div><div class="card o"><div class="wh"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" />
+  <path d="M22 10v6" />
+  <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
+</svg><h3>12. Teaching and supervision</h3></div><dl><dt>WHO PAYS</dt><dd>Institutes, junior colleagues</dd><dt>FITS IF</dt><dd>you have experience to pass on</dd><dt>START BY</dt><dd><b>Guest lecture once</b></dd></dl></div></div><div class="pick"><div><h3>How to choose</h3></div><div><b>1. Main way</b><p>Pays the bills. Give it most of your week.</p></div><div><b>2. Side way</b><p>Builds your name. Give it a few hours.</p></div><div><b>3. Review</b><p>Every 6 months: keep, grow or drop.</p></div></div><div class="note"><b>Check first:</b> your title and scope depend on your qualification and registration. “Clinical psychologist” needs RCI registration. For other titles, check the current NCAHP rules.</div></main><footer><img src="../../mobile/assets/brand/logo_mark.png"><b>YourCounselor</b>
+<span>The Psychologist's Practice Book</span><i>2</i></footer></section><section class="page "><header><h1>Organic vs Paid Marketing</h1><p>Two ways to be found, and when to use each</p></header><main><div class="g2 vsrow"><div class="card g vs"><div class="center"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="52"
+  height="52"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3" />
+  <path d="M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4" />
+  <path d="M5 21h14" />
+</svg><h2>Organic</h2><p class="tag">You earn attention with time</p></div><h4>What is it?</h4><p>People find you through useful content, search, talks and referrals.</p><h4>Best for:</h4><ul class=""><li>New psychologists with more time than money</li><li>Building trust that lasts</li></ul><h4>Where to do it:</h4><ul class=""><li><b>Google Business Profile:</b> be found nearby</li><li><b>LinkedIn:</b> companies, schools, colleagues</li><li><b>Instagram and YouTube:</b> the public</li><li><b>Referrals:</b> doctors, schools, other therapists</li></ul><h4>Weekly rhythm:</h4><ul class=""><li>1 short video, 1 written post</li><li>5 real conversations</li><li>1 talk or visit every month</li></ul><h4>Track:</h4><ul class=""><li>Enquiries, not likes</li><li>“How did you hear about me?”</li></ul><h4>Common mistakes:</h4><ul class=""><li>Posting for colleagues, not clients</li><li>Stopping after three weeks</li></ul></div><div class="vsb">VS</div><div class="card o vs"><div class="center"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="52"
+  height="52"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" />
+  <path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14" />
+  <path d="M8 6v8" />
+</svg><h2>Paid</h2><p class="tag">You buy attention with money</p></div><h4>What is it?</h4><p>You pay a platform to show your message to chosen people. Also called inorganic.</p><h4>Best for:</h4><ul class=""><li>A clear service with open slots</li><li>Filling a workshop or group by a date</li></ul><h4>Where to do it:</h4><ul class=""><li><b>Google Search ads:</b> people already looking</li><li><b>Instagram and Facebook ads:</b> workshops, guides</li><li><b>LinkedIn ads:</b> HR and leaders, costs more</li><li><b>Listings:</b> therapist directories</li></ul><h4>Before you spend:</h4><ul class=""><li>A clear page and a working booking link</li><li>One offer, one city or language</li><li>A small test budget you can afford to lose</li></ul><h4>Track:</h4><ul class=""><li>Cost per enquiry</li><li>Cost per first session</li></ul><h4>Common mistakes:</h4><ul class=""><li>Boosting random posts</li><li>Ads that say “Are you depressed?”</li></ul></div></div><div class="join"><h3>Use them together</h3><div class="steps"><div><span>1</span><p>Post organically for 8 weeks</p></div><div><span>2</span><p>See which topic brings enquiries</p></div><div><span>3</span><p>Put a small budget behind that one</p></div><div><span>4</span><p>Keep it only if it pays back</p></div></div></div><div class="note red"><b>Never, in either one:</b> client stories or testimonials, promises of a cure, fear or shame, or asking clients for reviews. Check your council’s current advertising rules first.</div></main><footer><img src="../../mobile/assets/brand/logo_mark.png"><b>YourCounselor</b>
+<span>The Psychologist's Practice Book</span><i>3</i></footer></section><section class="page "><header><h1>Job Change</h1><p>How to speak about it, so people come before the crisis</p></header><main><div class="hook"><small>OPEN WITH</small>“Are you leaving the job, or escaping the feeling?”</div>
+<div class="jc"><div class="card w"><h3>The one picture to draw</h3><svg viewBox="0 0 520 430" class="venn"><g style="mix-blend-mode:multiply">
+<circle cx="180" cy="150" r="135" fill="#F9C6DA" style="mix-blend-mode:multiply"/><circle cx="340" cy="150" r="135" fill="#D9C2F3" style="mix-blend-mode:multiply"/><circle cx="260" cy="280" r="135" fill="#FFE3A6" style="mix-blend-mode:multiply"/></g>
+<g text-anchor="middle" font-family="Pop"><g font-weight="800" font-size="25"><text x="133" y="100">PUSH</text><text x="387" y="100">PULL</text><text x="260" y="352">FEAR</text></g>
+<g font-size="15.5"><text x="125" y="125">What am I</text><text x="125" y="145">moving from?</text><text x="395" y="125">What do I</text><text x="395" y="145">really want?</text>
+<text x="260" y="374">What is deciding</text><text x="260" y="393">for me?</text></g>
+<g font-weight="800" font-size="18" fill="#3F0079"><text x="260" y="190">A clear</text><text x="260" y="212">choice</text></g></g></svg></div>
+<div class="stack"><div class="card p"><h3>Say these 3 points</h3><ol>
+<li><b>Name the push.</b> Is it the work, the boss, the pay or exhaustion? Each needs a different answer.</li>
+<li><b>Name the pull.</b> “Anything but this” is not a direction.</li>
+<li><b>Notice the fear.</b> Fear can keep you stuck, or make you jump too fast.</li></ol></div>
+<div class="card y"><h3>Ask the audience</h3><ul class=""><li>If the pay stayed the same, would you still go?</li><li>What would make you stay one more year?</li><li>Who else does this decision affect?</li></ul></div></div></div>
+<div class="g2 jc2"><div class="card g"><h3>Where counselling helps</h3><ul class=""><li>Sorting feelings from facts</li><li>Matching work with values</li><li>Handling family pressure</li><li>Coping with the wait, or a rejection</li></ul></div>
+<div class="card"><table><tr><th class="bad">Don’t say</th><th class="good">Say</th></tr>
+<tr><td>“You need therapy.”</td><td>“Talking it through can help.”</td></tr>
+<tr><td>“Quit. Follow your passion.”</td><td>“Let’s look at your options.”</td></tr>
+<tr><td>“I’ll find you the right job.”</td><td>“I’ll help you think clearly.”</td></tr></table></div></div>
+<h3 class="mid">One topic, four ways to use it</h3><div class="g4">
+<div class="card k"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="30"
+  height="30"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <rect x="6" y="2" width="12" height="20" rx="2" ry="2" />
+  <path d="M12 18h.01" />
+</svg><b>Reel, 45 seconds</b><p>Hook, 3 points, “Save this before you resign.”</p></div>
+<div class="card p"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="30"
+  height="30"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+  <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+  <path d="M10 9H8" />
+  <path d="M16 13H8" />
+  <path d="M16 17H8" />
+</svg><b>LinkedIn post</b><p>One question from above, then your view in 6 lines.</p></div>
+<div class="card y"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="30"
+  height="30"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 19v3" />
+  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+  <rect x="9" y="2" width="6" height="13" rx="3" />
+</svg><b>Talk, 20 minutes</b><p>Draw the circles. The audience fills in their own.</p></div>
+<div class="card g"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="30"
+  height="30"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M2 3h20" />
+  <path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3" />
+  <path d="m7 21 5-5 5 5" />
+</svg><b>Workshop, 60 minutes</b><p>For colleges and alumni groups: talk, pairs, plan.</p></div></div>
+<div class="note"><b>Look deeper if you hear:</b> low mood most days, panic, poor sleep for weeks, bullying or harassment, or thoughts of self-harm.
+That is no longer a career talk. Assess or refer. In crisis in India: Tele-MANAS 14416 (free, 24×7).</div></main><footer><img src="../../mobile/assets/brand/logo_mark.png"><b>YourCounselor</b>
+<span>The Psychologist's Practice Book</span><i>4</i></footer></section><section class="page "><header><h1>Your First 90 Days</h1><p>From qualified to practising, step by step</p></header><main><div class="phase c1"><div class="card w"><h4>Do this</h4><ul class="tick"><li>Check registration and scope</li><li>Choose one niche and one main way</li><li>Set your fee and cancellation rule</li><li>Write consent and privacy forms</li><li>Find a supervisor</li></ul></div><div class="drum"><small>Days 1–30</small><b>SET UP</b><span>Be ready for one client</span></div><div class="card w"><h4>Done when</h4><ul class=""><li>You can say who you help in one sentence</li><li>A stranger can book you without calling</li><li>You know who to call in a crisis</li></ul></div></div><div class="phase c2"><div class="card w"><h4>Do this</h4><ul class="tick"><li>Complete your Google and LinkedIn profiles</li><li>Post twice a week on one theme</li><li>Meet 5 doctors, schools or HR people</li><li>Give one free talk</li><li>Tell colleagues what you do</li></ul></div><div class="drum"><small>Days 31–60</small><b>BE SEEN</b><span>Start real conversations</span></div><div class="card w"><h4>Done when</h4><ul class=""><li>8 posts are live</li><li>10 people know who to refer</li><li>Your first enquiries have come in</li></ul></div></div><div class="phase c3"><div class="card w"><h4>Do this</h4><ul class="tick"><li>Ask each enquiry how they found you</li><li>Drop the weakest channel</li><li>Take every new case to supervision</li><li>Offer one paid workshop or group</li><li>Block rest time in your calendar</li></ul></div><div class="drum"><small>Days 61–90</small><b>SETTLE</b><span>Keep what works</span></div><div class="card w"><h4>Done when</h4><ul class=""><li>You know your best source of clients</li><li>Notes are done the same day</li><li>You have a plan for the next 90 days</li></ul></div></div><div class="g2 ninety"><div class="card p"><h3><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="26"
+  height="26"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="12" cy="12" r="10" />
+  <path d="M12 6v6l4 2" />
+</svg> A balanced week</h3>
+<div class="week"><i style="flex:40;background:#6A11BA">Clients</i><i style="flex:25;background:#C31B6A">Being seen</i><i style="flex:15;background:#1F6B3A">Learn</i><i style="flex:12;background:#8A4B08">Admin</i><i style="flex:8;background:#3B2A55">Rest</i></div>
+<p>An example split. In month one “Clients” will be small, so use that time to be seen.</p></div>
+<div class="card y"><h3><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="26"
+  height="26"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="12" cy="12" r="10" />
+  <circle cx="12" cy="12" r="6" />
+  <circle cx="12" cy="12" r="2" />
+</svg> Find your own fee</h3><p class="formula">(monthly living cost + practice cost + tax + savings) ÷ sessions you can do well</p>
+<p>Compare the answer with fees near you. Keep a few lower-fee slots if you can.</p></div></div>
+<div class="bar">Ten good conversations are worth more than <b>a thousand followers.</b></div></main><footer><img src="../../mobile/assets/brand/logo_mark.png"><b>YourCounselor</b>
+<span>The Psychologist's Practice Book</span><i>5</i></footer></section><section class="page "><header><h1>Your Online Practice Kit</h1><p>Follow the client’s journey and add one tool for each step</p></header><main><div class="journey"><div><span><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#fff"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m21 21-4.34-4.34" />
+  <circle cx="11" cy="11" r="8" />
+</svg></span><b>Finds you</b></div><div><span><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#fff"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="12" cy="12" r="10" />
+  <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+  <path d="M2 12h20" />
+</svg></span><b>Reads your page</b></div><div><span><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#fff"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8 2v3" />
+  <path d="M16 2v3" />
+  <rect x="3" y="3" width="18" height="18" rx="2" />
+  <path d="M3 9h18" />
+  <path d="m9 15 2 2 4-4" />
+</svg></span><b>Books</b></div><div><span><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#fff"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <rect width="20" height="14" x="2" y="5" rx="2" />
+  <line x1="2" x2="22" y1="10" y2="10" />
+  <path d="M6 14h2" />
+</svg></span><b>Pays</b></div><div><span><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#fff"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M10.268 21a2 2 0 0 0 3.464 0" />
+  <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+</svg></span><b>Gets a reminder</b></div><div><span><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#fff"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />
+  <rect x="2" y="6" width="14" height="12" rx="2" />
+</svg></span><b>Meets you</b></div><div><span><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="34"
+  height="34"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#fff"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M4 9.8V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2h-3" />
+  <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+  <path d="M9 17v-2a2 2 0 0 0-4 0v2" />
+  <rect width="8" height="5" x="3" y="17" rx="1" />
+</svg></span><b>Notes kept safe</b></div></div><table class="tools"><tr><th>You need</th><th>Why</th><th>Examples</th><th>Rough cost</th></tr><tr class="r0"><td><div><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="30"
+  height="30"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="12" cy="12" r="10" />
+  <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+  <path d="M2 12h20" />
+</svg><b>Website</b></div></td><td>A home you own: who you help, fees, contact</td><td>One-page site or booking page</td><td>Domain about ₹800–1,500 a year. Hosting about ₹2,000–5,000 a year. Freelancer build ₹15,000 and up</td></tr><tr class="r1"><td><div><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="30"
+  height="30"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
+  <circle cx="12" cy="10" r="3" />
+</svg><b>Google profile</b></div></td><td>People nearby can find you</td><td>Google Business Profile</td><td>Free</td></tr><tr class="r2"><td><div><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="30"
+  height="30"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8 2v3" />
+  <path d="M16 2v3" />
+  <rect x="3" y="3" width="18" height="18" rx="2" />
+  <path d="M3 9h18" />
+  <path d="m9 15 2 2 4-4" />
+</svg><b>Booking</b></div></td><td>Clients choose a time, no back and forth</td><td>Calendly, Cal.com</td><td>Free basic plan. Calendly paid from $10 a month</td></tr><tr class="r3"><td><div><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="30"
+  height="30"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />
+  <rect x="2" y="6" width="14" height="12" rx="2" />
+</svg><b>Video calls</b></div></td><td>Private, stable sessions</td><td>Google Meet, Zoom</td><td>Free basic plans. Zoom Pro about ₹1,240–1,380 a month</td></tr><tr class="r0"><td><div><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="30"
+  height="30"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <rect width="20" height="14" x="2" y="5" rx="2" />
+  <line x1="2" x2="22" y1="10" y2="10" />
+  <path d="M6 14h2" />
+</svg><b>Payments</b></div></td><td>Get paid before the session, with a receipt</td><td>UPI, Razorpay</td><td>Razorpay about 2% + GST a payment</td></tr><tr class="r1"><td><div><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="30"
+  height="30"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M10.268 21a2 2 0 0 0 3.464 0" />
+  <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+</svg><b>Email and reminders</b></div></td><td>Fewer missed sessions, a work identity</td><td>Google Workspace, WhatsApp Business</td><td>Workspace about ₹270–325 a month + GST. WhatsApp Business app free</td></tr><tr class="r2"><td><div><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="30"
+  height="30"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M4 9.8V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2h-3" />
+  <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+  <path d="M9 17v-2a2 2 0 0 0-4 0v2" />
+  <rect width="8" height="5" x="3" y="17" rx="1" />
+</svg><b>Forms and notes</b></div></td><td>Consent, records and privacy</td><td>A secure notes tool, locked and backed up</td><td>Varies</td></tr><tr class="r3"><td><div><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="30"
+  height="30"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <rect x="6" y="2" width="12" height="20" rx="2" ry="2" />
+  <path d="M12 18h.01" />
+</svg><b>Content tools</b></div></td><td>Stay visible every week</td><td>Canva, a video editor</td><td>Free basic plans</td></tr></table><div class="g3 levels"><div class="card g"><h3>Week 1: go lean</h3><p>Google profile, free booking link, free video call, UPI. Almost no cost.</p></div><div class="card y"><h3>Month 3: look settled</h3><p>Your own domain, a one-page website, work email, online payments.</p></div><div class="card k"><h3>Month 12: grow</h3><p>A fuller website, a team calendar, proper records software, small ads.</p></div></div><div class="note"><b>Prices are approximate</b> (checked December 2026, mostly from public guides) and change often. Check each company’s own page before you pay. Free plans have limits, so read their privacy terms before using them with clients.</div></main><footer><img src="../../mobile/assets/brand/logo_mark.png"><b>YourCounselor</b>
+<span>The Psychologist's Practice Book</span><i>6</i></footer></section><section class="page "><header><h1>Separate Tools or One App?</h1><p>Two good ways to run an online practice</p></header><main><div class="g2 ab"><div class="card y"><h2>Path A: separate tools</h2><p>Choose the best tool for each job and connect them.</p><ul class=""><li>Full control and your own website</li><li>Swap any part when you like</li><li>More logins, bills and setup time</li></ul></div><div class="card p"><h2>Path B: one app</h2><p>YourCounselor puts most of the daily work in one place.</p><ul class=""><li>Booking, content and handouts together</li><li>Made for psychologists and counsellors</li><li>Some things still sit outside it</li></ul></div></div><table class="cmp"><tr><th>The job</th><th>Separate tools</th><th colspan="2">YourCounselor</th></tr><tr><td><b>A page with your name, photo and links</b></td><td>Website builder</td><td class="m"><span class="yes"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#1F6B3A"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 6 9 17l-5-5" />
+</svg></span></td><td>Your booking page</td></tr><tr><td><b>Clients pick a free time</b></td><td>Calendly or similar</td><td class="m"><span class="yes"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#1F6B3A"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 6 9 17l-5-5" />
+</svg></span></td><td>Booking page and calendar</td></tr><tr><td><b>Video link for each session</b></td><td>Meet or Zoom</td><td class="m"><span class="yes"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#1F6B3A"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 6 9 17l-5-5" />
+</svg></span></td><td>Google Meet, through your Google account</td></tr><tr><td><b>Confirmation and reminder emails</b></td><td>Booking tool</td><td class="m"><span class="yes"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#1F6B3A"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 6 9 17l-5-5" />
+</svg></span></td><td>Sent for each booking</td></tr><tr><td><b>Reel scripts, teleprompter, editing</b></td><td>Canva, editor, writer</td><td class="m"><span class="yes"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#1F6B3A"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 6 9 17l-5-5" />
+</svg></span></td><td>Growth Studio</td></tr><tr><td><b>Client handouts with your name</b></td><td>Design them yourself</td><td class="m"><span class="yes"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#1F6B3A"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 6 9 17l-5-5" />
+</svg></span></td><td>Practice library and PDFs</td></tr><tr><td><b>A second view on a case</b></td><td>Books, supervisor</td><td class="m"><span class="yes"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#1F6B3A"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 6 9 17l-5-5" />
+</svg></span></td><td>Case support. It does not replace supervision</td></tr><tr><td><b>Collecting client fees</b></td><td>UPI, Razorpay</td><td class="m"><span class="no"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#9A3412"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M18 6 6 18" />
+  <path d="m6 6 12 12" />
+</svg></span></td><td>Use your own UPI or payment link</td></tr><tr><td><b>Your own domain and full website</b></td><td>Domain and hosting</td><td class="m"><span class="no"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#9A3412"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M18 6 6 18" />
+  <path d="m6 6 12 12" />
+</svg></span></td><td>Add later if you need it</td></tr><tr><td><b>Paid ads</b></td><td>Google, Meta, LinkedIn</td><td class="m"><span class="no"><svg
+  
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#9A3412"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M18 6 6 18" />
+  <path d="m6 6 12 12" />
+</svg></span></td><td>Run them on each platform</td></tr></table><h3 class="mid">Start with YourCounselor in 5 steps</h3><div class="steps five"><div><span>1</span><p>Sign up and get your registration verified</p></div><div><span>2</span><p>Add your photo, bio and working hours</p></div><div><span>3</span><p>Connect Google for Meet links</p></div><div><span>4</span><p>Share your booking link everywhere</p></div><div><span>5</span><p>Make your first reel in Growth Studio</p></div></div><div class="note"><b>Good to know:</b> YourCounselor publishes this book, so compare for yourself. What you get depends on the plan. Current plans and prices are shown in the app.</div><div class="bar">The best setup is <b>the one you will actually use every week.</b></div></main><footer><img src="../../mobile/assets/brand/logo_mark.png"><b>YourCounselor</b>
+<span>The Psychologist's Practice Book</span><i>7</i></footer></section></body></html>
