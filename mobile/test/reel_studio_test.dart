@@ -277,6 +277,30 @@ void main() {
     expect(fake.created!.toJson()['caption_words'], 'key');
   });
 
+  testWidgets('Caption position: its own option after Caption style; the choice is sent', (tester) async {
+    _tall(tester);
+    final fake = FakeReels();
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(fake, path!));
+    await tester.pumpAndSettle();
+    expect(const ReelOptions().toJson().containsKey('caption_place'), isFalse, reason: 'auto by default');
+    expect(find.text('Caption position'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Caption position')).dy,
+      greaterThan(tester.getTopLeft(find.text('Caption style')).dy),
+      reason: 'right after Caption style',
+    );
+    for (final p in ['auto', 'top', 'middle', 'bottom']) {
+      expect(find.byKey(ValueKey('rs-place-$p')), findsOneWidget);
+    }
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-place-bottom')));
+    await tester.tap(find.byKey(const ValueKey('rs-place-bottom')));
+    await tester.pump();
+    expect(find.textContaining("just above Instagram's name"), findsOneWidget);
+    await _toResult(tester);
+    expect(fake.created!.toJson()['caption_place'], 'bottom');
+  });
+
   testWidgets('captions in another language: Tamil is sent, and keywords only is for the core languages', (
     tester,
   ) async {
@@ -501,6 +525,12 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('rs-edit-list')), list);
     await tester.pump();
     expect(find.text('2 lines read'), findsOneWidget);
+    // The limit line sits near the top; scroll back up to it (the options above the list grew).
+    await tester.dragUntilVisible(
+      find.textContaining('up to 1 minute, max 600.0 MB'),
+      find.byType(Scrollable).first,
+      const Offset(0, 300),
+    );
     expect(find.textContaining('up to 1 minute, max 600.0 MB'), findsOneWidget, reason: 'owner: 1 minute');
     await tester.ensureVisible(find.byKey(const ValueKey('rs-no-client')));
     await _ensureFormat(tester);

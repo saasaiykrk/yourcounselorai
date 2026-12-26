@@ -31,3 +31,9 @@ Once Meta approves the app (App Review, business verification, privacy and data-
 ## Hosted guide page (suggested 26 December 2026, not built)
 Each free guide gets its own web link (e.g. app.yourcounselor.in/g/…): opens the guide on any phone, with a download
 button and the counsellor's booking box. Sent in DMs, bio, WhatsApp. Needed for the Instagram auto-DM.
+
+## Move captions after editing (discussed 26 December 2026, on hold for cost)
+Built now: "Caption position" (Auto / Top / Middle / Bottom) chosen before editing. On hold: moving captions on a
+finished reel. Captions are burned into the video, so it means drawing the reel again from the saved edit (no AI, no
+tokens, but some server time). The owner will decide later, weighing the cost; if built, allow only a few redraws
+per video.

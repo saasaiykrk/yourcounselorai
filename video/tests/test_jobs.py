@@ -373,11 +373,13 @@ class ApiTests(unittest.TestCase):
     def test_new_look_options_are_checked(self):
         ok = {"preset": "news_desk", "caption_style": "one_word", "layout": "stage", "custom_colours": True,
               "studio_voice": False, "notes": "Show a pen when I say write", "language": "hinglish",
-              "check_words": True}
+              "check_words": True, "caption_place": "top"}
         r = self.c.post("/v1/reels", json={**self.body, "options": ok})
         self.assertEqual(r.status_code, 200)
         self.assertIs(self.j.get(r.json()["id"])["options"]["check_words"], True)
-        for bad in ({"caption_style": "comic"}, {"layout": "split"}, {"notes": "x" * 501}, {"language": "klingon"}):
+        self.assertEqual(self.j.get(r.json()["id"])["options"]["caption_place"], "top")
+        for bad in ({"caption_style": "comic"}, {"layout": "split"}, {"notes": "x" * 501}, {"language": "klingon"},
+                    {"caption_place": "left"}):
             self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": bad}).status_code, 422, bad)
 
     def test_the_word_check_reaches_the_app(self):

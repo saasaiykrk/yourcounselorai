@@ -413,6 +413,26 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
             style: AppText.caption,
           ),
         ),
+        // Owner, 26 Dec 2026: Caption position, its own option after Caption style.
+        const _Step(null, 'Caption position'),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final c in const [('auto', 'Auto'), ('top', 'Top'), ('middle', 'Middle'), ('bottom', 'Bottom')])
+              ChoiceChip(
+                key: ValueKey('rs-place-${c.$1}'),
+                label: Text(c.$2),
+                selected: _o.captionPlace == c.$1,
+                onSelected: _busy ? null : (_) => setState(() => _o = _o.copyWith(captionPlace: c.$1)),
+              ),
+          ],
+        ),
+        Text(switch (_o.captionPlace) {
+          'top' => 'Captions at the top, under Instagram\'s bar.',
+          'middle' => 'Captions in the middle of the video.',
+          'bottom' => 'Captions low, just above Instagram\'s name and description.',
+          _ => 'Auto: low in the video, away from your face. (The Stage look keeps its own place.)',
+        }, style: AppText.caption),
         // Owner, 25 Dec 2026: captions for every word, or only the important ones (the topic, "success").
         const SizedBox(height: 10),
         const Text('Which words appear as captions?', style: AppText.label),
