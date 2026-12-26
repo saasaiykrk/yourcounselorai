@@ -131,9 +131,28 @@ class _TeleprompterScreenState extends ConsumerState<TeleprompterScreen>
         if (mounted) setState(() => _stage = _Stage.noCamera);
         return;
       }
-      final cam = which ?? _cam ?? _cams.firstWhere((c) => c.front, orElse: () => _cams.first);
-      await rec.open(cam);
-      _cam = cam;
+      final saved = _cams.where((c) => c.id == _p?.prefs.camera).firstOrNull; // the one chosen last time
+      final first = which ?? _cam ?? saved ?? _cams.firstWhere((c) => c.front, orElse: () => _cams.first);
+      // Owner, 26 Dec 2026: a PC can list a webcam that doesn't work (or is busy) before the one in use, such as a
+      // Logitech C922. If the first camera fails, the others are tried in turn before showing an error.
+      final order = [first, ..._cams.where((c) => c.id != first.id)];
+      Object? error;
+      for (final cam in order) {
+        try {
+          await rec.open(cam);
+          _cam = cam;
+          error = null;
+          break;
+        } catch (e) {
+          error ??= e;
+          debugPrint('camera ${order.indexOf(cam) + 1} of ${order.length} did not start: ${e.runtimeType}');
+        }
+      }
+      if (error != null) {
+        _cam = first; // "Use another camera" starts after this one
+        throw error;
+      }
+      _p?.rememberCamera(_cam!.id);
       await _awake.keep(true);
       if (mounted) setState(() => _stage = _Stage.ready);
     } on ReelCameraError catch (e) {
@@ -147,17 +166,25 @@ class _TeleprompterScreenState extends ConsumerState<TeleprompterScreen>
       if (mounted) {
         setState(() {
           _stage = _Stage.failed;
-          _failure = "The camera couldn't start. Please try again.";
+          _failure =
+              "The camera couldn't start. Check that no other app or browser tab is using it (close Meet, "
+              'Zoom or the Camera app), then try again.';
         });
       }
     }
   }
 
+  /// The camera after the current one in the list (a PC's webcams all face the user, so "front or back" can't tell
+  /// them apart).
+  ReelCamera _nextCamera() {
+    final i = _cams.indexWhere((c) => c.id == _cam?.id);
+    return _cams[(i + 1) % _cams.length];
+  }
+
   Future<void> _switchCamera() async {
     final p = _p!;
     if (p.recording || p.phase == PrompterPhase.countdown || _cams.length < 2) return;
-    final next = _cams.firstWhere((c) => c.front != (_cam?.front ?? true), orElse: () => _cams.first);
-    await _openCamera(next);
+    await _openCamera(_nextCamera());
   }
 
   Future<void> _record() async {
@@ -448,6 +475,14 @@ class _TeleprompterScreenState extends ConsumerState<TeleprompterScreen>
                     if (action != null) ...[
                       const SizedBox(height: 20),
                       FilledButton(key: const ValueKey('tp-action'), onPressed: onAction, child: Text(action)),
+                    ],
+                    if (_stage == _Stage.failed && _cams.length > 1) ...[
+                      const SizedBox(height: 8),
+                      TextButton(
+                        key: const ValueKey('tp-other-camera'),
+                        onPressed: () => _openCamera(_nextCamera()),
+                        child: const Text('Use another camera', style: TextStyle(color: Colors.white)),
+                      ),
                     ],
                     if (_stage == _Stage.blocked) ...[
                       const SizedBox(height: 8),

@@ -70,6 +70,7 @@ class PrompterPrefs {
     this.position = PanelPosition.top,
     this.opacity = 0.55,
     this.mirror = false,
+    this.camera,
   });
 
   factory PrompterPrefs.fromJson(Map<String, dynamic> j) => PrompterPrefs(
@@ -81,6 +82,7 @@ class PrompterPrefs {
     position: PanelPosition.values.asNameMap()['${j['position']}'] ?? PanelPosition.top,
     opacity: ((j['opacity'] as num?)?.toDouble() ?? 0.55).clamp(PrompterController.minOpacity, 1.0),
     mirror: j['mirror'] == true,
+    camera: j['camera'] is String ? j['camera'] as String : null,
   );
 
   /// Text size in logical pixels.
@@ -96,12 +98,16 @@ class PrompterPrefs {
   /// Mirrored text, for a glass teleprompter rig.
   final bool mirror;
 
+  /// The camera chosen last (its name), opened first next time (owner, 26 Dec 2026: a PC with two webcams).
+  final String? camera;
+
   Map<String, dynamic> toJson() => {
     'font_size': fontSize,
     'speed': speed,
     'position': position.name,
     'opacity': opacity,
     'mirror': mirror,
+    'camera': ?camera,
   };
 }
 
@@ -314,14 +320,26 @@ class PrompterController extends ChangeNotifier {
     notifyListeners();
   }
 
-  PrompterPrefs _copy({double? fontSize, double? speed, PanelPosition? position, double? opacity, bool? mirror}) =>
-      PrompterPrefs(
-        fontSize: fontSize ?? _prefs.fontSize,
-        speed: speed ?? _prefs.speed,
-        position: position ?? _prefs.position,
-        opacity: opacity ?? _prefs.opacity,
-        mirror: mirror ?? _prefs.mirror,
-      );
+  /// Remembers the camera that opened, for next time.
+  void rememberCamera(String id) {
+    if (_prefs.camera != id) _set(_copy(camera: id));
+  }
+
+  PrompterPrefs _copy({
+    double? fontSize,
+    double? speed,
+    PanelPosition? position,
+    double? opacity,
+    bool? mirror,
+    String? camera,
+  }) => PrompterPrefs(
+    fontSize: fontSize ?? _prefs.fontSize,
+    speed: speed ?? _prefs.speed,
+    position: position ?? _prefs.position,
+    opacity: opacity ?? _prefs.opacity,
+    mirror: mirror ?? _prefs.mirror,
+    camera: camera ?? _prefs.camera,
+  );
 
   void slower() => _set(_copy(speed: math.max(minSpeed, _prefs.speed - speedStep)));
   void faster() => _set(_copy(speed: math.min(maxSpeed, _prefs.speed + speedStep)));

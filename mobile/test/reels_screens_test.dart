@@ -75,14 +75,14 @@ class FakeRecorder implements ReelRecorder {
   final calls = <String>[];
   bool _open = false;
   bool failOpen = false;
+  List<ReelCamera> cams = const [ReelCamera(id: 'back', front: false), ReelCamera(id: 'front', front: true)];
+  Set<String> broken = {}; // cameras that throw a plain error (not a ReelCameraError)
   @override
-  Future<List<ReelCamera>> cameras() async => const [
-    ReelCamera(id: 'back', front: false),
-    ReelCamera(id: 'front', front: true),
-  ];
+  Future<List<ReelCamera>> cameras() async => cams;
   @override
   Future<void> open(ReelCamera camera) async {
     if (failOpen) throw const ReelCameraError("The camera couldn't start. Close other camera apps and try again.");
+    if (broken.contains(camera.id)) throw StateError('busy');
     opened.add(camera.id);
     _open = true;
   }
@@ -385,6 +385,58 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('tp-action')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('fake-preview')), findsOneWidget);
+    });
+
+    testWidgets('a PC with two webcams: a busy first one falls back to the other, and switch reaches both', (
+      tester,
+    ) async {
+      // Owner, 26 Dec 2026: on a PC with its own webcam and a Logitech C922 the browser showed "Camera didn't start"
+      // and there was no way to pick the C922 (both are "front", so switching found no other camera).
+      final f = Fakes();
+      f.recorder
+        ..cams = const [ReelCamera(id: 'pc', front: true), ReelCamera(id: 'c922', front: true)]
+        ..broken = {'pc'};
+      await _pump(tester, f, TeleprompterScreen(script: _script()));
+      expect(find.byKey(const ValueKey('fake-preview')), findsOneWidget, reason: 'the second webcam opened');
+      expect(f.recorder.opened, ['c922']);
+
+      f.recorder.broken = {};
+      await tester.tap(find.byKey(const ValueKey('tp-switch')));
+      await tester.pumpAndSettle();
+      expect(f.recorder.opened, ['c922', 'pc'], reason: 'switch goes to the next camera, whatever way it faces');
+      await tester.tap(find.byKey(const ValueKey('tp-switch')));
+      await tester.pumpAndSettle();
+      expect(f.recorder.opened, ['c922', 'pc', 'c922']);
+    });
+
+    testWidgets('the camera chosen last opens first next time', (tester) async {
+      final f = Fakes();
+      f.recorder.cams = const [ReelCamera(id: 'pc', front: true), ReelCamera(id: 'c922', front: true)];
+      await _pump(tester, f, TeleprompterScreen(script: _script()));
+      expect(f.recorder.opened, ['pc']);
+      await tester.tap(find.byKey(const ValueKey('tp-switch')));
+      await tester.pumpAndSettle();
+      expect((await f.store.prefs()).camera, 'c922', reason: 'remembered');
+
+      final g = Fakes()..store.saved = await f.store.prefs();
+      g.recorder.cams = f.recorder.cams;
+      await _pump(tester, g, TeleprompterScreen(script: _script()));
+      expect(g.recorder.opened, ['c922']);
+    });
+
+    testWidgets('when every camera fails, the error offers another camera', (tester) async {
+      final f = Fakes();
+      f.recorder
+        ..cams = const [ReelCamera(id: 'pc', front: true), ReelCamera(id: 'c922', front: true)]
+        ..broken = {'pc', 'c922'};
+      await _pump(tester, f, TeleprompterScreen(script: _script()));
+      expect(find.text("Camera didn't start"), findsOneWidget);
+      expect(find.textContaining('other app'), findsOneWidget, reason: 'says what to check');
+      f.recorder.broken = {'pc'};
+      await tester.tap(find.byKey(const ValueKey('tp-other-camera')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fake-preview')), findsOneWidget);
+      expect(f.recorder.opened.last, 'c922');
     });
 
     testWidgets('countdown, recording with timer and speed buttons, pause, stop, then save', (tester) async {

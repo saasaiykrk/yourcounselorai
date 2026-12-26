@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'dart:convert';
 import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
@@ -75,10 +76,24 @@ class _TabStore implements ReelVideoStore {
   }
 
   @override
-  Future<PrompterPrefs> prefs() async => _prefs;
+  Future<PrompterPrefs> prefs() async {
+    // Teleprompter settings and the chosen camera are kept in this browser (no case text, nothing identifying).
+    try {
+      final raw = web.window.localStorage.getItem(_prefsKey);
+      if (raw != null) _prefs = PrompterPrefs.fromJson((jsonDecode(raw) as Map).cast<String, dynamic>());
+    } catch (_) {}
+    return _prefs;
+  }
+
+  static const _prefsKey = 'yc_teleprompter_prefs';
 
   @override
-  Future<void> savePrefs(PrompterPrefs prefs) async => _prefs = prefs;
+  Future<void> savePrefs(PrompterPrefs prefs) async {
+    _prefs = prefs;
+    try {
+      web.window.localStorage.setItem(_prefsKey, jsonEncode(prefs.toJson()));
+    } catch (_) {}
+  }
 }
 
 /// Frees the memory a take holds (the address no longer works afterwards).
