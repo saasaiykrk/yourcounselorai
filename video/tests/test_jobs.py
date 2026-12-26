@@ -205,6 +205,22 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(settled, [True, False])
         self.assertEqual(self.j.get(bad["id"])["status"], "failed")
 
+    def test_a_file_longer_than_the_phone_said_needs_more_credits_or_is_refused(self):
+        from unittest import mock
+        from video.reel import worker
+        from video.reel.media import Media, MediaError
+        asked = []
+        job = {"id": "j1", "options": {"funding": "credit", "credits": 2}}
+        with mock.patch.object(worker, "probe", lambda _src: Media(160, 1080, 1920, 30, True, 0)):
+            worker._charge_length(job, "src", lambda j, n: asked.append(n) or True)
+            self.assertEqual(asked, [4], "2:40 needs 6 credits; 2 were held")
+            with self.assertRaisesRegex(MediaError, "2:40 long and needs 6 credits"):
+                worker._charge_length(job, "src", lambda j, n: False)
+            worker._charge_length({"id": "j2", "options": {"funding": "credit", "credits": 6}}, "src",
+                                  lambda j, n: self.fail("enough was held"))
+            worker._charge_length({"id": "j3", "options": {"funding": "free"}}, "src",
+                                  lambda j, n: self.fail("free: nothing to charge"))
+
     def test_expired_files_are_deleted(self):
         job = self.upload()
         process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp)
@@ -320,30 +336,35 @@ class ApiTests(unittest.TestCase):
               "script": "Hello"}
         self.assertEqual(self.c.post("/v1/reels", json={**self.body, "options": ok}).status_code, 200)
 
-    def test_counsellors_edit_up_to_one_minute_and_only_admins_up_to_fifteen(self):
-        # Owner, 24 Dec 2026: scripts are 1 minute; only an admin edits longer videos (up to 15 minutes).
-        big = {**self.body, "size_bytes": 2 * 1024 ** 3}
+    def test_counsellors_edit_up_to_ten_minutes_and_admins_up_to_fifteen(self):
+        # Owner, 26 Dec 2026: counsellors are charged by the minute, up to 10 minutes (3 GB); admins 15.
+        big = {**self.body, "size_bytes": 3 * 1024 ** 3 + 1}
         el = {"edit_list": "Main psychologist hoon|FACE|Slow zoom in|||3"}
         self.assertEqual(self.c.post("/v1/reels", json={**big, "options": el}).status_code, 413,
-                         "an edit list doesn't open long videos to counsellors")
+                         "an edit list doesn't open longer videos to counsellors")
         mine = self.c.post("/v1/reels", json={**self.body, "options": {"max_seconds": 900}}).json()
-        self.assertEqual(self.j.get(mine["id"])["options"]["max_seconds"], 60, "set by the server, never the app")
-        self.assertEqual(self.c.get("/v1/reels/credits").json()["max_seconds"], 60)
-        admin = self.c.post("/v1/reels", json={**big, "options": el}, params={"x_who": "admin"})
+        self.assertEqual(self.j.get(mine["id"])["options"]["max_seconds"], 600, "set by the server, never the app")
+        self.assertEqual(self.c.get("/v1/reels/credits").json()["max_seconds"], 600)
+        r = self.c.post("/v1/reels", json={**self.body, "seconds": 615})
+        self.assertEqual(r.status_code, 422)
+        self.assertIn("up to 10 minutes", r.json()["detail"])
+        ok = self.c.post("/v1/reels", json={**self.body, "seconds": 160}).json()
+        self.assertEqual(self.j.get(ok["id"])["options"]["seconds"], 160, "the length the phone read")
+        admin = self.c.post("/v1/reels", json={**self.body, "size_bytes": 2 * 1024 ** 3, "seconds": 880,
+                                               "options": el}, params={"x_who": "admin"})
         self.assertEqual(admin.status_code, 200, admin.text)
         self.assertEqual(self.j.get(admin.json()["id"])["options"]["max_seconds"], 900)
         self.assertEqual(self.c.get("/v1/reels/credits", params={"x_who": "admin"}).json()["max_seconds"], 900)
         from video.reel.worker import _limit
         self.assertEqual((_limit({}), _limit({"max_seconds": 900}), _limit({"max_seconds": 99999}),
-                          _limit({"max_seconds": "x"})), (60, 900, 900, 60))
+                          _limit({"max_seconds": "x"})), (600, 900, 900, 600))
 
     def test_an_edit_list_is_checked_tidied_and_allows_a_long_video(self):
         el = 'Main psychologist hoon|TEXT|Small name strip, lower left: your name, Psychologist|None|None|4\n'
         big = {**self.body, "size_bytes": 2 * 1024 ** 3}
-        self.assertEqual(self.c.post("/v1/reels", json=big).status_code, 413, "a reel stays under 400 MB")
-        over = {**self.body, "size_bytes": 400 * 1024 ** 2 + 1}
-        self.assertEqual(self.c.post("/v1/reels", json=over).status_code, 413, "owner, 26 Dec 2026: 400 MB")
-        self.assertEqual(self.c.post("/v1/reels", json={**self.body, "size_bytes": 399 * 1024 ** 2}).status_code, 200)
+        over = {**self.body, "size_bytes": 3 * 1024 ** 3 + 1}
+        self.assertEqual(self.c.post("/v1/reels", json=over).status_code, 413, "owner, 26 Dec 2026: 3 GB")
+        self.assertEqual(self.c.post("/v1/reels", json=big).status_code, 200, "a 10-minute phone video fits")
         r = self.c.post("/v1/reels", json={**big, "options": {"edit_list": "# header only\n" + el}},
                         params={"x_who": "admin"})
         self.assertEqual(r.status_code, 200, r.text)
@@ -432,15 +453,16 @@ class PaymentTests(unittest.TestCase):
         test = self
 
         class FakeBilling:
-            credits, settled = 1, []
+            credits, settled = 2, []
 
             def reel_status(self, c):
                 return {"pricing": True, "credits": self.credits, "offer": {"price": 3900}}
 
-            def reel_authorize(self, c, key):
-                if self.credits < 1:
+            def reel_authorize(self, c, key, credits):
+                test.billing.asked = [*getattr(test.billing, "asked", []), credits]
+                if self.credits < credits:
                     raise HTTPException(402, {"error": "payment_required", "offer": {"price": 3900}})
-                self.credits -= 1
+                self.credits -= credits
                 return "credit"
 
             def reel_settle(self, cid, key, funding, delivered):
@@ -450,8 +472,8 @@ class PaymentTests(unittest.TestCase):
         api.install(app, self.j, self.s, lambda: {"id": CID}, billing=self.billing)
         self.c = TestClient(app)
 
-    def start(self):
-        jid = self.c.post("/v1/reels", json={"content_type": "video/mp4", "size_bytes": 10,
+    def start(self, seconds=None, who=None):
+        jid = self.c.post("/v1/reels", json={"content_type": "video/mp4", "size_bytes": 10, "seconds": seconds,
                                               "no_client_confirmed": True}).json()["id"]
         p = self.s.path(self.j.get(jid)["source_key"])
         p.parent.mkdir(parents=True)
@@ -459,15 +481,24 @@ class PaymentTests(unittest.TestCase):
         return jid, self.c.post(f"/v1/reels/{jid}/start")
 
     def test_credit_held_then_402_when_none_left_and_given_back_on_delete(self):
-        self.assertEqual(self.c.get("/v1/reels/credits").json()["credits"], 1)
+        self.assertEqual(self.c.get("/v1/reels/credits").json()["credits"], 2)
         jid, r = self.start()
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(self.j.get(jid)["options"]["funding"], "credit")
+        self.assertEqual((self.j.get(jid)["options"]["funding"], self.j.get(jid)["options"]["credits"]), ("credit", 2),
+                         "length not known: charged as 1 minute (the worker checks the file)")
         _, r2 = self.start()
         self.assertEqual(r2.status_code, 402)
         self.assertEqual(r2.json()["detail"]["offer"]["price"], 3900)
         self.c.delete(f"/v1/reels/{jid}")
         self.assertEqual(self.billing.settled, [(jid, "credit", False)])
+
+    def test_a_video_is_charged_two_credits_a_minute_from_the_length_the_phone_read(self):
+        self.billing.credits = 20
+        for seconds, credits in ((65, 2), (160, 6), (600, 20)):
+            self.billing.credits = 20
+            jid, r = self.start(seconds)
+            self.assertEqual((r.status_code, self.j.get(jid)["options"]["credits"]), (200, credits), seconds)
+        self.assertEqual(self.billing.asked[-3:], [2, 6, 20])
 
 
 URL = os.environ.get("TEST_DATABASE_URL", "")

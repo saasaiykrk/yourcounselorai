@@ -60,10 +60,10 @@ class Funding:
 
 class OrderIn(BaseModel):
     plan: str = Field(pattern="^(per_report|learn|practice|launch|byok_scale|scale|scale_extra|print|growth_pack|reel_pack)$")
-    report_type: str | None = Field(default=None, pattern="^(guided|direct|growth|reel)$")
+    report_type: str | None = Field(default=None, pattern="^(guided|direct|growth)$")
     item: str | None = Field(default=None, pattern="^[a-z0-9-]{1,80}$")     # single print: the page
     period: str | None = Field(default=None, pattern="^(month|year)$")     # a plan: monthly or yearly
-    quantity: int = Field(default=1, ge=1, le=50)                          # Complete reels only
+    quantity: int = Field(default=1, ge=1, le=50)       # credits: top-ups of 4 or blocks of 50 (billing.price_for)
 
 
 class ExternalPurchaseIn(BaseModel):
@@ -96,7 +96,7 @@ class PricingIn(BaseModel):
 
 
 class GrantIn(BaseModel):
-    plan: str = Field(pattern="^(learn|practice|launch|byok_scale|scale|manual|growth_pack|reel_pack)$")
+    plan: str = Field(pattern="^(learn|practice|launch|byok_scale|scale|manual|growth_pack)$")
     credits: int | None = Field(default=None, ge=1, le=billing.MAX_REPORTS)
     days: int | None = Field(default=None, ge=1, le=billing.MAX_DAYS)
     reason: str = Field(min_length=3, max_length=300)
@@ -104,6 +104,7 @@ class GrantIn(BaseModel):
 
 class AdjustIn(BaseModel):
     delta: int = Field(ge=-billing.MAX_REPORTS, le=billing.MAX_REPORTS)
+    kind: str = Field(default="report", pattern="^(report|growth)$")      # report credits, or Growth Studio credits
     reason: str = Field(min_length=3, max_length=300)
 
 
@@ -301,9 +302,9 @@ class BillingService:
 
     @staticmethod
     def growth_on_own_key(f) -> bool:
-        """BYOK Scale (monthly or yearly) runs Growth AI on the counsellor's own key; if they also have Scale, its
-        daily pack is on our key."""
-        return "byok_growth" in f and "growth_daily" not in f
+        """BYOK Scale (monthly or yearly) runs Growth AI on the counsellor's own key; if they also have Scale, Growth
+        AI is on our key, with Scale's credits."""
+        return "byok_growth" in f and "daily_credits" not in f
 
     def growth_own_error(self, cid, exc: Exception):
         """The counsellor's key failed during Growth work: the reason to show; a bad key is marked so."""
@@ -313,90 +314,129 @@ class BillingService:
             self.store.byok_mark(cid, "invalid", err.code)
         return GrowthOwnKeyError(err.code, err.message)
 
-    # --- Growth Studio credits (P1-14) ---------------------------------------------------------
-    def growth_offer(self, c) -> dict | None:
-        """The Growth pack this clinician can buy now, or None (pricing off, pack switched off, or Learn)."""
-        cfg = self.priced(c)
-        g = cfg["plans"]["growth_pack"]
-        if not (cfg["enabled"] and g["enabled"]) or "growth_packs" not in self.features(c["id"]):
-            return None
-        return {"plan": "growth_pack", "price": g["price"], "credits": g["credits"], "days": g["days"],
-                "currency": cfg["currency"], "name": g["name"]}
+    # --- Credits (owner, 26 December 2026): one wallet for Growth Studio and AI Reel Studio --------------
+    def member(self, c: dict) -> bool:
+        """On Scale or BYOK Scale now: member prices and top-ups of 4."""
+        return bool(self.features(c["id"]) & {"daily_credits", "byok_daily_credits"})
 
-    # --- AI Reel Studio (₹25 a reel) -------------------------------------------------------------
-    def reel_offer(self, c) -> dict | None:
-        cfg = self.priced(c)
-        r = cfg["plans"]["reel_pack"]
-        # Anyone can buy reels, with or without a plan (owner, 21 December 2026): a reel is paid per video.
-        if not (cfg["enabled"] and r["enabled"]):
-            return None
-        return {"plan": "reel_pack", "price": r["price"], "credits": r["credits"], "days": r["days"],
-                "currency": cfg["currency"], "name": r["name"]}
-
-    def _reel_daily_open(self, c: dict) -> bool:
-        """Today's free reel edit: Scale, or BYOK Scale once its own Gemini key is connected (owner, 26 Dec 2026:
-        BYOK gets nothing included until the key is connected)."""
+    def daily_credits(self, c: dict) -> int:
+        """Free credits a day: Scale's, else BYOK Scale's once its own key is connected (owner: BYOK gets nothing
+        included until the key is connected)."""
+        _, cfg = self.config()
         f = self.features(c["id"])
-        if "reel_daily" not in f:
-            return False
-        return not self.growth_on_own_key(f) or self._own_key_ready(c["id"])
+        if "daily_credits" in f:
+            return cfg["plans"]["scale"]["daily_credits"]
+        if "byok_daily_credits" in f and self._own_key_ready(c["id"]):
+            return cfg["plans"]["byok_scale"]["daily_credits"]
+        return 0
+
+    def _daily(self, c: dict) -> tuple[int, int]:
+        """(today's free credits, how many are left), making today's row on first use."""
+        n = self.daily_credits(c)
+        if not n:
+            return 0, 0
+        try:
+            self.store.daily_ensure(c["id"], n)
+            left = self.store.daily_left(c["id"])
+        except Exception as e:                                 # migration 034 not run yet: no free credits
+            LOG.warning("daily credits unavailable: %s", type(e).__name__)
+            return 0, 0
+        return n, n if left is None else left
+
+    def credit_offers(self, c: dict) -> list[dict]:
+        """What this counsellor can buy now: members a top-up of 4 (1 to 5), 50 and 100 at member prices; everyone
+        else blocks of 50 (50, 100, ...). Empty while pricing is off."""
+        cfg = self.priced(c)
+        if not cfg["enabled"]:
+            return []
+        g, r, cur = cfg["plans"]["growth_pack"], cfg["plans"]["reel_pack"], cfg["currency"]
+        out = []
+        if self.member(c):
+            if r["enabled"]:
+                out.append({"plan": "reel_pack", "quantity": 1, "max_quantity": billing.MAX_TOPUPS,
+                            "credits": r["credits"], "price": r["price"], "days": r["days"], "currency": cur,
+                            "name": r["name"]})
+            if g["enabled"]:
+                for q in (1, 2):
+                    out.append({"plan": "growth_pack", "quantity": q, "credits": g["credits"] * q,
+                                "price": billing.block_price(cfg, q, True), "days": g["days"], "currency": cur,
+                                "name": g["name"], "best": q == 2})
+        elif g["enabled"]:
+            for q in (1, 2):
+                out.append({"plan": "growth_pack", "quantity": q, "max_quantity": billing.MAX_BLOCKS,
+                            "credits": g["credits"] * q, "price": billing.block_price(cfg, q, False),
+                            "days": g["days"], "currency": cur, "name": g["name"], "best": False})
+        return out
+
+    def growth_offer(self, c) -> dict | None:
+        """The first thing on sale (members: the top-up of 4; others: 50 credits), or None."""
+        offers = self.credit_offers(c)
+        return offers[0] if offers else None
+
+    def reel_offer(self, c) -> dict | None:
+        return self.growth_offer(c)
+
+    def _payment_required(self, c: dict, needed: int, have: int, what: str) -> HTTPException:
+        offers = self.credit_offers(c)
+        if not offers:
+            return HTTPException(402, plan_required("growth"))
+        return HTTPException(402, {"error": "payment_required", "report_type": "growth", **offers[0],
+                                   "needed": needed, "have": have, "offers": offers,
+                                   "message": f"{what} needs {needed} credit{'s' if needed != 1 else ''}. "
+                                              f"You have {have}. Buy credits to continue."})
 
     def reel_status(self, c: dict) -> dict:
         _, cfg = self.config()
         if not (self.store_on() and cfg["enabled"]):
-            return {"pricing": False, "credits": 0, "offer": None}
-        daily = self._reel_daily_open(c)                       # monthly Scale and BYOK Scale: one edit a day
-        try:
-            used = daily and self.store.reel_daily_used(c["id"])
-        except Exception as e:                                 # migration 032 not run yet: no daily edit
-            LOG.warning("reel daily edit unavailable: %s", type(e).__name__)
-            daily, used = False, False
-        return {"pricing": True, "credits": self.store.balance(c["id"])["reel"], "offer": self.reel_offer(c),
-                "daily": daily, "daily_used": used}
+            return {"pricing": False, "credits": 0, "offer": None, "offers": []}
+        n, left = self._daily(c)
+        return {"pricing": True, "credits": self.store.balance(c["id"])["growth"], "offer": self.reel_offer(c),
+                "offers": self.credit_offers(c), "daily": n > 0, "daily_total": n, "daily_left": left,
+                "daily_used": n > 0 and left == 0, "per_minute": billing.VIDEO_CREDITS_PER_MINUTE,
+                "grace_seconds": billing.VIDEO_GRACE_SECONDS}
 
-    def reel_authorize(self, c: dict, request_key: str) -> str:
-        """Pay for this job: "free" (plans off), "daily" (today's free edit on a monthly plan), "credit" (one held),
-        else 402 with the offer."""
+    def reel_authorize(self, c: dict, request_key: str, credits: int = billing.VIDEO_CREDITS_PER_MINUTE) -> str:
+        """Pay for this job: "free" (plans off) or "credit" (`credits` held: 2 a minute of the video, today's free
+        ones first), else 402 with what is on sale."""
         _, cfg = self.config()
         if not (self.store_on() and cfg["enabled"]):
             return "free"
-        if self._reel_daily_open(c):
-            try:
-                if self.store.reel_daily_take(c["id"], request_key):
-                    return "daily"
-            except Exception as e:                             # migration 032 not run yet: reel credits as before
-                LOG.warning("reel daily edit unavailable: %s", type(e).__name__)
+        self._daily(c)
         try:
-            self.store.reserve(c["id"], "reel", request_key)
+            self.store.reserve(c["id"], "growth", request_key, credits, "AI video edit")
             return "credit"
         except (billing.AlreadyCharged, billing.InProgress):
             return "credit"                       # already held for this job (a repeated Start)
         except billing.NoCredit:
             pass
-        offer = self.reel_offer(c)
-        raise HTTPException(402, {"error": "payment_required", "report_type": "reel", "offer": offer,
-                                  "message": "Edit this reel for " + (billing.money(offer["price"], offer["currency"])
-                                                                      if offer else "a small fee") + "."})
+        raise self._payment_required(c, credits, self.store.balance(c["id"])["growth"], "This video")
+
+    def reel_more(self, cid, request_key: str, credits: int) -> bool:
+        """The uploaded video is longer than the phone said: hold `credits` more for it. False if there aren't
+        enough (the job then fails and everything held is given back)."""
+        _, cfg = self.config()
+        if not (self.store_on() and cfg["enabled"]) or credits <= 0:
+            return True
+        try:
+            self.store.reserve(cid, "growth", request_key + ":more", credits, "AI video edit (longer video)")
+            return True
+        except (billing.AlreadyCharged, billing.InProgress):
+            return True
+        except billing.NoCredit:
+            return False
 
     def reel_settle(self, cid, request_key: str, funding: str, delivered: bool) -> None:
-        if funding == "daily":
+        if funding == "daily":                    # a job started before the credits wallet
             if not delivered:
                 self.store.reel_daily_give_back(cid, request_key)
             return
         if funding != "credit":
             return
-        if delivered:
-            self.store.consume(cid, request_key)
-        else:
-            self.store.release(cid, request_key, "reel not delivered")
-
-    def _guide_daily_used(self, cid) -> bool | None:
-        """Today's free-guide PDF taken? None if migration 033 hasn't run yet (no daily PDF until it has)."""
-        try:
-            return self.store.guide_daily_used(cid)
-        except Exception as e:
-            LOG.warning("daily guide PDF unavailable: %s", type(e).__name__)
-            return None
+        for key in (request_key, request_key + ":more"):
+            if delivered:
+                self.store.consume(cid, key)
+            else:
+                self.store.release(cid, key, "reel not delivered")
 
     def _own_key_ready(self, cid) -> bool:
         """A working own Gemini key is saved (checked when saved; marked invalid when Google refuses it)."""
@@ -408,24 +448,23 @@ class BillingService:
         return bool(cred and cred.get("status") == "valid")
 
     def growth_status(self, c: dict) -> dict:
-        """What the Growth Studio screen shows: today's pack (script, guide PDF), credits left, the pack on sale."""
+        """What the Growth Studio screen shows: credits (today's free ones included), what each action uses, what is
+        on sale, and BYOK Scale's own key."""
         _, cfg = self.config()
+        costs = {**billing.CREDIT_COSTS, "video_per_minute": billing.VIDEO_CREDITS_PER_MINUTE}
         if not (self.store_on() and cfg["enabled"]):
             return {"pricing": False, "locked": False, "daily": False, "daily_used": False, "credits": 0,
-                    "offer": None, "message": None, "own": True, "pdf_daily": False, "pdf_daily_used": False,
-                    "own_key": False, "own_key_left": 0, "own_key_ready": False}
+                    "offer": None, "offers": [], "message": None, "own": True, "pdf_daily": False,
+                    "pdf_daily_used": False, "own_key": False, "own_key_left": 0, "own_key_ready": False,
+                    "daily_total": 0, "daily_left": 0, "member": False, "costs": costs}
         f = self.features(c["id"])
-        daily = "growth_daily" in f
         own_key = self.growth_on_own_key(f)
-        bal = self.store.balance(c["id"])
-        credits = bal["growth"]
+        n, left_today = self._daily(c)
+        credits = self.store.balance(c["id"])["growth"]
+        member = self.member(c)
         # Own scripts and raw video downloads (owner, 24 Dec 2026): Scale / BYOK Scale, or any credits left.
-        own = daily or own_key or bool(f & {"reel_daily", "guided_own_key"}) or any(v > 0 for v in bal.values())
-        offer = self.growth_offer(c)
-        locked = not (daily or own_key or "growth_packs" in f or credits)
-        used = daily and self.store.growth_daily_used(c["id"])
-        pdf_used = self._guide_daily_used(c["id"]) if "pdf_daily" in f else None
-        pdf_daily = pdf_used is not None
+        own = member or bool(f & {"guided_own_key"}) or credits > 0
+        offers = self.credit_offers(c)
         left, key_ready = 0, False
         if own_key:
             key_ready = self._own_key_ready(c["id"])
@@ -435,29 +474,25 @@ class BillingService:
             except Exception as e:
                 LOG.warning("own-key daily count unavailable: %s", type(e).__name__)
                 left = billing.BYOK_DAILY_CAP
-        if locked:
-            message = GROWTH_LOCKED
-        elif own_key and not key_ready:
+        if own_key and not key_ready:
             message = BYOK_ADD_KEY
         elif own_key:
             message = (f"Scripts and free guides run on your own Gemini key, no credits used ({left} more today)."
                        if left else BYOK_CAP_REACHED)
-        elif daily and not used:
-            message = "Today's free script is ready to use."
         elif credits:
-            message = f"{credits} Growth credit{'s' if credits != 1 else ''} left."
+            message = f"You have {credits} credit{'s' if credits != 1 else ''}."
         else:
-            message = ("You've used today's free script. " if daily else "") + GROWTH_BUY
-        return {"pricing": True, "locked": locked, "daily": daily, "daily_used": used, "credits": credits,
-                "offer": offer, "message": message, "own": own, "pdf_daily": pdf_daily,
-                "pdf_daily_used": bool(pdf_used), "own_key": own_key, "own_key_left": left,
-                "own_key_ready": key_ready}
+            message = GROWTH_BUY
+        return {"pricing": True, "locked": not offers and not credits, "daily": n > 0,
+                "daily_used": n > 0 and left_today == 0, "daily_total": n, "daily_left": left_today,
+                "credits": credits, "offer": offers[0] if offers else None, "offers": offers, "message": message,
+                "own": own, "pdf_daily": False, "pdf_daily_used": False, "own_key": own_key, "own_key_left": left,
+                "own_key_ready": key_ready, "member": member, "costs": costs}
 
     def growth_authorize(self, c: dict, request_key: str, kind: str = "script") -> Funding:
-        """Before an AI script or remake (kind "script"), or a free-guide PDF that isn't a script's first (kind
-        "guide": a remake, or one of their own scripts). BYOK Scale: on their own key, no credit, up to the daily
-        cap. Scale: today's free script or today's free guide PDF. Then one Growth credit, else 402 with the pack on
-        sale (or the plans, on Learn)."""
+        """Before an AI script ("script"), a remake ("remake"), a free-guide PDF ("guide") or "Write these with AI"
+        ("post_texts"): BYOK Scale on their own key, no credit, up to the daily cap; else billing.CREDIT_COSTS[kind]
+        credits (today's free ones first), else 402 with what is on sale."""
         _, cfg = self.config()
         if not (self.store_on() and cfg["enabled"]):
             return Funding("free", "growth", request_key)
@@ -474,16 +509,10 @@ class BillingService:
             if not ok:
                 raise HTTPException(429, {"error": "daily_cap", "message": BYOK_CAP_REACHED})
             return Funding("own_key", "growth", request_key, reserved=False)
-        if kind == "script" and "growth_daily" in f and self.store.growth_daily_take(c["id"], request_key):
-            return Funding("daily", "growth", request_key)
-        if kind == "guide" and "pdf_daily" in f:
-            try:
-                if self.store.guide_daily_take(c["id"], request_key):
-                    return Funding("daily_guide", "growth", request_key)
-            except Exception as e:                             # migration 033 not run yet: credits as before
-                LOG.warning("daily guide PDF unavailable: %s", type(e).__name__)
+        cost = billing.CREDIT_COSTS.get(kind, 1)
+        self._daily(c)
         try:
-            self.store.reserve(c["id"], "growth", request_key)
+            self.store.reserve(c["id"], "growth", request_key, cost, CREDIT_LABELS.get(kind, "Growth Studio"))
             return Funding("credit", "growth", request_key, reserved=True)
         except billing.NoCredit:
             pass
@@ -491,22 +520,11 @@ class BillingService:
             raise HTTPException(409, {"error": "already_charged", "message": "This was already written."})
         except billing.InProgress:
             raise HTTPException(409, {"error": "busy", "message": "This is already being written."})
-        offer = self.growth_offer(c)
-        if offer is None:
-            raise HTTPException(402, plan_required("growth"))
-        if kind == "guide":
-            used = "You've used today's free guide PDF. " if "pdf_daily" in f else ""
-        else:
-            used = "You've used today's free script. " if "growth_daily" in f else ""
-        raise HTTPException(402, {"error": "payment_required", "report_type": "growth", "message": used + GROWTH_BUY,
-                                  **offer})
+        raise self._payment_required(c, cost, self.store.balance(c["id"])["growth"],
+                                     CREDIT_LABELS.get(kind, "This"))
 
     def growth_settle(self, c: dict, f: Funding, delivered: bool) -> None:
-        if f.kind == "daily" and not delivered:
-            self.store.growth_daily_give_back(c["id"], f.request_key)
-        elif f.kind == "daily_guide" and not delivered:
-            self.store.guide_daily_give_back(c["id"], f.request_key)
-        elif f.kind == "own_key" and not delivered:
+        if f.kind == "own_key" and not delivered:
             try:
                 self.store.byok_day_give_back(c["id"], f.request_key)
             except Exception as e:
@@ -555,10 +573,12 @@ PLAN_MESSAGES = {
     "guided_own_key": "Using your own AI key is part of BYOK Scale.",
     "growth": "Growth Studio is part of Scale (a free script every day). On Practice you can buy Growth credits.",
     "own_scripts": "Pasting your own script and downloading your recorded videos are in Scale and BYOK Scale, or "
-                   "open while you have credits. Buy a pack or choose a plan to use them.",
+                   "open while you have credits. Buy credits or choose a plan to use them.",
 }
 GROWTH_LOCKED = PLAN_MESSAGES["growth"]
-GROWTH_BUY = "Buy Growth credits to write more."
+GROWTH_BUY = "Buy credits to write scripts, make free guides and edit videos."
+CREDIT_LABELS = {"script": "An AI script", "remake": "A remake", "guide": "A free-guide PDF",
+                 "post_texts": "Writing these with AI"}
 BYOK_ADD_KEY = ("On BYOK Scale, scripts and free guides run on your own Gemini key. Add it under Pricing → Use my "
                 "own AI key to start.")
 BYOK_CAP_REACHED = ("That's today's limit on your own key (30 scripts and guides). It starts again at midnight, India "
@@ -634,7 +654,8 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
         notices = []
         if plan and plan["expires_at"]:
             ends = datetime.fromisoformat(plan["expires_at"])
-            if ends - now < timedelta(days=7 if plan["trial"] else 3):
+            renewed = any(s["state"] == "scheduled" for s in subs)        # the next period is already bought
+            if ends - now < timedelta(days=7) and not renewed:             # owner, 26 Dec 2026: 7 days before
                 notices.append({"kind": "expiring", "message": (
                     f"Your free months end on {ends:%d %b %Y}. Choose a plan to keep the library." if plan["trial"]
                     else f"Your {plan['name']} plan ends on {ends:%d %b %Y}.")})
@@ -665,12 +686,10 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
         if body.plan in billing.ONCE_PLANS and svc.store.had_plan(c["id"], body.plan):
             raise HTTPException(409, {"error": "already_used",
                                       "message": "The Launch Trial is once per account. Choose a plan to continue."})
-        if body.plan == "growth_pack" and "growth_packs" not in svc.features(c["id"]):
-            raise HTTPException(402, plan_required("growth"))
         cfg = svc.priced(c)          # ₹, or US dollars for a mobile number from outside India
         try:
             price = billing.price_for(cfg, body.plan, body.report_type, item=body.item, period=body.period,
-                                      quantity=body.quantity)
+                                      quantity=body.quantity, member=svc.member(c))
         except billing.NotPurchasable as e:
             raise HTTPException(409, {"error": "not_purchasable", "message": e.detail})
         if price.amount == 0:
@@ -700,8 +719,7 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
                              "description": (plan["name"] if price.plan != "scale_extra" else "Extra AI-Guided report")
                              + (f" · {'monthly' if price.period == 'month' else 'yearly'}" if price.period else "")
                              + (f" · {price.report_type}" if price.report_type and price.plan == "per_report" else "")
-                             + (f" · {price.credits} credits" if price.plan == "growth_pack" else "")
-                             + (f" × {price.quantity}" if price.plan == "reel_pack" else "")
+                             + (f" · {price.credits} credits" if price.plan in ("growth_pack", "reel_pack") else "")
                              + (f" · {svc.print_items[price.item]}"[:250] if price.item else "")}}
 
     def _finish(order: dict, payment: dict, cfg: dict) -> dict:
@@ -997,7 +1015,7 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
         if body.delta == 0:
             raise HTTPException(422, "delta must not be 0")
         try:
-            svc.store.admin_adjust(clinician_id, body.delta, a["id"], body.reason)
+            svc.store.admin_adjust(clinician_id, body.delta, a["id"], body.reason, body.kind)
         except billing.NoCredit:
             raise HTTPException(409, {"error": "not_enough_credits", "message": "They do not have that many unused credits."})
         return {"balance": svc.store.balance(clinician_id)}
@@ -1031,7 +1049,7 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
     @app.get("/v1/admin/payments/summary")
     def admin_payments_summary(since: datetime | None = None, until: datetime | None = None, a: dict = Depends(admin)):
         _need_store()
-        return svc.store.revenue(since, until)
+        return {**svc.store.revenue(since, until), "credits_used": svc.store.credits_usage(since, until)}
 
     @app.post("/v1/admin/payments/{order_id}/refund")
     def admin_refund(order_id: uuid.UUID, body: RefundIn, a: dict = Depends(admin)):

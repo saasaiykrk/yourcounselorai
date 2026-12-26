@@ -30,13 +30,15 @@ GENERIC = "Something went wrong while editing. We'll try again; if it keeps fail
 
 
 def process_one(jobs, storage, transcriber, work_root: str | Path | None = None, *, ai=None, guard=None,
-                brand_for=None, settle=None, word_guard=None) -> str | None:
+                brand_for=None, settle=None, word_guard=None, more=None) -> str | None:
     """Edit one queued job. Returns its id, or None when the queue is empty.
     With options.review (the spelling check), the first pass only transcribes and waits for the counsellor;
     the second pass reuses that transcript with their corrections. `brand_for(clinician_id)` gives (Brand, end-card
     name); `ai` and `guard` go to the editor brain. `settle(job, delivered)` uses or gives back the held credit.
     `word_guard(text)`: with options.check_words (the counsellor's choice), the Ethics Guard's notes on the spoken
-    words (spoken_check). A note never stops the reel; the counsellor decides."""
+    words (spoken_check). A note never stops the reel; the counsellor decides.
+    `more(job, credits)`: the file is longer than the length the credits were held for: hold that many more (False if
+    there aren't enough: the job fails and every credit held for it is given back)."""
     job = jobs.claim()
     if not job:
         return None
@@ -46,6 +48,7 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
     opts = job.get("options") or {}
     try:
         src = storage.get(job["source_key"], work / "source")
+        _charge_length(job, src, more)
         transcript_key = f"{prefix}/transcript.json"
         if opts.get("review") and not opts.get("reviewed"):
             jobs.step(jid, "transcribe")
@@ -243,6 +246,21 @@ def clean_expired(jobs, storage) -> int:
     return n
 
 
+def _charge_length(job: dict, src, more) -> None:
+    """Credits were held for the length the phone read (2 a minute): a longer file needs the difference."""
+    opts = job.get("options") or {}
+    if opts.get("funding") != "credit" or more is None:
+        return
+    from app.billing import video_credits
+    m = probe(src)
+    validate(m, _limit(opts))
+    need = video_credits(m.duration) - int(opts.get("credits") or video_credits(60))
+    if need > 0 and not more(job, need):
+        mins, secs = divmod(int(round(m.duration)), 60)
+        raise MediaError(f"This video is {mins}:{secs:02d} long and needs {video_credits(m.duration)} credits, more "
+                         "than you have. Your credits are back: buy credits, then make it again.")
+
+
 def _production_hooks():                # pragma: no cover - needs the real app config
     """Brand Kit, the admin's AI model (Gemini) and the Ethics Guard from the main app. If the AI cannot be set
     up, the free rule-based editor is used."""
@@ -273,19 +291,30 @@ def _production_hooks():                # pragma: no cover - needs the real app 
     from app import billing_db
 
     def settle(job, delivered):
-        if (job.get("options") or {}).get("funding") == "daily":     # monthly plans: today's free edit
+        if (job.get("options") or {}).get("funding") == "daily":     # a job started before the credits wallet
             if not delivered:
                 billing_db.reel_daily_give_back(job["clinician_id"], str(job["id"]))
             return
         if (job.get("options") or {}).get("funding") == "credit":
-            (billing_db.consume(job["clinician_id"], str(job["id"])) if delivered
-             else billing_db.release(job["clinician_id"], str(job["id"]), "reel not delivered"))
+            for key in (str(job["id"]), str(job["id"]) + ":more"):     # ":more": a longer file than the phone read
+                (billing_db.consume(job["clinician_id"], key) if delivered
+                 else billing_db.release(job["clinician_id"], key, "reel not delivered"))
 
-    return brand_for, guard, ai, settle
+    def more(job, credits):
+        try:
+            billing_db.reserve(job["clinician_id"], "growth", str(job["id"]) + ":more", credits,
+                               "AI video edit (longer video)")
+            return True
+        except (billing_db.AlreadyCharged, billing_db.InProgress):
+            return True
+        except billing_db.NoCredit:
+            return False
+
+    return brand_for, guard, ai, settle, more
 
 
 def _limit(opts: dict) -> float:
-    """The longest video this job may be: set by the server when it was created (1 minute, 15 for admins)."""
+    """The longest video this job may be: set by the server when it was created (10 minutes, 15 for admins)."""
     try:
         return min(LONG_SECONDS, float(opts.get("max_seconds") or MAX_SECONDS))
     except (TypeError, ValueError):
@@ -300,14 +329,14 @@ def main() -> None:                    # pragma: no cover - deployment entry poi
     from .transcribe import FasterWhisper
     jobs, storage = DbJobs(db._conn), GcsStorage(os.environ["REEL_BUCKET"])
     transcriber = FasterWhisper(os.environ.get("REEL_WHISPER_MODEL", "small"))
-    brand_for, guard, ai, settle = _production_hooks()
+    brand_for, guard, ai, settle, more = _production_hooks()
     idle_since, last_clean = time.monotonic(), 0.0
     while True:
         if time.monotonic() - last_clean > 3600:
             clean_expired(jobs, storage)
             last_clean = time.monotonic()
         if process_one(jobs, storage, transcriber, ai=ai, guard=guard, brand_for=brand_for, settle=settle,
-                       word_guard=spoken_check) or process_cover(jobs, storage, brand_for=brand_for):
+                       word_guard=spoken_check, more=more) or process_cover(jobs, storage, brand_for=brand_for):
             idle_since = time.monotonic()
         elif (time.monotonic() - idle_since > float(os.environ.get("REEL_IDLE_EXIT", "60"))
               and not jobs.reviews_waiting()):

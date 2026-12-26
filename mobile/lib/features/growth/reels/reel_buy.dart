@@ -2,18 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/api/billing_models.dart';
-import '../../../core/growth/reel_studio.dart';
+import '../../../core/growth/credits.dart';
 import '../../../core/theme/app_theme.dart';
 
-/// Buy AI video edits in any number (1 to [maxQty] per payment): − / + or type the number. Price × number.
-/// Used in AI Reel Studio and on Plans & credits; the price always comes from the server's offer.
+/// Scale and BYOK Scale's credit top-up (owner, 26 Dec 2026: "4 credits · ₹39"), 1 to the server's limit at a time:
+/// − / + or type the number. Used in AI Reel Studio and on Plans & credits; the price comes from the server's offer.
 class ReelBuyRow extends StatefulWidget {
   const ReelBuyRow({super.key, required this.offer, required this.onBuy, this.enabled = true});
 
-  /// The server's limit per payment (app/billing.py MAX_QUANTITY).
-  static const maxQty = 50;
-
-  final ReelOffer offer;
+  final GrowthPackOffer offer;
   final Future<void> Function(int quantity) onBuy;
   final bool enabled;
 
@@ -31,9 +28,11 @@ class _ReelBuyRowState extends State<ReelBuyRow> {
     super.dispose();
   }
 
-  int get _qty => (int.tryParse(_field.text) ?? 0).clamp(0, ReelBuyRow.maxQty);
+  int get _max => widget.offer.maxQuantity < 1 ? 1 : widget.offer.maxQuantity;
 
-  void _set(int q) => setState(() => _field.text = '${q.clamp(1, ReelBuyRow.maxQty)}');
+  int get _qty => (int.tryParse(_field.text) ?? 0).clamp(0, _max);
+
+  void _set(int q) => setState(() => _field.text = '${q.clamp(1, _max)}');
 
   @override
   Widget build(BuildContext context) {
@@ -54,21 +53,21 @@ class _ReelBuyRowState extends State<ReelBuyRow> {
               icon: const Icon(Icons.remove_circle_outline),
             ),
             SizedBox(
-              width: 64,
+              width: 96,
               child: TextField(
                 key: const ValueKey('rs-qty'),
                 controller: _field,
                 textAlign: TextAlign.center,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)],
-                decoration: const InputDecoration(isDense: true, labelText: 'Videos'),
+                decoration: const InputDecoration(isDense: true, labelText: 'Top-ups'),
                 onChanged: (_) => setState(() {}),
               ),
             ),
             IconButton(
               key: const ValueKey('rs-qty-plus'),
               tooltip: 'One more',
-              onPressed: q < ReelBuyRow.maxQty ? () => _set(_qty + 1) : null,
+              onPressed: q < _max ? () => _set(_qty + 1) : null,
               icon: const Icon(Icons.add_circle_outline),
             ),
             const SizedBox(width: 8),
@@ -81,12 +80,15 @@ class _ReelBuyRowState extends State<ReelBuyRow> {
                       await widget.onBuy(q);
                       if (mounted) setState(() => _buying = false);
                     },
-              child: Text(q < 1 ? 'Enter how many' : 'Buy · ${formatMoney(o.price * q, o.currency)}'),
+              child: Text(
+                q < 1 ? 'Enter how many' : 'Buy ${o.credits * q} credits · ${formatMoney(o.price * q, o.currency)}',
+              ),
             ),
           ],
         ),
         Text(
-          '${formatMoney(o.price, o.currency)} per video × ${q < 1 ? 0 : q}. Up to ${ReelBuyRow.maxQty} in one payment.',
+          '${o.credits} credits · ${formatMoney(o.price, o.currency)} each top-up × ${q < 1 ? 0 : q}. Up to $_max in one '
+          'payment.',
           key: const ValueKey('rs-qty-sum'),
           style: AppText.caption,
         ),

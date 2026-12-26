@@ -5,7 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/api/billing_models.dart';
 import '../../core/billing/purchase.dart';
-import '../../core/growth/reel_studio.dart' show ReelOffer;
+import '../../core/growth/credits.dart';
+import '../growth/growth_credits_card.dart' show offerLabel;
 import '../growth/reels/reel_buy.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
@@ -90,8 +91,8 @@ class _PricingScreenState extends ConsumerState<PricingScreen> {
   }
 
   Widget _body(BillingPlans p, BillingStatus? s) {
-    // AI Reel Studio's per-video price, when the server offers it to this counsellor (their plan includes it).
-    final reel = ref.watch(reelCreditsProvider).asData?.value.offer;
+    // Growth Studio credits on sale to this counsellor (scripts, free guides, AI video edits).
+    final offers = ref.watch(reelCreditsProvider).asData?.value.offers ?? const <GrowthPackOffer>[];
     final tiers = p.tiers;
     final periods = {for (final t in tiers) ...t.periods};
     final period = periods.contains(_period) || periods.isEmpty ? _period : periods.first;
@@ -158,16 +159,16 @@ class _PricingScreenState extends ConsumerState<PricingScreen> {
               const SizedBox(height: 12),
             ],
           ],
-          if (p.perReport != null || reel != null) ...[
+          if (p.perReport != null || offers.isNotEmpty) ...[
             const SizedBox(height: 10),
             _PerReportCard(
               plan: p.perReport,
-              reel: reel,
+              offers: offers,
               currency: p.currency,
               canPay: p.paymentsAvailable,
               busy: _busy,
               onBuy: (type) => _buy(p.perReport!.id, reportType: type),
-              onBuyReel: (n) => _buy('reel_pack', quantity: n),
+              onBuyCredits: (o, n) => _buy(o.plan, quantity: o.quantity * n),
             ),
           ],
         ],
@@ -482,23 +483,23 @@ class _Row extends StatelessWidget {
 class _PerReportCard extends StatelessWidget {
   const _PerReportCard({
     required this.plan,
-    this.reel,
+    this.offers = const [],
     required this.currency,
     required this.canPay,
     required this.busy,
     required this.onBuy,
-    required this.onBuyReel,
+    required this.onBuyCredits,
   });
 
   final PlanOffer? plan;
 
-  /// One AI video edit (AI Reel Studio), bought one at a time.
-  final ReelOffer? reel;
+  /// Growth Studio credits: Scale and BYOK Scale's top-up and packs, or packs of 50.
+  final List<GrowthPackOffer> offers;
   final String currency;
   final bool canPay;
   final String? busy;
   final void Function(String reportType) onBuy;
-  final Future<void> Function(int quantity) onBuyReel;
+  final Future<void> Function(GrowthPackOffer offer, int times) onBuyCredits;
 
   @override
   Widget build(BuildContext context) => AppCard(
@@ -526,21 +527,26 @@ class _PerReportCard extends StatelessWidget {
                   ),
           ],
         ),
-        if (reel case final reel?) ...[
+        if (offers.isNotEmpty) ...[
           const SizedBox(height: 16),
-          Text(
-            'Per video edit · ${formatMoney(reel.price, reel.currency)}',
-            key: const ValueKey('buy-reel'),
-            style: AppText.label,
-          ),
+          const Text('Growth Studio credits', key: ValueKey('buy-reel'), style: AppText.label),
           const SizedBox(height: 4),
           Text(
-            'AI Reel Studio edits one video up to 3 minutes: captions, graphics, music and covers. No plan needed. '
-            'Valid for ${reel.days} days.',
+            'An AI script, a free-guide PDF, a remake or "Write these with AI": 1 credit each. An AI video edit: 2 '
+            'credits a minute of your video. No plan needed. Bought credits last ${offers.first.validity}.',
             style: AppText.caption,
           ),
-          const SizedBox(height: 6),
-          ReelBuyRow(offer: reel, enabled: busy == null && canPay, onBuy: onBuyReel),
+          for (final o in offers) ...[
+            const SizedBox(height: 6),
+            if (o.topUp)
+              ReelBuyRow(offer: o, enabled: busy == null && canPay, onBuy: (n) => onBuyCredits(o, n))
+            else
+              OutlinedButton(
+                key: ValueKey('buy-credits-${o.quantity}'),
+                onPressed: busy == null && canPay ? () => onBuyCredits(o, 1) : null,
+                child: Text(offerLabel(o)),
+              ),
+          ],
         ],
       ],
     ),

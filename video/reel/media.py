@@ -7,7 +7,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-MAX_SECONDS = 60.0           # owner, 24 Dec 2026: counsellors' videos up to 1 minute (scripts are 1 minute)
+MAX_SECONDS = 600.0          # owner, 26 Dec 2026: counsellors' videos are charged by the minute, up to 10 minutes
 LONG_SECONDS = 900.0         # admins only: up to 15 minutes         # owner, 24 Dec 2026: with an edit list (YouTube videos), up to 15 minutes
 MIN_SECONDS = 3.0
 

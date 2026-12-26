@@ -31,7 +31,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('write them yourself, free'), findsOneWidget);
-    expect(find.text('Or write these with AI (1 credit, optional)'), findsOneWidget);
+    expect(find.text('Or write these with AI (optional)'), findsOneWidget, reason: 'plans off: no credit shown');
     await tester.enterText(find.byKey(const ValueKey('pt-caption')), 'Sunday feels heavy?\nComment CALM.');
     await tester.enterText(find.byKey(const ValueKey('pt-pinned')), 'Comment CALM for the guide.');
     await tester.enterText(find.byKey(const ValueKey('pt-dm')), 'Thank you for replying. Please find the PDF.');

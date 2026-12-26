@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config.dart';
 import '../../core/providers.dart';
+import '../billing/renewal_reminder.dart';
 import '../history/history_screen.dart';
 
 /// Bottom navigation between Consult, History, Calendar, Education, Growth Studio and Account. Growth shows only
@@ -37,6 +38,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       _termsAsked = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _askTerms());
     }, fireImmediately: true);
+    // Owner, 26 Dec 2026: from 7 days before the plan ends, a renewal pop-up when the app opens (once a day).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) maybeRemindRenewal(context, ref);
+    });
     // Load the calendar in the background as soon as the home screen opens (after the plan check), so
     // the Calendar tab is ready when tapped. Listening keeps it loaded; errors show on the tab itself.
     ref.listenManual(calendarHomeProvider, (_, _) {});

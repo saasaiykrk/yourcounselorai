@@ -17,13 +17,15 @@ Pricing plans and report entitlements: the rules, with no web or database code.
   * Outside India: a clinician whose registered mobile number is not +91 pays in US dollars, every price
     converted from ₹ at the admin's rate (usd_rate, ₹ per $1) and rounded up to the next $x.99. A rate of 0
     (the default) keeps everyone on ₹.
-  * Bought by the month (owner, 26 December 2026), Scale also gets one AI reel edit a day, and BYOK Scale gets
-    a few AI-Guided reports a month (byok_scale.month_reports, 2 by default) and one AI reel edit a day but no
-    free script (MONTH_FEATURES). Bought by the year (or given by an admin), both are as below.
-  * Growth Studio ("growth"): Scale and BYOK Scale get one free script a day (India time; no carry-over).
-    More, on Practice, BYOK Scale or Scale, come from a Growth pack ("growth_pack": 50 credits for ₹1,000,
-    valid 365 days by default). One credit = one new script with its free guide, or one AI remake. Learn has
-    no Growth Studio.
+  * Bought by the month (owner, 26 December 2026), BYOK Scale also gets a few AI-Guided reports a month
+    (byok_scale.month_reports, 2 by default; MONTH_FEATURES). Bought by the year (or given by an admin), as below.
+  * Credits (owner, 26 December 2026): one wallet for all of Growth Studio. An AI script, a free-guide PDF, a
+    remake, a new guide version and "Write these with AI" use 1 credit each (CREDIT_COSTS); an AI video edit 2
+    credits a minute of the uploaded video (video_credits). Scale gets 4 free credits a day and BYOK Scale 2, once
+    its own key is connected (India time, no carry-over: "daily" entitlements, used first). Anyone can buy:
+    Learn, Practice, Launch and no plan in blocks of 50 ("growth_pack": price_others each); Scale and BYOK Scale
+    at member prices (50 for price, 100 for price_100) and in top-ups of 4 ("reel_pack", 1 to 5 at a time).
+    Bought credits last 365 days. Launch Trial: its credits once (40 by default).
   * A single print ("print") unlocks Print / Save as PDF for one education page for a few hours
     (24 by default). It is bought from that page, not from the plans list, and gives no credits.
 """
@@ -42,7 +44,23 @@ RETIRED_PLANS = ("sub_30", "sub_50", "byok")                   # kept in old ord
 PERIODS = ("month", "year")
 MAX_PRINT_HOURS = 24 * 7
 REPORT_TYPES = ("guided", "direct")
-CREDIT_TYPES = REPORT_TYPES + ("growth", "reel")   # what a credit can pay for (reel: AI Reel Studio, ₹25)
+CREDIT_TYPES = REPORT_TYPES + ("growth", "reel")   # what a credit can pay for ("reel": before 26 Dec 2026 only)
+# What each Growth Studio action uses (owner, 26 December 2026). Fixed in code: the admin edits packs and prices.
+CREDIT_COSTS = {"script": 1, "remake": 1, "guide": 1, "post_texts": 1}
+VIDEO_CREDITS_PER_MINUTE = 2
+VIDEO_GRACE_SECONDS = 10         # a 1:10 video is charged as 1 minute
+MEMBER_PLANS = ("scale", "byok_scale")      # member prices, daily credits and top-ups of 4
+MAX_TOPUPS = 5                   # top-ups of 4 bought together
+MAX_BLOCKS = 10                  # blocks of 50 bought together (500 credits)
+
+
+def video_minutes(seconds: float) -> int:
+    """The minutes an AI video edit is charged for: every started minute, after a 10-second grace."""
+    return max(1, math.ceil((max(0.0, float(seconds)) - VIDEO_GRACE_SECONDS) / 60))
+
+
+def video_credits(seconds: float) -> int:
+    return VIDEO_CREDITS_PER_MINUTE * video_minutes(seconds)
 CURRENCIES = ("INR",)
 MAX_PRICE = 10_000_000        # ₹1,00,000 in paise: a typo guard, not a business limit
 MAX_REPORTS = 10_000
@@ -52,18 +70,15 @@ TEXT_LIMITS = {"name": 60, "description": 400, "feature": 120, "instructions": 1
 
 # What each plan unlocks. Fixed in code (the admin edits names, prices and periods, not what a plan is).
 FEATURES = {
-    "learn": ("library", "reel_packs"),
-    "practice": ("library", "pdf", "booking", "appointments", "growth_packs", "reel_packs"),
-    # Daily pack (owner, 26 December 2026), monthly and yearly, India time, no carry-over:
-    # Scale: 1 AI script ("growth_daily"), 1 more free-guide PDF ("pdf_daily": one of their own scripts or a remake)
-    # and 1 AI reel edit ("reel_daily"). BYOK Scale: scripts and free guides on their own Gemini key with no credits,
-    # up to BYOK_DAILY_CAP a day ("byok_growth"), and 1 AI reel edit a day.
-    "byok_scale": ("library", "pdf", "booking", "appointments", "guided_own_key", "growth_packs", "byok_growth",
-                   "reel_daily", "reel_packs"),
-    "scale": ("library", "pdf", "booking", "appointments", "guided_included", "growth_packs", "growth_daily",
-              "pdf_daily", "reel_daily", "reel_packs"),
-    # Launch Trial: Practice for one month, plus a few AI-Guided reports and Complete reels (owner, Dec 2026).
-    "launch": ("library", "pdf", "booking", "appointments", "guided_included", "growth_packs", "reel_packs"),
+    "learn": ("library",),
+    "practice": ("library", "pdf", "booking", "appointments"),
+    # Credits (owner, 26 December 2026): "daily_credits" (Scale) and "byok_daily_credits" (BYOK Scale, once its own key
+    # is connected) = the plan's free credits a day (India time, no carry-over). "byok_growth": scripts and free guides on their own Gemini key with
+    # no credits, up to BYOK_DAILY_CAP a day. Everyone can buy credits; members (MEMBER_PLANS) at member prices.
+    "byok_scale": ("library", "pdf", "booking", "appointments", "guided_own_key", "byok_growth", "byok_daily_credits"),
+    "scale": ("library", "pdf", "booking", "appointments", "guided_included", "daily_credits"),
+    # Launch Trial: Practice for one month, plus a few AI-Guided reports and its credits (owner, Dec 2026).
+    "launch": ("library", "pdf", "booking", "appointments"),        # owner, 26 Dec 2026: no reports included
 }
 # Bought by the month (owner, 26 December 2026), BYOK Scale also gets its monthly AI-Guided reports on our key.
 # "reel_daily" = one AI Reel Studio edit a day, India time, no carry-over (db: reel_daily_use).
@@ -103,36 +118,37 @@ DEFAULT_CONFIG: dict = {
                        "description": "Buy a single report when you need one.",
                        "features": ["No subscription", "Credit never expires"],
                        "prices": {"guided": 19900, "direct": 9900}},
-        "learn": _tier(1, "Learn", 59900, 499900, trial_days=90),
-        "practice": _tier(2, "Practice", 99900, 599900, 999900),
-        "byok_scale": _tier(3, "BYOK Scale", 199900, 1499900, 1999900, month_reports=2,
+        # Owner, 26 December 2026: a yearly plan costs about 8 months (BYOK Scale's stays ₹14,999).
+        "learn": _tier(1, "Learn", 49900, 399900, trial_days=90),
+        "practice": _tier(2, "Practice", 99900, 799900, 999900),
+        "byok_scale": _tier(3, "BYOK Scale", 199900, 1499900, 1999900, month_reports=2, daily_credits=2,
                             instructions="Create a Google Gemini key at aistudio.google.com → Get API key, then paste it here. "
                                          "Make a separate key just for YourCounselor and set a monthly spend limit "
                                          "on it. Your key is checked, stored encrypted and never shown again."),
-        "scale": _tier(4, "Scale", 299900, 1999900, 2999900, guided_per_month=10, extra_price=12900),
-        # One month at ₹599 (was ₹2,999), once per account: 2 AI-Guided reports and 10 Complete reels.
-        # 10 reels, not 30: a Complete reel costs us about ₹5-10 (script + guide + edit) and a guided report
-        # far more, so 10 keeps the offer well inside ₹599 after GST and fees. The admin can change both.
+        "scale": _tier(4, "Scale", 299900, 2399900, 2999900, guided_per_month=10, extra_price=12900, daily_credits=4),
+        # One month at ₹599 (was ₹2,999), once per account (owner, 26 December 2026): 4 Growth Studio credits and no
+        # AI-Guided reports (single reports can be bought). The admin can change both.
         "launch": {**_tier(1, "Launch Trial", 59900, 0, badge="Special launch offer",
                            description="One month of YourCounselor at a launch price. Once per account.",
-                           sell_year=False, was_month=299900), "guided_reports": 2, "reels": 10},
+                           sell_year=False, was_month=299900), "guided_reports": 0, "credits": 4},
         "print": {"enabled": True, "visible": True, "order": 6,
                   "name": "Print one page",
                   "description": "Print or save this page as a PDF as often as you need for 24 hours.",
                   "features": ["One page", "Print and save as PDF", "24 hours"],
                   "price": 4900, "hours": 24},
+        # Credits in blocks of 50: members (Scale, BYOK Scale) 50 for `price`, 100 for `price_100`; everyone else
+        # `price_others` for each 50.
         "growth_pack": {"enabled": True, "visible": True, "order": 7,
-                        "name": "Growth Studio credits",
-                        "description": "Each credit writes one reel script with its free guide, or one AI remake.",
+                        "name": "Credits",
+                        "description": "Script 1 credit · Guide PDF 1 · AI video edit 2 a minute · Remakes 1.",
                         "features": ["Valid for 12 months"],
-                        "price": 100000, "credits": 50, "days": 365},
+                        "price": 44900, "price_100": 84900, "price_others": 50000, "credits": 50, "days": 365},
+        # Members' top-up: 4 credits (a script, its free guide and a 1-minute video), 1 to 5 at a time.
         "reel_pack": {"enabled": True, "visible": True, "order": 8,
-                      "name": "Complete reel",
-                      "description": "A reel script with its free guide, your teleprompter recording and an AI-edited "
-                                     "reel (any video up to 3 minutes).",
-                      "features": ["Script + free guide", "AI editing: captions, graphics, music",
-                                   "Buy as many as you like", "Valid for 90 days"],
-                      "price": 3900, "credits": 1, "days": 90},
+                      "name": "Credits top-up",
+                      "description": "4 credits: a script, its free guide and a 1-minute AI video edit.",
+                      "features": ["Scale and BYOK Scale", "Valid for 12 months"],
+                      "price": 3900, "credits": 4, "days": 365},
     },
 }
 
@@ -142,10 +158,26 @@ def upgrade(cfg: dict) -> dict:
     dropped (their old orders and grants stay in the database), everything else is kept."""
     if not isinstance(cfg, dict):
         return cfg
-    out = {k: v for k, v in cfg.items() if k != "rollover"}
+    out = {k: v for k, v in cfg.items() if k not in ("rollover", "credits_version")}
     if isinstance(out.get("plans"), dict):
         out["plans"] = {k: v for k, v in out["plans"].items() if k not in RETIRED_PLANS}
     return out
+
+
+CREDITS_VERSION = 2       # stored with every configuration saved since the credits wallet
+
+
+def from_storage(cfg: dict) -> dict:
+    """A stored configuration, before validate(). Saved before one credits wallet (owner, 26 December 2026), its packs
+    meant something else (50 Growth credits for ₹1,000; one Complete reel for ₹39): they start from the new defaults,
+    and the Launch Trial gives 4 credits and no reports (owner, 26 December 2026). The admin's other settings and
+    prices are kept."""
+    if not isinstance(cfg, dict) or cfg.get("credits_version") == CREDITS_VERSION or not isinstance(cfg.get("plans"), dict):
+        return cfg
+    plans = {k: v for k, v in cfg["plans"].items() if k not in ("growth_pack", "reel_pack")}
+    if isinstance(plans.get("launch"), dict):
+        plans["launch"] = {**{k: v for k, v in plans["launch"].items() if k != "reels"}, "guided_reports": 0, "credits": 4}
+    return {**cfg, "plans": plans}
 
 
 def allowance_windows(days: int) -> int:
@@ -247,6 +279,9 @@ def validate(cfg: dict) -> dict:
             _positive(problems, "print.hours", merged["hours"], MAX_PRINT_HOURS)
         elif name in ("growth_pack", "reel_pack"):
             _money(problems, f"{name}.price", merged["price"])
+            for k in ("price_100", "price_others"):
+                if k in merged:
+                    _money(problems, f"{name}.{k}", merged[k])
             _positive(problems, f"{name}.credits", merged["credits"], MAX_REPORTS)
             _positive(problems, f"{name}.days", merged["days"], MAX_DAYS)
         else:
@@ -269,7 +304,7 @@ def validate(cfg: dict) -> dict:
             elif name == "launch":
                 if merged["sell_year"]:
                     problems.append("launch: one month only (switch off Sell yearly)")
-                for k in ("guided_reports", "reels"):
+                for k in ("guided_reports", "credits"):
                     v = merged[k]
                     if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= MAX_REPORTS:
                         problems.append(f"launch.{k}: a whole number from 0 to {MAX_REPORTS}")
@@ -281,6 +316,10 @@ def validate(cfg: dict) -> dict:
                     problems.append(f"byok_scale.month_reports: a whole number from 0 to {MAX_REPORTS}")
                 _text(problems, "byok_scale.instructions", merged["instructions"], TEXT_LIMITS["instructions"],
                       required=False)
+            if name in MEMBER_PLANS:
+                v = merged["daily_credits"]
+                if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= 100:
+                    problems.append(f"{name}.daily_credits: a whole number from 0 to 100")
         out["plans"][name] = merged
     for k in ("enabled", "currency", "payment_method", "renewal", "month_days", "year_days", "usd_rate"):
         if k in cfg:
@@ -289,6 +328,7 @@ def validate(cfg: dict) -> dict:
         problems.append("pricing is on but every plan is off: switch one plan on, or pricing off")
     if problems:
         raise ConfigError(problems)
+    out["credits_version"] = CREDITS_VERSION
     return out
 
 
@@ -360,7 +400,9 @@ def in_currency(cfg: dict, currency: str) -> dict:
         if name == "per_report":
             p["prices"] = {t: usd_price(v, rate) for t, v in p["prices"].items()}
         elif name in ("print", "growth_pack", "reel_pack"):
-            p["price"] = usd_price(p["price"], rate)
+            for k in ("price", "price_100", "price_others"):
+                if k in p:
+                    p[k] = usd_price(p[k], rate)
         elif name in TIERS:
             for per in PERIODS:
                 p[f"price_{per}"] = usd_price(p[f"price_{per}"], rate)
@@ -375,27 +417,25 @@ def feature_text(cfg: dict, plan: str, key: str, period: str | None = None) -> s
     """One cell of the plans table: what this plan gives for this row, or None for "Not included". `period`
     "month": what Scale and BYOK Scale give when bought by the month."""
     have = plan_features(plan, period)
-    if plan == "launch" and key in ("growth", "guided"):
-        p = cfg["plans"]["launch"]
-        n = p["reels"] if key == "growth" else p["guided_reports"]
-        if not n:
-            return None
-        return (f"{n} Complete reel{'s' if n != 1 else ''} included" if key == "growth"
-                else f"{n} report{'s' if n != 1 else ''} included")
+    if plan == "launch" and key == "guided":
+        n = cfg["plans"]["launch"]["guided_reports"]
+        return f"{n} report{'s' if n != 1 else ''} included" if n else None
     if key == "growth":
         g = cfg["plans"]["growth_pack"]
-        pack = f"{g['credits']} for {money(g['price'], cfg['currency'])}" if g["enabled"] else None
-        if "byok_growth" in have:
-            return "Scripts and free guides on your own Gemini key · 1 AI reel edit a day"
-        if "growth_daily" in have and "pdf_daily" in have and "reel_daily" in have:
-            return "Every day: 1 script, 1 extra guide PDF, 1 AI reel edit" + (f" · {pack}" if pack else "")
-        if "growth_daily" in have and "reel_daily" in have:
-            return "1 free script and 1 AI reel edit a day" + (f" · {pack}" if pack else "")
-        if "growth_daily" in have:
-            return "1 free script a day" + (f" · {pack}" if pack else "")
-        if "reel_daily" in have:
-            return "1 AI reel edit a day" + (f" · Buy {pack}" if pack and "growth_packs" in have else "")
-        return f"Buy {pack}" if pack and "growth_packs" in have else None
+        if plan in MEMBER_PLANS:
+            n = cfg["plans"][plan]["daily_credits"]
+            daily = f"{n} free credit{'s' if n != 1 else ''} a day" if n else ""
+            buy = (f"buy 100 for {money(g['price_100'], cfg['currency'])}" if g["enabled"] else "")
+            if "byok_growth" in have:
+                parts = ["Scripts and free guides on your own Gemini key", daily, buy]
+            else:
+                parts = [daily, buy]
+            text = " · ".join(p for p in parts if p)
+            return text[:1].upper() + text[1:] if text else None
+        n = cfg["plans"]["launch"]["credits"] if plan == "launch" else 0
+        buy = f"buy 50 for {money(g['price_others'], cfg['currency'])}" if g["enabled"] else ""
+        text = " · ".join(p for p in (f"{n} credits included" if n else "", buy) if p)
+        return text[:1].upper() + text[1:] if text else None
     if key != "guided":
         return "Included" if key in have else None
     if "guided_own_key" in have and "guided_included" in have:
@@ -435,7 +475,9 @@ def public_plans(cfg: dict) -> dict:
                 row.update(month_includes=sorted(plan_features(name, "month")),
                            month_table={k: feature_text(cfg, name, k, "month") for k, _ in FEATURE_ROWS})
             if name == "launch":
-                row.update(guided_reports=p["guided_reports"], reels=p["reels"], once=True)
+                row.update(guided_reports=p["guided_reports"], credits=p["credits"], once=True)
+            if name in MEMBER_PLANS:
+                row["daily_credits"] = p["daily_credits"]
         plans.append(row)
     return {"enabled": cfg["enabled"], "currency": cfg["currency"], "plans": plans,
             "rows": [{"key": k, "label": label} for k, label in FEATURE_ROWS],
@@ -452,7 +494,7 @@ class Price:
     days: int | None             # validity; None = no expiry
     item: str | None = None      # single print: the education page (slug)
     period: str | None = None    # a plan: month · year
-    quantity: int = 1            # Complete reels bought together
+    quantity: int = 1            # top-ups of 4, or blocks of 50, bought together
 
 
 class NotPurchasable(Exception):
@@ -465,9 +507,10 @@ MAX_QUANTITY = 50
 
 
 def price_for(cfg: dict, plan: str, report_type: str | None, item: str | None = None,
-              period: str | None = None, quantity: int = 1) -> Price:
+              period: str | None = None, quantity: int = 1, member: bool = False) -> Price:
     """What a new order costs and grants, from the current configuration only. "scale_extra" is one
-    more AI-Guided report for someone on Scale (the caller checks they are)."""
+    more AI-Guided report for someone on Scale (the caller checks they are). `member`: on Scale or BYOK Scale now
+    (member prices and top-ups)."""
     if not cfg["enabled"]:
         raise NotPurchasable("pricing is switched off")
     if plan == "scale_extra":
@@ -499,22 +542,36 @@ def price_for(cfg: dict, plan: str, report_type: str | None, item: str | None = 
         return Price(plan, None, p["price"], cfg["currency"], 0, None, item)
     if plan == "growth_pack":
         if report_type not in (None, "growth") or item is not None:
-            raise NotPurchasable("a Growth pack is Growth Studio credits")
-        return Price(plan, "growth", p["price"], cfg["currency"], p["credits"], p["days"])
+            raise NotPurchasable("credits are bought as credits")
+        if not 1 <= quantity <= MAX_BLOCKS:
+            raise NotPurchasable(f"buy between {p['credits']} and {p['credits'] * MAX_BLOCKS} credits at a time")
+        return Price(plan, "growth", block_price(cfg, quantity, member), cfg["currency"], p["credits"] * quantity,
+                     p["days"], quantity=quantity)
     if plan == "reel_pack":
-        if report_type not in (None, "reel") or item is not None:
-            raise NotPurchasable("a Complete reel is AI Reel Studio credit")
-        if not 1 <= quantity <= MAX_QUANTITY:
-            raise NotPurchasable(f"buy between 1 and {MAX_QUANTITY} at a time")
-        return Price(plan, "reel", p["price"] * quantity, cfg["currency"], p["credits"] * quantity, p["days"],
+        if report_type not in (None, "growth") or item is not None:
+            raise NotPurchasable("credits are bought as credits")
+        if not member:
+            raise NotPurchasable("top-ups are part of Scale and BYOK Scale: buy credits in 50s")
+        if not 1 <= quantity <= MAX_TOPUPS:
+            raise NotPurchasable(f"buy between 1 and {MAX_TOPUPS} top-ups at a time")
+        return Price(plan, "growth", p["price"] * quantity, cfg["currency"], p["credits"] * quantity, p["days"],
                      quantity=quantity)
     if quantity != 1:
-        raise NotPurchasable("only Complete reels can be bought in a quantity")
+        raise NotPurchasable("only credits can be bought in a quantity")
     if item is not None:
         raise NotPurchasable("a page is only for a single print")
     if report_type not in REPORT_TYPES:
         raise NotPurchasable("choose guided or direct")
     return Price(plan, report_type, p["prices"][report_type], cfg["currency"], 1, None)
+
+
+def block_price(cfg: dict, blocks: int, member: bool) -> int:
+    """`blocks` of 50 credits: members pay the 100-pack price for each pair and the 50 price for one left over;
+    everyone else `price_others` for each block."""
+    g = cfg["plans"]["growth_pack"]
+    if member:
+        return (blocks // 2) * g["price_100"] + (blocks % 2) * g["price"]
+    return blocks * g["price_others"]
 
 
 class NoCredit(Exception):

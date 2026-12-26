@@ -33,8 +33,12 @@ Own scripts (24 December 2026): a counsellor may paste their own script (`POST /
 words the Ethics Guard runs and only warns, never blocks; the identifier cleaner still refuses client details.
 Edit lists (24 December 2026): in AI Reel Studio a counsellor may give their own shot list (`video/reel/editlist.py`).
 Plain code follows it (no AI, no tokens); helpline cards show only register numbers (rule 8).
-Video length (24 December 2026): counsellors' videos up to 1 minute (scripts are 1 minute); only admins edit up to 15
-minutes. The server sets the limit on each job; the app only shows it.
+Video length (26 December 2026, replacing 24 December): counsellors' videos are charged by the minute (2 credits a
+minute) up to 10 minutes; admins edit up to 15 minutes, free. The server sets the limit and the charge on each job; the
+app only shows them.
+Credits (26 December 2026): one wallet for Growth Studio (`app/billing.py` CREDIT_COSTS: script, guide PDF, remake,
+"Write these with AI" 1 each; video 2 a minute). Scale 4 free credits a day, BYOK Scale 2 once its key is connected.
+The admin edits packs, prices and daily credits in the web admin; what each action costs is fixed in code.
 Other countries (25 December 2026): counsellors outside India get their country's crisis line from
 `app/growth/rules/crisis-other-countries.md`, approved by the owner. India's numbers still come only from the clinical
 register (rule 8); the clinical assistant and clinical screens stay India-only.

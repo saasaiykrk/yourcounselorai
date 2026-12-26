@@ -183,6 +183,27 @@ How it is protected:
   old value as `BYOK_ENCRYPTION_KEY_PREVIOUS`, the new one as `BYOK_ENCRYPTION_KEY`, and raise
   `BYOK_KEY_VERSION` by 1. Each saved key is re-encrypted with the new value the next time it is used.
 
+## Credits wallet (run migration 034)
+
+1. **Database (before deploying this release):** Supabase → SQL Editor → run `db/migrations/034_credits_wallet.sql`
+   (safe to run again; nothing stored is changed). Without it, Scale and BYOK Scale's free credits of the day can't
+   be given.
+2. **What each action costs** is fixed in code (`app/billing.py` → `CREDIT_COSTS`): an AI script, its free-guide PDF,
+   a remake, a new guide version and "Write these with AI" 1 credit each; an AI video edit 2 credits a minute of the
+   uploaded video (every started minute after a 10-second grace: 1:10 = 2, 1:11 = 4). A failed one gives every
+   credit back. Pasting your own script is free.
+3. **Free credits of the day** (India time, used first, no carry-over): Scale 4, BYOK Scale 2 once its own Gemini
+   key is connected. Launch Trial: 4 credits for its month, no AI-Guided reports.
+4. **Prices** (web admin → Pricing Plans; change them any time, no code change):
+   - "Credits top-up (Scale and BYOK Scale)": 4 credits for ₹39, 1 to 5 in one payment.
+   - "Credits (packs of 50 and 100)": Scale and BYOK Scale 50 for ₹449, 100 for ₹849; everyone else 50 for ₹500
+     (100 = ₹1,000, no discount). Bought credits last 12 months.
+   - What credits were used for: web admin → Payments → "Growth Studio credits used".
+5. **Video length:** counsellors up to 10 minutes (warning over 3), admins up to 15, free; uploads up to 3 GB. Redeploy
+   the reel worker with this release (it charges a longer file than the phone read).
+6. **Renewal reminder (app):** from 7 days before a plan ends, once a day when the app opens: renew monthly or yearly,
+   or later. Nothing is asked once the next period is bought.
+
 ## Monthly Scale and BYOK Scale (run migration 032)
 
 1. **Database (before deploying this release):** Supabase → SQL Editor → run `db/migrations/032_reel_daily.sql`

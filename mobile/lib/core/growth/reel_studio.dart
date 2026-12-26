@@ -6,55 +6,77 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../api/api_client.dart';
+import 'credits.dart';
 
 int _int(Object? v) => v is int ? v : (v is num ? v.toInt() : 0);
 
-class ReelOffer {
-  const ReelOffer({required this.price, this.currency = 'INR', this.days = 90});
-
-  factory ReelOffer.fromJson(Map<String, dynamic> j) =>
-      ReelOffer(price: _int(j['price']), currency: j['currency'] as String? ?? 'INR', days: _int(j['days']));
-
-  /// Paise per Complete reel.
-  final int price;
-  final String currency;
-  final int days;
-}
-
+/// AI video edits use Growth Studio credits (owner, 26 Dec 2026): 2 a minute of the uploaded video, today's free
+/// credits first. [offer] is the first thing on sale (members: the top-up of 4).
 class ReelCredits {
   const ReelCredits({
     this.available = true,
     this.pricing = false,
     this.credits = 0,
-    this.offer,
+    this.offers = const [],
     this.maxSeconds = reelMaxMinutes * 60,
+    this.maxBytes = reelMaxBytes,
     this.daily = false,
     this.dailyUsed = false,
+    this.dailyTotal = 0,
+    this.dailyLeft = 0,
+    this.perMinute = 2,
+    this.graceSeconds = 10,
+    this.maxCovers = 5,
   });
 
   factory ReelCredits.fromJson(Map<String, dynamic> j) => ReelCredits(
     pricing: j['pricing'] == true,
     credits: _int(j['credits']),
-    offer: j['offer'] is Map ? ReelOffer.fromJson((j['offer'] as Map).cast<String, dynamic>()) : null,
+    offers: j['offers'] is List
+        ? offersFrom(j['offers'])
+        : [if (j['offer'] is Map) GrowthPackOffer.fromJson((j['offer'] as Map).cast<String, dynamic>())],
     maxSeconds: j['max_seconds'] is num ? (j['max_seconds'] as num).toInt() : reelMaxMinutes * 60,
+    maxBytes: j['max_bytes'] is num ? (j['max_bytes'] as num).toInt() : reelMaxBytes,
     daily: j['daily'] == true,
     dailyUsed: j['daily_used'] == true,
+    dailyTotal: _int(j['daily_total']),
+    dailyLeft: _int(j['daily_left']),
+    perMinute: j['per_minute'] is num ? _int(j['per_minute']) : 2,
+    graceSeconds: j['grace_seconds'] is num ? _int(j['grace_seconds']) : 10,
+    maxCovers: j['max_covers'] is num ? _int(j['max_covers']) : 5,
   );
 
   /// The server offers AI Reel Studio (it is switched on).
   final bool available;
   final bool pricing;
+
+  /// Every credit they can use now (today's free ones included).
   final int credits;
-  final ReelOffer? offer;
+  final List<GrowthPackOffer> offers;
 
-  /// The longest video this counsellor may send: 1 minute; 15 for admins (the server decides and checks).
+  /// The longest video this counsellor may send (10 minutes; 15 for admins) and the largest file (the server
+  /// decides and checks again).
   final int maxSeconds;
+  final int maxBytes;
 
-  /// Monthly Scale and BYOK Scale: one AI reel edit a day (India time), and whether today's is used.
+  /// Free credits every day (Scale 4; BYOK Scale 2 once its key is connected).
   final bool daily;
   final bool dailyUsed;
+  final int dailyTotal;
+  final int dailyLeft;
+  final int perMinute;
+  final int graceSeconds;
 
-  bool get canEdit => !pricing || credits > 0 || (daily && !dailyUsed);
+  /// New covers allowed for one reel.
+  final int maxCovers;
+
+  GrowthPackOffer? get offer => offers.isEmpty ? null : offers.first;
+
+  /// Credits to edit a video of [seconds] (a 1-minute charge when the length is not known yet).
+  int needed(double? seconds) => videoCredits(seconds ?? 60, perMinute: perMinute, graceSeconds: graceSeconds);
+
+  /// Enough for at least a 1-minute video.
+  bool get canEdit => !pricing || credits >= perMinute;
 }
 
 /// What the counsellor chose. Defaults keep the recording as it is: original shape, our captions.
@@ -447,7 +469,7 @@ String reelClock(double seconds) {
 
 abstract interface class ReelStudioRepository {
   Future<ReelCredits> credits();
-  Future<ReelJob> create(ReelOptions options, {required String contentType, required int size});
+  Future<ReelJob> create(ReelOptions options, {required String contentType, required int size, double? seconds});
   Future<void> upload(ReelJob job, XFile file, {void Function(double progress)? onProgress});
   Future<ReelJob> start(String id);
   Future<ReelJob> job(String id);
@@ -465,9 +487,13 @@ abstract interface class ReelStudioRepository {
   Future<ReelJob> makeCover(String id, {int? frame, XFile? picture, String headline = '', bool firstFrame = false});
 }
 
-/// The largest video the server accepts (it checks again), and the longest.
-const reelMaxBytes = 400 * 1024 * 1024; // owner, 26 Dec 2026 (fits a 1-minute 4K video)
-const reelMaxMinutes = 1; // owner, 24 Dec 2026: scripts are 1 minute; admins up to reelMaxMinutesLong
+/// The largest video the server accepts (it checks again), and the longest (owner, 26 Dec 2026: charged by the
+/// minute, up to 10 minutes and 3 GB; admins up to reelMaxMinutesLong).
+const reelMaxBytes = 3 * 1024 * 1024 * 1024;
+const reelMaxMinutes = 10;
+
+/// Over this, a friendly note: Instagram Reels and YouTube Shorts allow up to 3 minutes.
+const reelShortsMinutes = 3;
 
 /// Admins only (long YouTube videos).
 const reelMaxBytesLong = 3 * 1024 * 1024 * 1024;
@@ -549,20 +575,25 @@ class ApiReelStudioRepository implements ReelStudioRepository {
   }
 
   @override
-  Future<ReelJob> create(ReelOptions options, {required String contentType, required int size}) async =>
-      ReelJob.fromJson(
-        await _api.reels(
-          'POST',
-          '',
-          body: {
-            'mode': options.mode,
-            'content_type': contentType,
-            'size_bytes': size,
-            'no_client_confirmed': true,
-            'options': options.toJson(),
-          },
-        ),
-      );
+  Future<ReelJob> create(
+    ReelOptions options, {
+    required String contentType,
+    required int size,
+    double? seconds,
+  }) async => ReelJob.fromJson(
+    await _api.reels(
+      'POST',
+      '',
+      body: {
+        'mode': options.mode,
+        'content_type': contentType,
+        'size_bytes': size,
+        'seconds': ?seconds,
+        'no_client_confirmed': true,
+        'options': options.toJson(),
+      },
+    ),
+  );
 
   @override
   Future<void> upload(ReelJob job, XFile file, {void Function(double progress)? onProgress}) async {

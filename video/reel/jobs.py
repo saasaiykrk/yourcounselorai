@@ -139,7 +139,8 @@ class MemoryJobs:
                 return False
             rep = {k: v for k, v in (r["report"] or {}).items() if k != "cover_error"}
             r.update(options={**r["options"], "cover_request": {**req, "rid": str(uuid.uuid4()), "tries": 0,
-                                                                  "claimed_at": None}},
+                                                                  "claimed_at": None},
+                              "covers": int(r["options"].get("covers") or 0) + 1},
                      report=rep, updated_at=_now())
             return True
 
@@ -284,7 +285,8 @@ class DbJobs:
         req = {**req, "rid": str(uuid.uuid4()), "tries": 0, "claimed_at": None}
         with self._conn() as c:
             return c.execute("""update reel_jobs set updated_at=now(),
-                                  options = options || jsonb_build_object('cover_request', %s::jsonb),
+                                  options = options || jsonb_build_object('cover_request', %s::jsonb,
+                                            'covers', coalesce((options->>'covers')::int, 0) + 1),
                                   report = coalesce(report, '{}'::jsonb) - 'cover_error'
                                 where id=%s and clinician_id=%s and status='done' returning id""",
                              (json.dumps(req), str(jid), str(cid))).fetchone() is not None

@@ -34,7 +34,9 @@ String _planName(String plan, String? type, String? period) {
     'scale' => 'Scale$per',
     'scale_extra' => 'Extra AI-Guided report',
     'print' => 'Single print',
-    'growth_pack' => 'Growth Studio credits',
+    'growth_pack' => 'Credits',
+    'reel_pack' => 'Credits top-up',
+    'daily' => 'Free credits of the day',
     'sub_30' => 'Monthly · 30 reports',
     'sub_50' => 'Monthly · 50 reports',
     'byok' => 'Own-key access fee',
@@ -90,16 +92,22 @@ class BillingHistoryScreen extends ConsumerWidget {
                         separatorBuilder: (_, _) => const Divider(height: 1),
                         itemBuilder: (_, i) {
                           final l = shown[i];
-                          final amount = l.kind == 'release'
-                              ? '+${l.amount}'
-                              : (l.amount > 0 ? '+${l.amount}' : '${l.amount}');
+                          // A "used" row carries what was used as a positive number: it is spent, so minus.
+                          final amount = switch (l.kind) {
+                            'release' => '+${l.amount.abs()}',
+                            'consume' => l.amount == 0 ? '0' : '-${l.amount.abs()}',
+                            _ => l.amount > 0 ? '+${l.amount}' : '${l.amount}',
+                          };
                           return ListTile(
                             contentPadding: EdgeInsets.zero,
                             title: Text(l.label),
                             subtitle: Text(
                               [
                                 _when(l.createdAt),
-                                if (l.reportType != null) reportTypeLabel(l.reportType),
+                                if (l.growth)
+                                  'Growth Studio'
+                                else if (l.reportType != null)
+                                  reportTypeLabel(l.reportType),
                                 if (l.kind == 'adjust' && l.reason != null) l.reason!,
                               ].join(' · '),
                             ),

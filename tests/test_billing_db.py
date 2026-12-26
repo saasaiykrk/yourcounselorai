@@ -47,39 +47,72 @@ class BillingDbTests(unittest.TestCase):
         billing_db.set_provider_order(o["id"], "order_" + uuid.uuid4().hex[:14])
         return o
 
-    def test_complete_reels_give_a_script_and_an_edit_each_and_a_failed_edit_is_given_back(self):
-        o = billing_db.create_order(self.cid, billing.price_for(self.cfg, "reel_pack", None, quantity=3), 1)
+    def test_top_ups_add_credits_and_a_video_holds_several_across_rows(self):
+        o = billing_db.create_order(self.cid, billing.price_for(self.cfg, "reel_pack", None, quantity=3, member=True), 1)
         billing_db.set_provider_order(o["id"], "order_" + uuid.uuid4().hex[:14])
         self.assertEqual(o["quantity"], 3)
         billing_db.fulfil(o["id"], pay(), self.cfg)
         b = billing_db.balance(self.cid)
-        self.assertEqual((b["reel"], b["growth"]), (3, 3))
-        billing_db.reserve(self.cid, "reel", "job-1")
+        self.assertEqual((b["growth"], b["reel"]), (12, 0))
+        billing_db.admin_grant(self.cid, "growth_pack", self.admin, "goodwill", self.cfg, 2, None)
+        self.assertEqual(billing_db.balance(self.cid)["growth"], 14)
+        # A 2:40 video: 6 credits. A failed edit gives all of them back; a delivered one spends them.
+        billing_db.reserve(self.cid, "growth", "job-1", 6, "AI video edit")
+        self.assertEqual((billing_db.balance(self.cid)["growth"], billing_db.held(self.cid, "job-1")), (8, 6))
+        with self.assertRaises(billing.InProgress):
+            billing_db.reserve(self.cid, "growth", "job-1", 6)
         billing_db.release(self.cid, "job-1", "reel not delivered")
-        self.assertEqual(billing_db.balance(self.cid)["reel"], 3, "a failed edit is given back")
-        billing_db.admin_grant(self.cid, "reel_pack", self.admin, "goodwill", self.cfg, 2, None)
-        self.assertEqual(billing_db.balance(self.cid)["growth"], 5)
+        self.assertEqual(billing_db.balance(self.cid)["growth"], 14, "a failed edit is given back in full")
+        billing_db.reserve(self.cid, "growth", "job-2", 13)          # takes both rows (12 + 2)
+        self.assertEqual(billing_db.balance(self.cid)["growth"], 1)
+        billing_db.consume(self.cid, "job-2")
+        self.assertEqual((billing_db.balance(self.cid)["growth"], billing_db.held(self.cid, "job-2")), (1, 0))
+        with self.assertRaises(billing.AlreadyCharged):
+            billing_db.reserve(self.cid, "growth", "job-2", 13)
+        with self.assertRaises(billing.NoCredit):
+            billing_db.reserve(self.cid, "growth", "job-3", 2)       # 1 left: nothing is held
+        self.assertEqual(billing_db.balance(self.cid)["growth"], 1)
+        used = sum(e["credits_used"] for e in billing_db.entitlements(self.cid))
+        self.assertEqual(used, 13)
 
-    def test_launch_trial_gives_a_month_with_its_reports_and_reels_once(self):
+    def test_todays_free_credits_are_used_first_and_end_at_midnight(self):
+        billing_db.admin_grant(self.cid, "growth_pack", self.admin, "bought", self.cfg, 10, None)
+        billing_db.daily_ensure(self.cid, 4)
+        billing_db.daily_ensure(self.cid, 4)                         # once a day
+        self.assertEqual((billing_db.balance(self.cid)["growth"], billing_db.daily_left(self.cid)), (14, 4))
+        billing_db.reserve(self.cid, "growth", "v1", 6)              # 4 free ones first, then 2 bought
+        self.assertEqual(billing_db.daily_left(self.cid), 0)
+        billing_db.release(self.cid, "v1", "failed")
+        self.assertEqual(billing_db.daily_left(self.cid), 4, "given back to today's free credits too")
+        billing_db.reserve(self.cid, "growth", "s1", 1)
+        billing_db.consume(self.cid, "s1")
+        self.assertEqual((billing_db.daily_left(self.cid), billing_db.balance(self.cid)["growth"]), (3, 13))
+        # Midnight in India: today's row ends; the leftover free credits do not carry over, the bought ones stay.
+        _sql("update entitlements set starts_at = starts_at - interval '1 day', expires_at = now() - interval '1 second' "
+             "where clinician_id=%s and plan='daily'", self.cid)
+        self.assertEqual(billing_db.balance(self.cid)["growth"], 10)
+        self.assertIsNone(billing_db.daily_left(self.cid))
+        self.assertFalse([r for r in billing_db.ledger(self.cid) if r["kind"] == "expire"], "no expiry noise")
+        billing_db.daily_ensure(self.cid, 4)
+        self.assertEqual(billing_db.balance(self.cid)["growth"], 14, "a new day, 4 new free credits")
+
+    def test_launch_trial_gives_a_month_with_four_credits_and_no_reports_once(self):
+        # Owner, 26 Dec 2026: 4 Growth Studio credits; AI-Guided reports are bought singly.
         self.assertFalse(billing_db.had_plan(self.cid, "launch"))
         o = self.order("launch")
         billing_db.fulfil(o["id"], pay(), self.cfg)
         b = billing_db.balance(self.cid)
-        self.assertEqual((b["guided"], b["reel"], b["growth"]), (2, 10, 10))
+        self.assertEqual((b["guided"], b["reel"], b["growth"]), (0, 0, 4))
         pf = billing_db.plan_features(self.cid, self.cfg)
-        self.assertIn("guided_included", pf["features"])
+        self.assertNotIn("guided_included", pf["features"])
         self.assertIn("booking", pf["features"])
         self.assertTrue(billing_db.had_plan(self.cid, "launch"))
-        billing_db.reserve(self.cid, "guided", "r1")
-        billing_db.consume(self.cid, "r1")
-        billing_db.reserve(self.cid, "guided", "r2")
-        billing_db.consume(self.cid, "r2")
         with self.assertRaises(billing.NoCredit):
-            billing_db.reserve(self.cid, "guided", "r3")
+            billing_db.reserve(self.cid, "guided", "r1")
         ents = billing_db.entitlements(self.cid)
         plan_row = next(e for e in ents if e["plan"] == "launch" and e.get("period") == "month")
         kids = [e for e in ents if e.get("parent_id") == plan_row["id"]]
-        self.assertEqual({e["plan"] for e in kids}, {"launch", "reel_pack", "growth_pack"})
+        self.assertEqual({e["plan"] for e in kids}, {"growth_pack"})
         self.assertTrue(all(e["expires_at"] == plan_row["expires_at"] for e in kids), "they end with the month")
 
     def test_payment_grants_once_even_when_reported_twice(self):
@@ -88,7 +121,8 @@ class BillingDbTests(unittest.TestCase):
         e1 = billing_db.fulfil(o["id"], p, self.cfg)
         e2 = billing_db.fulfil(o["id"], p, self.cfg)                # webhook after the checkout callback
         self.assertEqual(e1["id"], e2["id"])
-        self.assertEqual(billing_db.balance(self.cid), {"any": 0, "guided": 10, "direct": 0, "growth": 0, "reel": 0},
+        self.assertEqual(billing_db.balance(self.cid), {"any": 0, "guided": 10, "direct": 0, "growth": 0, "daily": 0,
+                                                        "reel": 0},
                          "Scale's reports are AI-Guided only")
         grants = [r for r in billing_db.ledger(self.cid) if r["kind"] == "grant"]
         self.assertEqual(len(grants), 1)
@@ -197,7 +231,7 @@ class BillingDbTests(unittest.TestCase):
 
     def test_learn_free_months_once_for_verified_clinicians(self):
         f = billing_db.plan_features(self.cid, self.cfg)
-        self.assertEqual(f["features"], {"library", "reel_packs"})
+        self.assertEqual(f["features"], {"library"})
         trial = f["plans"][0]
         self.assertEqual((trial["plan"], trial["period"]), ("learn", "trial"))
         self.assertAlmostEqual((trial["expires_at"] - trial["starts_at"]).days, 90)
@@ -217,7 +251,7 @@ class BillingDbTests(unittest.TestCase):
         billing_db.plan_features(self.cid, self.cfg)                  # the free months start
         billing_db.fulfil(self.order("practice")["id"], pay(), self.cfg)
         self.assertEqual(billing_db.plan_features(self.cid, self.cfg)["features"],
-                         {"library", "pdf", "booking", "appointments", "growth_packs", "reel_packs"})
+                         {"library", "pdf", "booking", "appointments"})
         o = self.order("scale")
         billing_db.fulfil(o["id"], pay(), self.cfg)
         self.assertTrue(billing_db.scale_active(self.cid))

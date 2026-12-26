@@ -15,6 +15,7 @@ import 'package:your_counselor/core/api/billing_models.dart';
 import 'package:your_counselor/core/billing/billing_repository.dart';
 import 'package:your_counselor/core/billing/payment_gateway.dart';
 import 'package:your_counselor/core/billing/purchase.dart';
+import 'package:your_counselor/core/growth/credits.dart';
 import 'package:your_counselor/core/growth/reel_studio.dart';
 import 'package:your_counselor/core/providers.dart';
 import 'package:your_counselor/core/repositories.dart';
@@ -399,7 +400,7 @@ void main() {
       expect(find.textContaining('1 free script a day · 50 for ₹1,000'), findsNothing);
     });
 
-    testWidgets('per video edit: the server price × any number typed, bought in one payment', (tester) async {
+    testWidgets('Growth Studio credits: top-ups of 4 typed up to 5, and packs, bought in one payment', (tester) async {
       final repo = FakeBilling(plansValue: plans, statusValue: const BillingStatus(enabled: true));
       await tester.pumpWidget(
         app(
@@ -407,7 +408,13 @@ void main() {
           '/pricing',
           overrides: [
             reelCreditsProvider.overrideWith(
-              (ref) async => const ReelCredits(pricing: true, offer: ReelOffer(price: 3900, days: 90)),
+              (ref) async => const ReelCredits(
+                pricing: true,
+                offers: [
+                  GrowthPackOffer(price: 3900, credits: 4, days: 365, plan: 'reel_pack', maxQuantity: 5),
+                  GrowthPackOffer(price: 84900, credits: 100, days: 365, quantity: 2, best: true),
+                ],
+              ),
             ),
           ],
         ),
@@ -415,10 +422,11 @@ void main() {
       await tester.pumpAndSettle();
       final qty = find.byKey(const ValueKey('rs-qty'));
       await tester.scrollUntilVisible(qty, 300, scrollable: find.byType(Scrollable).first);
-      expect(find.text('Per video edit · ₹39'), findsOneWidget);
-      await tester.enterText(qty, '12');
+      expect(find.text('Growth Studio credits'), findsOneWidget);
+      expect(find.textContaining('2 credits a minute of your video'), findsOneWidget);
+      await tester.enterText(qty, '3');
       await tester.pump();
-      expect(find.text('Buy · ₹468'), findsOneWidget, reason: '12 × ₹39');
+      expect(find.text('Buy 12 credits · ₹117'), findsOneWidget, reason: '3 × 4 credits for ₹39');
       await tester.enterText(qty, '');
       await tester.pump();
       expect(tester.widget<FilledButton>(find.byKey(const ValueKey('rs-buy'))).onPressed, isNull);
@@ -428,6 +436,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('rs-buy')));
       await tester.pumpAndSettle();
       expect((repo.createdPlan, repo.createdQuantity), ('reel_pack:', 3));
+      await tester.ensureVisible(find.text('Buy 100 credits · ₹849 · best value'));
+      await tester.tap(find.text('Buy 100 credits · ₹849 · best value'));
+      await tester.pumpAndSettle();
+      expect((repo.createdPlan, repo.createdQuantity), ('growth_pack:', 2), reason: '100 = two packs of 50');
     });
 
     testWidgets('outside India the plans are shown in US dollars, as the server priced them', (tester) async {
