@@ -2,7 +2,14 @@
 import unittest
 
 from app import ai_models, byok
-from app.gemini_client import GeminiError
+
+
+class GeminiError(RuntimeError):
+    """Same name and shape as app.gemini_client.GeminiError (that module needs httpx; this file is stdlib only)."""
+
+    def __init__(self, status, reason):
+        super().__init__(f"Gemini {status}: {reason}"[:300])
+        self.status = status
 
 GEMINI_KEY = "AIza" + "S" * 35
 ANTHROPIC_KEY = "sk-ant-api03-" + "x" * 80 + "AbCd"

@@ -128,8 +128,8 @@ def map_error(exc: Exception, provider: str = "anthropic") -> ByokError:
     """A provider exception → the clinician-facing reason, naming the key's provider. Never includes the key."""
     if isinstance(exc, ByokError):
         return exc
-    from .gemini_client import GeminiError
-    if isinstance(exc, GeminiError):
+    # app.gemini_client.GeminiError, matched by name so this module needs only the standard library.
+    if type(exc).__name__ == "GeminiError" and isinstance(getattr(exc, "status", None), int):
         return _gemini_error(exc)
     if provider == "gemini":            # a timeout or dropped connection on the way to Google
         return ByokError("provider_error", "gemini")
