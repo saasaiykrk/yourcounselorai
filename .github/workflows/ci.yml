@@ -102,15 +102,39 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      # Owner, 26 Dec 2026 (private repository, limited Actions minutes): these 10-40 minute tests run only when the
+      # video engine or code it uses changed. The list is generous on purpose; when unsure (a new branch, a manual
+      # run, a diff that can't be read) they run. Skipped steps leave the job green, so deploys are unaffected.
+      - name: Did video-related code change?
+        id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then RANGE="origin/$BASE_REF...HEAD";
+          elif [ "$EVENT" = "push" ] && [ -n "$BEFORE" ] && ! echo "$BEFORE" | grep -qE '^0+$'; then RANGE="$BEFORE..HEAD";
+          else echo "run=true" >> "$GITHUB_OUTPUT"; echo "Manual run or new branch: running"; exit 0; fi
+          if ! FILES=$(git diff --name-only "$RANGE"); then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if echo "$FILES" | grep -qE '^(video/|app/growth/|app/billing|app/main\.py|app/db\.py|app/deid\.py|app/byok\.py|app/gemini_client\.py|app/ai_settings\.py|app/ai_models\.py|app/config\.py|app/secrets\.py|requirements\.txt|db/|\.github/workflows/ci\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "Video-related files changed: running the video tests"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "No video-related files changed: video tests skipped"
+          fi
       - uses: actions/setup-python@v5
+        if: steps.changed.outputs.run == 'true'
         with: { python-version: "3.11" }
-      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg espeak-ng libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
-      - run: pip install -r requirements.txt -r video/requirements.txt
+      - if: steps.changed.outputs.run == 'true'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg espeak-ng libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
+      - if: steps.changed.outputs.run == 'true'
+        run: pip install -r requirements.txt -r video/requirements.txt
       - name: Engine, jobs and API tests incl. real transcription and the end-to-end studio test
+        if: steps.changed.outputs.run == 'true'
         env: { REEL_REAL_WHISPER: "1", REEL_E2E: "1", E2E_OUT: e2e-out }
         run: python -m unittest discover -s video/tests -t . -v
       - name: End-to-end outputs (reel with and without music, cover, free guide PDF, report)
-        if: always()
+        if: always() && steps.changed.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with: { name: studio-e2e, path: e2e-out, if-no-files-found: ignore, retention-days: 7 }
 
