@@ -65,7 +65,7 @@ def page(year, main):
     missing = f' Not announced yet: {", ".join(d["name"] for d in unknown)}.' if unknown else ""
     boxes = boxes.replace("'", "’")
     return f'<page title="Mind Days {year}" sub="Days to remember for psychology and mental health posts">\n<div class="months fill">{boxes}</div>\n' \
-           f'<div class="note"><b>Plan each one a week ahead.</b> Pink dates are the main days; “Post” lines are ideas for any day. Look up the year’s theme before you post. On sensitive days, share hope and a helpline: Tele-MANAS 14416 (India, free, 24×7).</div>\n' \
+           f'<div class="note"><b>Plan each one a week ahead.</b> Pink dates are the main days; “Post” lines are ideas for any day. Look up the year’s theme before you post. Share one useful idea, not only a greeting.</div>\n' \
            f'<p class="src">Includes India, UK and worldwide days; not all are official.{missing} Confirm moving dates with the organiser.</p>\n</page>'
 
 

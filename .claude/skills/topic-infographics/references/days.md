@@ -38,8 +38,8 @@ The skill cannot wake itself up. If they want the reminder without asking, and a
 Suicide prevention, suicide loss, self-injury, eating disorders, violence, PTSD:
 - No methods, places, notes, numbers of attempts, or body weights and measurements. No graphic or dramatic pictures.
 - Never call suicide an escape, a solution, or the result of one cause. Say "died by suicide".
-- Lead with what helps, how to ask, and that people do recover. Always print a checked helpline.
-- For any sign of suicide the page says three things: stay with the person, call the helpline, and the emergency number if they are in danger now.
+- Lead with what helps, how to ask, and that people do recover.
+- On pages about suicide, self-injury or violence only: one short line with a checked helpline. Other days get none; end with a strong line.
 - For violence: safety first. Never advise confronting the abuser or couple sessions.
 
 ## Keeping the list right

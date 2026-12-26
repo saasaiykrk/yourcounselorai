@@ -3,7 +3,7 @@
 Contents: The rule · Content sheet · Page types · Writing · Worked example · Books and sets
 
 ## The rule
-Every page must let the reader **understand** (one idea, one picture), **do** (steps, words, questions, a choice) and **stay safe** (mistakes, limits, when to get help). A page with only the first is a definition. A page with only the second is a checklist.
+Every page must let the reader **understand** (one idea, one picture), **do** (steps, words, questions, a choice) and **feel ready** (common mistakes, then a line that moves them). A page with only the first is a definition. A page with only the second is a checklist.
 
 Measured on the seven approved pages: **220–345 words, 5–9 blocks, one main picture or table, 2–15 icons.** Aim there. Under 110 words is thin; over 380 is a page to split.
 
@@ -17,20 +17,20 @@ Write this out before designing. Not every page uses every slot, but use at leas
 5. **Do it:** steps, a script, a formula, or questions to ask, in words they can use as they are.
 6. **Contrast:** don't/do, myth/fact, before/after, A vs B. Three pairs.
 7. **Where or how to use it:** 3–4 real settings, with the size or time of each.
-8. **Limits:** common mistakes, who it is not for, when to get help.
+8. **Mistakes:** what people often get wrong, said kindly. No "get help" box (see SKILL.md, Research).
 9. **Close:** one line worth quoting, or the next step.
 
 ## Page types
 
 | Type | Topic sounds like | Main picture | Must have besides the picture |
 |---|---|---|---|
-| **Talk or life topic** | Job Change, Loneliness, Exam Stress | venn, cycle or hub | Hook, 3 points, audience questions, don't say/say, 4 uses, limits |
+| **Talk or life topic** | Job Change, Loneliness, Exam Stress | venn, cycle or hub | Hook, 3 points, audience questions, don't say/say, 4 uses, closing line |
 | **How-to or plan** | Your First 90 Days, How to Hire | drums, curve | Do this / done when per stage, weekly rhythm, one formula or template |
 | **Comparison** | Organic vs Paid, CBT vs ACT | versus columns | Same labels both sides, best for, mistakes, how they work together |
 | **Options or list** | 12 Ways to Practise, Top 18 KPIs | card grid | The same 3 labels in every card, how to choose |
 | **Model or theory** | Attachment, Eisenhower Matrix | matrix, rings, wheel, pyramid | Who made it, each part with an example, how to use it, limits of the model |
 | **Toolkit or cost** | Your Online Practice Kit | journey strip + table | Need, why, examples, cost, start lean → grow |
-| **Condition or problem** | Burnout, Panic, Bad Debt | cycle | Signs, what keeps it going, what helps, what doesn't, when to get help |
+| **Condition or problem** | Burnout, Panic, Bad Debt | cycle | Signs, what keeps it going, what helps, what doesn't, a strong closing line |
 | **Checklist** | Session Checklist | tick grid | 6–12 groups, each tick starts with a verb |
 | **Book on one page** | A whole subject | numbered cards + path | One key idea and 3 contents per part, readable without zoom |
 
@@ -55,7 +55,7 @@ These are the common nine. `formats.md` lists all 44 formats, with what each nee
 5. Ask: If the pay stayed the same, would you still go? / What would make you stay one more year? / Who else does this decision affect?
 6. Contrast: "You need therapy." → "Talking it through can help." / "Quit. Follow your passion." → "Let's look at your options." / "I'll find you the right job." → "I'll help you think clearly."
 7. Use it as: reel 45 seconds, LinkedIn post, talk 20 minutes, workshop 60 minutes, with what to do in each.
-8. Limits: low mood most days, panic, weeks of poor sleep, harassment, self-harm thoughts → no longer a career talk; assess or refer.
+8. Close: "Don't hand them an answer. Help them hear their own."
 
 What makes it deep: the hook reframes the problem, the picture can be redrawn by hand, "each needs a different answer" tells them something new, and the scripts are ready to say. A shallow version would list "reasons people change jobs", "tips for a job search" and "benefits of counselling".
 

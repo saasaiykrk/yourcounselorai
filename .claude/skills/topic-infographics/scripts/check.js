@@ -34,6 +34,7 @@
     L.forEach((a, i) => { const x = textBox(a); if (x.left < S.left - 3 || x.right > S.right + 3 || x.top < S.top - 3 || x.bottom > S.bottom + 3) add(problems, 'diagram label leaves the picture: ' + say(a));
       L.slice(i + 1).forEach(b => { const y = textBox(b); if (Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 2 && Math.min(x.right, y.right) - Math.max(x.left, y.left) > 2) add(problems, 'diagram labels overlap: ' + say(a) + ' and ' + say(b)); }); });
   });
+  leaves.forEach(e => { const t = textBox(e), m = main.getBoundingClientRect(); if (t.height && t.bottom < m.top - 2) add(problems, 'has jumped above the page body: ' + say(e)); });
   const h1 = page.querySelector('h1'), lines = Math.round(textBox(h1).height / parseFloat(getComputedStyle(h1).lineHeight));
   if (lines > 1) add(notes, `title takes ${lines} lines; shorten it unless you meant that`);
   page.querySelectorAll('.card').forEach(c => { if (c.querySelector('.card,.write,.scale')) return;

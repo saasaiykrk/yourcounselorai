@@ -13,7 +13,7 @@ def lab(x, y, title="", text="", w=None, cls=""):
 
 def wrap(w, h, svg, labels, cls=""):
     return f'<div class="shape {cls}" style="width:{w}px;height:{h}px"><svg viewBox="0 0 {w} {h}">' \
-           f'<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse">' \
+           f'<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">' \
            f'<path d="M0 0L10 5L0 10z" style="fill:var(--deep)"/></marker></defs>{svg}</svg>{"".join(labels)}</div>'
 
 
@@ -40,7 +40,7 @@ def rings(d, w, h):
     L, R, cx, cy = d["layers"], min(w, h) / 2 - 2, w / 2, h / 2
     n, core = len(L), .36
     rad = [R * (1 - (1 - core) * i / (n - 1)) for i in range(n)]
-    svg = "".join(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{TINT[i % 8]}" stroke="#fff" stroke-width="3"/>' for i, r in enumerate(rad))
+    svg = "".join(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{TINT[i % 8]}" stroke="#fff" stroke-width="2"/>' for i, r in enumerate(rad))
     ls = []
     for i, l in enumerate(L):
         chips = l.get("chips", [])
@@ -63,7 +63,7 @@ def wheel(d, w, h):
         a, b = 360 * i / n, 360 * (i + 1) / n
         (x1, y1), (x2, y2), (x3, y3), (x4, y4) = pt(cx, cy, R, a), pt(cx, cy, R, b), pt(cx, cy, r0, b), pt(cx, cy, r0, a)
         big = 1 if b - a > 180 else 0
-        svg += f'<path d="M{x1} {y1}A{R} {R} 0 {big} 1 {x2} {y2}L{x3} {y3}A{r0} {r0} 0 {big} 0 {x4} {y4}Z" fill="{TINT[i % 8]}" stroke="#fff" stroke-width="5"/>'
+        svg += f'<path d="M{x1} {y1}A{R} {R} 0 {big} 1 {x2} {y2}L{x3} {y3}A{r0} {r0} 0 {big} 0 {x4} {y4}Z" fill="{TINT[i % 8]}" stroke="#fff" stroke-width="3"/>'
         rm = R * .68
         ls.append(lab(*pt(cx, cy, rm, (a + b) / 2), t["title"], t.get("text"), min(R * .56, 2 * rm * math.sin(math.pi / n) * .84)))
     svg += f'<circle cx="{cx}" cy="{cy}" r="{r0 - 6}" style="fill:var(--dark)"/>'
@@ -77,7 +77,7 @@ def hub(d, w, h, ring=False):
     nw, nh = d.get("node_w", 170), d.get("node_h", 84)
     rx, ry = w / 2 - nw / 2 - 2, h / 2 - nh / 2 - 2
     P = [(cx + rx * math.cos(math.radians(360 * i / n - 90)), cy + ry * math.sin(math.radians(360 * i / n - 90))) for i in range(n)]
-    line, ls = 'style="stroke:var(--soft)" stroke-width="4" fill="none"', []
+    line, ls = 'style="stroke:var(--soft)" stroke-width="2.5" fill="none"', []
     svg = ""
 
     def edge(a, b, gap=8):   # from box a to box b, stopping at the box borders
@@ -110,7 +110,7 @@ def pyramid(d, w, h):
         a, b = pw / 2 * i / n, pw / 2 * (i + 1) / n
         y, y2, m = i * lh + 3, (i + 1) * lh - 3, pw / 2
         svg += f'<path d="M{m - a} {y}L{m + a} {y}L{m + b} {y2}L{m - b} {y2}Z" fill="{SOLID[i % 8]}"/>'
-        svg += f'<path d="M{m + (a + b) / 2 + 6} {(y + y2) / 2}H{pw + 12}" style="stroke:var(--soft)" stroke-width="3" stroke-dasharray="3 6"/>'
+        svg += f'<path d="M{m + (a + b) / 2 + 6} {(y + y2) / 2}H{pw + 12}" style="stroke:var(--soft)" stroke-width="2" stroke-dasharray="3 6"/>'
         svg += f'<text x="{m}" y="{y + (y2 - y) * .5 + (12 if i == 0 else 8)}" text-anchor="middle" {FONT} font-weight="800" font-size="{20 if i == 0 else 25}" fill="#fff">{n - i}</text>'
         ls.append(lab(pw + 20, (y + y2) / 2, l["title"], l.get("text"), w - pw - 22, "left"))
     return wrap(w, h, svg, ls)
@@ -125,7 +125,7 @@ def matrix(d, w, h):
         x, y = m + (i % 2) * cw, (i // 2) * ch
         svg += f'<rect x="{x + 5}" y="{y + 5}" width="{cw - 10}" height="{ch - 10}" rx="14" fill="{TINT[[2, 3, 0, 1][i]]}"/>'
         ls.append(lab(x + cw / 2, y + ch / 2, c["title"], c.get("text"), cw - 40))
-    svg += f'<path d="M{w - 6} {h - b + 2}H{m}V6" style="stroke:var(--dark)" stroke-width="4" fill="none" marker-start="url(#ah)" marker-end="url(#ah)"/>'
+    svg += f'<path d="M{w - 6} {h - b + 2}H{m}V6" style="stroke:var(--dark)" stroke-width="2.5" fill="none" marker-start="url(#ah)" marker-end="url(#ah)"/>'
     X, Y = d["x"], d["y"]
     for t, x, a in ((X[0], m + 14, "start"), (X[1], m + cw, "middle"), (X[2], w - 8, "end")):
         svg += f'<text x="{x}" y="{h - 10}" text-anchor="{a}" {FONT} font-size="17" font-weight="{800 if a == "middle" else 400}">{t}</text>'
@@ -140,9 +140,9 @@ def curve(d, w, h):
     X = [w * (i + .5) / n for i in range(n)]
     Y = [h - r - 8 - (h * .36) * (i / max(1, n - 1)) ** 1.6 for i in range(n)]
     path = f"M{X[0]} {Y[0]}" + "".join(f"C{(X[i] + X[i + 1]) / 2} {Y[i]} {(X[i] + X[i + 1]) / 2} {Y[i + 1]} {X[i + 1]} {Y[i + 1]}" for i in range(n - 1))
-    svg, ls = f'<path d="{path}" fill="none" style="stroke:var(--soft)" stroke-width="13" stroke-linecap="round"/>', []
+    svg, ls = f'<path d="{path}" fill="none" style="stroke:var(--soft)" stroke-width="6" stroke-linecap="round"/>', []
     for i, t in enumerate(it):
-        svg += f'<circle cx="{X[i]}" cy="{Y[i]}" r="{r}" fill="{SOLID[i % 8]}" stroke="#fff" stroke-width="4"/>' \
+        svg += f'<circle cx="{X[i]}" cy="{Y[i]}" r="{r}" fill="{SOLID[i % 8]}" stroke="#fff" stroke-width="2.5"/>' \
                f'<text x="{X[i]}" y="{Y[i] + 9}" text-anchor="middle" {FONT} font-weight="800" font-size="25" fill="#fff">{t.get("mark", i + 1)}</text>'
         ls.append(f'<div class="lab" style="left:{X[i]:.0f}px;top:{Y[i] - r - 8:.0f}px;width:{w / n - 12:.0f}px;transform:translate(-50%,-100%)"><b>{t["title"]}</b>{t.get("text", "")}</div>')
     return wrap(w, h, svg, ls)
@@ -158,7 +158,7 @@ def iceberg(d, w, h):
     svg = f'<rect width="{w}" height="{y}" fill="#EAF5FA"/><rect y="{y}" width="{w}" height="{h - y}" fill="#8EBFDB"/>' \
           f'<path d="M{cx - w * .17} {y}L{cx - w * .1} {y * .42}L{cx - w * .02} {y * .1}L{cx + w * .06} {y * .3}L{cx + w * .17} {y}Z" fill="#fff" stroke="#8EBFDB" stroke-width="2"/>' \
           f'<path d="M{w * .09} {y}H{w * .91}L{w * .95} {y + (h - y) * .34}L{w * .8} {y + (h - y) * .78}L{cx + w * .05} {h - 8}L{w * .25} {y + (h - y) * .82}L{w * .05} {y + (h - y) * .4}Z" fill="#E4F1F8"/>' \
-          f'<path d="M0 {y}H{w}" stroke="#3F7FA3" stroke-width="4"/>'
+          f'<path d="M0 {y}H{w}" stroke="#3F7FA3" stroke-width="2.5"/>'
     ls = [lab(cx, y * .72, A["title"], "", w * .23)]
     for i, t in enumerate(A["items"][:6]):
         side, row = i % 2, i // 2
@@ -207,7 +207,7 @@ def spectrum(d, w, h):
     ls = [lab(0, 20, d.get("left"), "", w * .45, "left"), lab(w, 20, d.get("right"), "", w * .45, "right")]
     for i, t in enumerate(it):
         x = w * (i + .5) / n
-        svg += f'<path d="M{x} {y + 14}V{y + 40}" style="stroke:var(--deep)" stroke-width="3"/><circle cx="{x}" cy="{y}" r="13" fill="#fff" style="stroke:var(--deep)" stroke-width="5"/>'
+        svg += f'<path d="M{x} {y + 14}V{y + 40}" style="stroke:var(--deep)" stroke-width="2"/><circle cx="{x}" cy="{y}" r="13" fill="#fff" style="stroke:var(--deep)" stroke-width="3"/>'
         ls.append(f'<div class="lab" style="left:{x:.0f}px;top:{y + 46}px;width:{w / n - 14:.0f}px;transform:translate(-50%,0)"><b>{t["title"]}</b>{t.get("text", "")}</div>')
     return wrap(w, h, svg, ls)
 
@@ -217,18 +217,18 @@ def timeline(d, w, h):
     it, n, svg, ls = d["items"], len(d["items"]), "", []
     if d.get("across"):
         y = h / 2
-        svg = f'<path d="M0 {y}H{w}" style="stroke:var(--soft)" stroke-width="8" stroke-linecap="round"/>'
+        svg = f'<path d="M0 {y}H{w}" style="stroke:var(--soft)" stroke-width="4" stroke-linecap="round"/>'
         for i, t in enumerate(it):
             x, up = w * (i + .5) / n, i % 2 == 0
-            svg += f'<path d="M{x} {y}V{y + (-34 if up else 34)}" style="stroke:var(--soft)" stroke-width="3"/><circle cx="{x}" cy="{y}" r="13" fill="{SOLID[i % 8]}" stroke="#fff" stroke-width="4"/>'
+            svg += f'<path d="M{x} {y}V{y + (-34 if up else 34)}" style="stroke:var(--soft)" stroke-width="2"/><circle cx="{x}" cy="{y}" r="13" fill="{SOLID[i % 8]}" stroke="#fff" stroke-width="2.5"/>'
             pos = f"top:{y - 38:.0f}px;transform:translate(-50%,-100%)" if up else f"top:{y + 38:.0f}px;transform:translate(-50%,0)"
             ls.append(f'<div class="lab" style="left:{x:.0f}px;{pos};width:{min(w / n * 1.7, 230):.0f}px"><span class="when">{t["when"]}</span><b>{t["title"]}</b>{t.get("text", "")}</div>')
         return wrap(w, h, svg, ls)
     cx, s = w / 2, h / n
-    svg = f'<path d="M{cx} 8V{h - 8}" style="stroke:var(--soft)" stroke-width="8" stroke-linecap="round"/>'
+    svg = f'<path d="M{cx} 8V{h - 8}" style="stroke:var(--soft)" stroke-width="4" stroke-linecap="round"/>'
     for i, t in enumerate(it):
         y, right = s * (i + .5), i % 2
-        svg += f'<rect x="{cx - 52}" y="{y - 17}" width="104" height="34" rx="17" fill="{SOLID[i % 8]}" stroke="#fff" stroke-width="4"/>'
+        svg += f'<rect x="{cx - 52}" y="{y - 17}" width="104" height="34" rx="17" fill="{SOLID[i % 8]}" stroke="#fff" stroke-width="2.5"/>'
         ls += [lab(cx, y, "", f'<span style="font-weight:600">{t["when"]}</span>', 104, "on"),
                lab(cx + 66 if right else cx - 66, y, t["title"], t.get("text"), cx - 72, "left" if right else "right")]
     return wrap(w, h, svg, ls)
@@ -250,7 +250,7 @@ def tree(d, w, h):
         bw, bh = min(lw * k - 10, 250), min(d.get("box_h", 92), rh - 42)
         if up:
             m = (up[1] + y - bh / 2) / 2
-            svg.insert(0, f'<path d="M{up[0]} {up[1]}V{m}H{x}V{y - bh / 2 - 3}" fill="none" style="stroke:var(--soft)" stroke-width="4"/>')
+            svg.insert(0, f'<path d="M{up[0]} {up[1]}V{m}H{x}V{y - bh / 2 - 3}" fill="none" style="stroke:var(--soft)" stroke-width="2.5"/>')
             ls.append(lab(x, (m + y - bh / 2) / 2 + 1, "", f"<span class='way'>{word}</span>", 90))
         if "q" in n:
             svg.append(f'<rect x="{x - bw / 2}" y="{y - bh / 2}" width="{bw}" height="{bh}" rx="14" style="fill:var(--dark)"/>')
@@ -272,7 +272,7 @@ def funnel(d, w, h):
     for i, t in enumerate(L):
         a, b = pw / 2 * (1 - .62 * i / n), pw / 2 * (1 - .62 * (i + 1) / n)
         y, m = i * sh + 3, pw / 2
-        svg += f'<path d="M{m - a} {y}H{m + a}L{m + b} {y + sh - 6}H{m - b}Z" fill="{SOLID[i % 8]}"/><path d="M{m + (a + b) / 2 + 6} {y + sh / 2 - 3}H{pw + 12}" style="stroke:var(--soft)" stroke-width="3" stroke-dasharray="3 6"/>'
+        svg += f'<path d="M{m - a} {y}H{m + a}L{m + b} {y + sh - 6}H{m - b}Z" fill="{SOLID[i % 8]}"/><path d="M{m + (a + b) / 2 + 6} {y + sh / 2 - 3}H{pw + 12}" style="stroke:var(--soft)" stroke-width="2" stroke-dasharray="3 6"/>'
         ls += [lab(m, y + sh / 2 - 3, str(t.get("num", "")) + (" " if t.get("num") else "") + t["title"], "", 2 * b - 14, "on"),
                lab(pw + 20, y + sh / 2 - 3, "", t.get("text"), w - pw - 22, "left")]
     return wrap(w, h, svg, ls)
@@ -284,13 +284,13 @@ def bridge(d, w, h):
     bw = w - 2 * cw
     svg = f'<rect x="{cw}" y="{h * .8}" width="{bw}" height="{h * .2}" fill="#8EBFDB"/>' \
           f'<rect y="{y}" width="{cw}" height="{h - y}" rx="10" fill="{TINT[0]}"/><rect x="{w - cw}" y="{y}" width="{cw}" height="{h - y}" rx="10" fill="{TINT[3]}"/>' \
-          f'<path d="M{cw - 8} {y + 8}Q{w / 2} {y - 36} {w - cw + 8} {y + 8}" fill="none" style="stroke:var(--deep)" stroke-width="13" stroke-linecap="round"/>'
+          f'<path d="M{cw - 8} {y + 8}Q{w / 2} {y - 36} {w - cw + 8} {y + 8}" fill="none" style="stroke:var(--deep)" stroke-width="6" stroke-linecap="round"/>'
     ls = []
     for i, p in enumerate(d["planks"]):
         x = cw + bw * (i + .5) / n
         u = (x - cw) / bw
         yy = y + 8 - 44 * 2 * u * (1 - u)
-        svg += f'<circle cx="{x}" cy="{yy}" r="19" style="fill:var(--accent)" stroke="#fff" stroke-width="4"/><text x="{x}" y="{yy + 7}" text-anchor="middle" {FONT} font-weight="800" font-size="19" fill="#fff">{i + 1}</text>'
+        svg += f'<circle cx="{x}" cy="{yy}" r="19" style="fill:var(--accent)" stroke="#fff" stroke-width="2.5"/><text x="{x}" y="{yy + 7}" text-anchor="middle" {FONT} font-weight="800" font-size="19" fill="#fff">{i + 1}</text>'
         ls.append(f'<div class="lab" style="left:{x:.0f}px;top:{yy - 26:.0f}px;width:{bw / n - 10:.0f}px;transform:translate(-50%,-100%)"><b>{p["title"]}</b>{p.get("text", "")}</div>')
     for k, x, ww in (("from", cw / 2, cw - 24), ("to", w - cw / 2, cw - 24)):
         ls.append(lab(x, y + (h - y) / 2, d[k]["title"], bullets(d[k].get("items")), ww))
@@ -303,12 +303,12 @@ def fishbone(d, w, h):
     C, hw, mid = d["causes"], w * .19, h / 2
     cols = (len(C) + 1) // 2
     cw = (w - hw) / cols
-    svg = f'<path d="M4 {mid}H{w - hw}" style="stroke:var(--deep)" stroke-width="9" stroke-linecap="round"/><path d="M{w - hw - 4} {mid - 76}L{w - 4} {mid}L{w - hw - 4} {mid + 76}Q{w - hw + 26} {mid} {w - hw - 4} {mid - 76}Z" style="fill:var(--dark)"/>'
+    svg = f'<path d="M4 {mid}H{w - hw}" style="stroke:var(--deep)" stroke-width="5" stroke-linecap="round"/><path d="M{w - hw - 4} {mid - 76}L{w - 4} {mid}L{w - hw - 4} {mid + 76}Q{w - hw + 26} {mid} {w - hw - 4} {mid - 76}Z" style="fill:var(--dark)"/>'
     ls = [lab(w - hw * .56, mid, "", f'<span style="font-weight:600">{d["effect"]}</span>', hw * .62, "on")]
     for i, c in enumerate(C):
         x, top = (i // 2) * cw, i % 2 == 0
         ye, bone = (20 if top else h - 20), cw * .3
-        svg += f'<path d="M{x + 24} {ye}L{x + 24 + bone} {mid}" style="stroke:var(--soft)" stroke-width="6"/><rect x="{x + 2}" y="{ye - 18}" width="{cw - 26}" height="36" rx="10" fill="{SOLID[i % 8]}"/>'
+        svg += f'<path d="M{x + 24} {ye}L{x + 24 + bone} {mid}" style="stroke:var(--soft)" stroke-width="3"/><rect x="{x + 2}" y="{ye - 18}" width="{cw - 26}" height="36" rx="10" fill="{SOLID[i % 8]}"/>'
         ls.append(lab(x + cw / 2 - 11, ye, "", f'<span style="font-weight:600;font-size:16.5px">{c["title"]}</span>', cw - 32, "on"))
         yi = (ye + 18 + mid) / 2 if top else (ye - 18 + mid) / 2
         ls.append(lab(x + 24 + bone * (.78 if top else .78) + 6, yi, "", bullets(c.get("items")), cw - bone * .78 - 34, "left"))
@@ -325,7 +325,7 @@ def map_right(d, w, h):
     for i, b in enumerate(B):
         it, c = b.get("items", []) or [""], SOLID[i % 8]
         by = y + rh * len(it) / 2
-        svg += f'<path d="M{cw - 8} {cy}C{cw + 34} {cy} {bx - 40} {by} {bx} {by}" fill="none" stroke="{c}" stroke-width="5"/><rect x="{bx}" y="{by - 27}" width="{bw}" height="54" rx="14" fill="{c}"/>'
+        svg += f'<path d="M{cw - 8} {cy}C{cw + 34} {cy} {bx - 40} {by} {bx} {by}" fill="none" stroke="{c}" stroke-width="3"/><rect x="{bx}" y="{by - 27}" width="{bw}" height="54" rx="14" fill="{c}"/>'
         ls.append(lab(bx + bw / 2, by, "", f'<span style="font-weight:600">{b["title"]}</span>', bw - 18, "on"))
         for t in it:
             if t:
@@ -348,7 +348,7 @@ def map_bubble(d, w, h):
     for i, b in enumerate(B):
         a = math.radians(360 * i / n - 90)
         x, y = cx + (w / 2 - r - 6) * math.cos(a), cy + (h / 2 - r - 4) * math.sin(a)
-        svg += f'<path d="M{cx} {cy}L{x} {y}" stroke="{SOLID[i % 8]}" stroke-width="4" opacity=".5"/><circle cx="{x}" cy="{y}" r="{r}" fill="{TINT[i % 8]}" stroke="{SOLID[i % 8]}" stroke-width="4"/>'
+        svg += f'<path d="M{cx} {cy}L{x} {y}" stroke="{SOLID[i % 8]}" stroke-width="2.5" opacity=".5"/><circle cx="{x}" cy="{y}" r="{r}" fill="{TINT[i % 8]}" stroke="{SOLID[i % 8]}" stroke-width="2.5"/>'
         ls.append(lab(x, y, b["title"], bullets(b.get("items")), r * 1.62))
     svg += f'<circle cx="{cx}" cy="{cy}" r="{r0}" style="fill:var(--dark)"/>'
     ls.append(lab(cx, cy, d["center"], "", r0 * 1.6, "on core"))
@@ -364,10 +364,10 @@ def map_down(d, w, h):
     rh = (h - y0) / rows
     for i, b in enumerate(B):
         x, c, bw = cw * (i + .5), SOLID[i % 8], cw - 16
-        svg += f'<path d="M{cx} {top}V{(top + by) / 2}H{x}V{by}" fill="none" style="stroke:var(--soft)" stroke-width="4"/>'
+        svg += f'<path d="M{cx} {top}V{(top + by) / 2}H{x}V{by}" fill="none" style="stroke:var(--soft)" stroke-width="2.5"/>'
         for k, t in enumerate(b.get("items", [])):
             y = y0 + rh * k
-            svg += f'<path d="M{x} {y - 12}V{y + 6}" stroke="{c}" stroke-width="3"/><rect x="{x - bw / 2}" y="{y + 6}" width="{bw}" height="{rh - 16}" rx="10" fill="{TINT[(i + 1) % 8]}" opacity=".65"/>'
+            svg += f'<path d="M{x} {y - 12}V{y + 6}" stroke="{c}" stroke-width="2"/><rect x="{x - bw / 2}" y="{y + 6}" width="{bw}" height="{rh - 16}" rx="10" fill="{TINT[(i + 1) % 8]}" opacity=".65"/>'
             ls.append(lab(x, y + rh / 2 - 2, "", t, bw - 20))
         svg += f'<rect x="{x - bw / 2}" y="{by}" width="{bw}" height="62" rx="14" fill="{c}"/>'
         ls.append(lab(x, by + 31, "", f'<span style="font-weight:600">{b["title"]}</span>', bw - 14, "on"))
@@ -389,7 +389,7 @@ def mindmap(d, w, h):
         k, m = (i, half) if right else (i - half, len(B) - half)
         y, sx = h * (k + .5) / m, 1 if right else -1
         px, c = cx + sx * w * .215, SOLID[i % 8]
-        svg += f'<path d="M{cx} {cy}C{cx + sx * w * .1} {cy} {px - sx * w * .14} {y} {px - sx * pw / 2} {y}" fill="none" stroke="{c}" stroke-width="5"/>'
+        svg += f'<path d="M{cx} {cy}C{cx + sx * w * .1} {cy} {px - sx * w * .14} {y} {px - sx * pw / 2} {y}" fill="none" stroke="{c}" stroke-width="3"/>'
         svg += f'<rect x="{px - pw / 2}" y="{y - 26}" width="{pw}" height="52" rx="26" fill="{c}"/>'
         ex = px + sx * (pw / 2 + 12)
         ls += [lab(px, y, "", f'<span style="font-weight:600;font-size:16px">{b["title"]}</span>', pw - 20, "on"),
@@ -417,7 +417,7 @@ def chart(d, w, h):
     elif kind == "line":
         b, tp = h - 34, 34
         P = [(28 + (w - 56) * i / (n - 1), b - (b - tp) * v / top) for i, (_, v) in enumerate(D)]
-        svg += f'<path d="M0 {b}H{w}" style="stroke:var(--muted)" stroke-width="1.5"/><path d="M' + "L".join(f"{x} {y}" for x, y in P) + '" fill="none" style="stroke:var(--primary)" stroke-width="3" stroke-linejoin="round"/>'
+        svg += f'<path d="M0 {b}H{w}" style="stroke:var(--muted)" stroke-width="1.5"/><path d="M' + "L".join(f"{x} {y}" for x, y in P) + '" fill="none" style="stroke:var(--primary)" stroke-width="2" stroke-linejoin="round"/>'
         for i, ((x, y), (t, v)) in enumerate(zip(P, D)):
             svg += f'<circle cx="{x}" cy="{y}" r="6" style="fill:var(--primary)" stroke="#fff" stroke-width="2"/><text x="{x}" y="{h - 10}" text-anchor="middle" {FONT} font-size="15" style="fill:var(--muted)">{t}</text>'
             if i in (0, n - 1) or i == mark:

@@ -13,10 +13,10 @@ Contents: Page frame · Colours · Icons · Shapes · Blocks · Layout recipes �
 Also: `burnout.html` (problem page with a cycle) and `cash-flow-hindi.html` (Hindi, outside psychology, `--lang hi`).
 
 ## Page frame
-`<page title="" sub="">` gives the header and footer. The space between is about 948 × 1010 px at `4x5`, stacked top to bottom with 13 px gaps. Put `fill` on the one block that should stretch. Add `even` to a grid whose rows should be equal.
+`<page title="" sub="">` gives the header and footer. The space between is about 948 × 1010 px at `4x5`, stacked top to bottom with 11 to 13 px gaps. With a brand that has a tagline, a bar sits on top as well, so plan for about 948 × 985. Put `fill` on the one block that should stretch. Add `even` to a grid whose rows should be equal.
 
 ## Colours
-Card classes: `p` purple, `k` pink, `g` green, `o` orange, `y` yellow, `t` teal, none = white. Give colour a meaning (one per group or stage), not decoration. Brand colours are the variables `--dark --deep --primary --accent --soft --ink --muted`.
+Card classes: `p` purple, `k` pink, `g` green, `o` orange, `y` yellow, `t` teal, none = white. Give colour a meaning (one per group or stage), not decoration. **Lines stay thin and pale:** boxes have a 1 px border and drawings use 2 to 3 px strokes. Never add thick or bright outlines; they look gaudy. Brand colours are the variables `--dark --deep --primary --accent --soft --ink --muted`.
 
 ## Icons
 `<icon name="sprout" size="30"></icon>` takes the text colour, or `color="#fff"`. Find names with `build.py --icons "word"`.
@@ -76,7 +76,8 @@ Need another picture? Draw an inline `<svg>` with text at 14 px or more, or buil
 <!-- book parts -->      <div class="g2 master"><div class="card p"><div class="num">1</div><div><h3>..</h3><p class="idea">key idea</p><ul>…</ul></div><div class="bigic"><icon name="compass" size="50"></icon></div></div>…</div>
 <!-- number -->          <div class="card stat"><b>7–9 h</b>what it means</div>
 <!-- small heading -->   <h3 class="mid">One topic, four ways to use it</h3>
-<!-- caution -->         <div class="note"><b>Look deeper if you hear:</b> …</div>   (class "note red" for a firm never)
+<!-- strong last line --><p class="close">One line worth quoting.</p>
+<!-- side remark -->     <div class="note"><b>Good to know:</b> …</div>   (sources, prices, rules; not for warnings)
 <!-- closing line -->    <div class="bar">Plain words, <b>then the point.</b></div>
 <!-- worksheet box -->   <div class="card k ask"><h3>1. Question?</h3><p>Hint</p><div class="write" style="--n:4"></div></div>   (--n = lines at least)
 <!-- 1–10 scale -->      <div class="scale"><i>1</i>…<i>10</i></div><div class="ends"><span>low end</span><span>high end</span></div>
@@ -97,9 +98,9 @@ Need another picture? Draw an inline `<svg>` with text at 14 px or more, or buil
 ```
 
 ## Layout recipes (4x5)
-- **Talk or life topic:** hook → `g2 fill` (picture card | `col` with points and questions) → `g2` (where it helps | don't/say) → heading → `g4` uses → note.
-- **Problem or condition:** hook → `g2 fill` (cycle | signs) → `g3` (what keeps it going, helps, doesn't) → steps → note.
-- **Combination:** `mix` (wide panel | 2 | 2 | wide strip) → note. Shapes in a half panel: about 432×230; cycle with `"node_w":148,"node_h":60,"center_r":46`, four items; pyramid up to four levels; spectrum wide 900×142. Text on a mixed page: 220–320 words.
+- **Talk or life topic:** hook → `g2 fill` (picture card | `col` with points and questions) → `g2` (where it helps | don't/say) → heading → `g4` uses → close.
+- **Problem or condition:** hook → `g2 fill` (cycle | signs) → `g3` (what keeps it going, helps, doesn't) → steps → close.
+- **Combination:** `mix` (wide panel | 2 | 2 | wide strip) → close. Shapes in a half panel: about 432×230; cycle with `"node_w":148,"node_h":60,"center_r":46`, four items; pyramid up to four levels; spectrum wide 900×142. Text on a mixed page: 220–320 words.
 - **Model:** big shape full width → `g4` one card per part → `join` how to use it → limits note.
 - **Comparison:** `vsrow fill` → `join` → note.
 - **Plan:** 3 `phase` → `g2` (rhythm | formula) → bar.

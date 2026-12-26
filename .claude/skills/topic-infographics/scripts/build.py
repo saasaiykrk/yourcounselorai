@@ -88,14 +88,18 @@ def compose(src, a):
         sys.exit('No <page title="..." sub="...">...</page> found.')
     plain = "" if b["name"] or b["logo"] or b["footer"] or a.book or len(found) > 1 or a.first > 1 else ' class="plain"'
     logo = f'<img src="{b["logo"]}" alt="">' if b["logo"] else ""
+    top = f'<div class="brandbar">{logo}<b>{escape(b["name"])}</b><span>{escape(b["tagline"])}</span></div>' if b["name"] and b["tagline"] else ""
+    link = re.sub(r"^https?://(www\.)?", "", b["cta_url"]).rstrip("/")
+    cta = f'<a class="demo" href="{escape(b["cta_url"])}"><b>{escape(b["cta"])}</b>{escape(link)}</a>' if b["cta"] and b["cta_url"] else ""
+    side = a.book or ("" if cta else b["footer"])
     out = []
     for i, (at, body) in enumerate(found, a.first):
         t = attrs(at)
         num = f"<i>{i}</i>" if len(found) > 1 or a.first > 1 else ""
-        out.append(f'<section class="page"><header><h1>{t.get("title", "")}</h1><p>{t.get("sub", "")}</p></header><main>{body}</main>'
-                   f'<footer{plain}>{logo}<b>{escape(b["name"])}</b><span>{escape(a.book or b["footer"])}</span>{num}</footer></section>')
+        out.append(f'<section class="page{" topped" if top else ""}">{top}<header><h1>{t.get("title", "")}</h1><p>{t.get("sub", "")}</p></header><main>{body}</main>'
+                   f'<footer{plain}>{logo}<b>{escape(b["name"])}</b><span>{escape(side)}</span>{cta}{num}</footer></section>')
     faces = "".join(f'@font-face{{font-family:{f};font-weight:{wt};src:url({uri(ROOT / "assets/fonts" / (n + ".ttf"), "font/ttf")})}}' for f, n, wt in FONTS)
-    colours = ";".join(f"--{k}:{v}" for k, v in b.items() if k not in ("name", "logo", "footer"))
+    colours = ";".join(f"--{k}:{v}" for k, v in b.items() if k not in ("name", "logo", "footer", "tagline", "cta", "cta_url"))
     css = f'{faces}@page{{size:{w}px {h}px;margin:0}}:root{{--w:{w}px;--h:{h}px;{colours}}}' + (ROOT / "assets/theme.css").read_text()
     title = re.sub("<[^>]+>", "", a.book or attrs(found[0][0]).get("title", "Infographic"))
     return f'<!doctype html><html lang="{a.lang}"><meta charset="utf-8"><meta name="viewport" content="width={w}"><title>{escape(title)}</title><style>{css}</style><body>{"".join(out)}</body></html>', (w, h)

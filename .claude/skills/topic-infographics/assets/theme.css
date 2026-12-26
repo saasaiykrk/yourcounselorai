@@ -94,3 +94,13 @@ footer.plain{height:20px}
 .pan>.shape{margin:auto}.pan .lab{font-size:14px;line-height:1.2}.pan .lab b{font-size:15.5px}.pan .dd{margin:auto 0}.pan .dd td,.pan .dd th{font-size:15px;line-height:1.22;padding:5px 9px}.pan>.last{font-size:15px;line-height:1.25;font-weight:600;text-align:center;margin-top:5px}.pan .steps{flex:none;margin:auto 0}
 .letters{display:flex;flex-direction:column;gap:7px;margin:auto 0}.letters>div{display:grid;grid-template-columns:44px 1fr;gap:11px;align-items:center;font-size:15px;line-height:1.25}.letters i{font:800 24px/42px Pop,DevaBody;width:44px;text-align:center;border-radius:11px;background:var(--deep);color:#fff}.letters>div:nth-child(even) i{background:var(--accent)}.letters b{font-size:16.5px}
 .wide .letters{flex-direction:row}.wide .letters>div{flex:1;grid-template-columns:1fr;justify-items:center;text-align:center;gap:5px}
+
+/* --- soft, thin lines everywhere --- */
+.card,.note,.join,.mon,.tiles>div,.kpis div,.rank>div,.phase .w,.app{border-width:1px;border-style:solid;border-color:#E4DBF0}.rank>div{border-left:5px solid var(--c)}.rank i{border-width:1px}
+.p{background:#F5EFFC;border-color:#E3D5F4}.k{background:#FDF1F6;border-color:#F6D5E2}.g{background:#EFF8F2;border-color:#CFE6D7}.o{background:#FFF4EA;border-color:#F6DCC4}.y{background:#FFFAEB;border-color:#F0E2B5}.t{background:#EDF7F9;border-color:#CBE4E9}
+.tabbed>.tab{left:-1px;top:-1px}.checks li:before,.tracker i,.scale i{border-width:1.5px}.irow>div{border-left-width:1px}.journey:before{border-top-width:2px}.path em{border-top-width:2px}
+.close{text-align:center;font:25px/1.25 Fra,Deva,serif;color:var(--deep);padding:3px 0 5px}
+/* --- brand line on top, free demo at the bottom --- */
+.topped{padding-top:60px;padding-bottom:72px}.topped:before{display:none}.brandbar{position:absolute;left:0;right:0;top:0;height:50px;background:var(--deep);color:#fff;display:flex;align-items:center;gap:11px;padding:0 26px;font-size:18px}.brandbar img{height:36px;background:#fff;border-radius:50%;padding:4px}.brandbar span{margin-left:auto;font-size:16.5px}
+.topped>header{margin:2px 0 11px}.topped>header h1{font-size:58px}.topped>header p{font-size:20px;margin-top:3px}.topped main{gap:11px}.topped footer{height:56px}
+.demo{color:#fff;text-decoration:none;font-size:16.5px;display:flex;align-items:center;gap:12px}.demo b{background:#fff;color:var(--deep);border-radius:20px;padding:5px 16px;font-weight:800}footer span:empty+.demo{margin-left:0}

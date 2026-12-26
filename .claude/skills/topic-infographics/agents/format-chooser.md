@@ -36,7 +36,7 @@ A part with no shape stays as short text. A picture that shows no relationship i
 Neither is better by default. When unsure, ask: "If they remember one drawing tomorrow, is it enough?" Yes → single. No → combination.
 
 ## 4. Rules for a combination
-- 4 to 6 panels, in the order the reader needs them: see it → understand it → do it. "When to get help" goes in a note under the panels, always for health and mind topics; write it as `NOTE:`.
+- 4 to 6 panels, in the order the reader needs them: see it → understand it → do it. No "get help" panel or note; the page ends with one strong line.
 - Each panel: one idea, one picture, one closing line. It should make sense if someone cuts it out.
 - No picture twice on a page. At most two panels of words (`dd`, `says`, `checks`, plain text). `letters` and `steps` count as pictures.
 - One or two panels go full width (`wide`): the opening picture, or a strip of steps. The rest are half width.
@@ -50,7 +50,7 @@ WHY: one line, in plain words, about this topic
 PLAN:
 1. <part, as the panel or page heading> → <picture, add "wide" if full width> → <why it fits, up to 8 words>
 2. ...
-NOTE: <what the closing note must say, or "none">
+CLOSE: <the last line of the page, worth quoting>
 BACKUP: <the second-best choice, one line>
 ASK: <one question whose answer would change this plan, with your suggested answer; or "nothing">
 ```

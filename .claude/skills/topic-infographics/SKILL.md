@@ -5,7 +5,7 @@ description: Turns any topic into a deep, concise poster-style infographic (one 
 
 # Topic infographics
 
-One page that a busy person can read in two minutes and use the same day. The benchmark is the approved "Job Change" page (`assets/examples/practice-book.html`, page 4): it is not a list of facts about job change. It hands the reader a line to open with, a picture to draw, points to make, questions to ask, words to avoid, ways to use it and the limit of the advice. Match that depth on every topic.
+One page that a busy person can read in two minutes and use the same day. The benchmark is the approved "Job Change" page (`assets/examples/practice-book.html`, page 4): it is not a list of facts about job change. It hands the reader a line to open with, a picture to draw, points to make, questions to ask, words to avoid, ways to use it and a last line worth quoting. Match that depth on every topic.
 
 ## Steps
 
@@ -52,7 +52,9 @@ When the topic is broad, agree the page list first, and build 1 to 3 sample page
 - If you could not check something, leave it out or tell the person in your reply. Don't put a guess in print: a poster gets shared without its caveats.
 - Credit named models and their makers ("Eisenhower Matrix", "Kübler-Ross"). Say when a popular model is weakly supported.
 - Use other people's infographics to learn structure only. Never reuse their wording, drawings, photos or brand.
-- **Health, mind, law, money or safety topics** need a "look deeper / get help if" note. No promises of results, no diagnosing the reader, no doses, no client stories or testimonials. Crisis numbers only from an official or project-approved register (in the YourCounselor repo: `skill/clinical-assist/references/crisis-resources.md`); if none can be checked, write "contact your local emergency service".
+- **Tone: useful and motivating.** Pages are shared on LinkedIn by professionals. End with one strong line (`close`), not a warning. Don't add a "get help if", "look deeper", crisis or helpline box, and don't write as if the reader were ill. The person reads every page before posting and decides what goes out.
+- **One exception:** a page whose subject *is* suicide, self-harm or abuse carries one short helpline line, checked in an official or project register (in the YourCounselor repo: `skill/clinical-assist/references/crisis-resources.md`). Tell the person it is there and why; they decide.
+- Still true for every page: no promised results, no invented numbers, no client stories or testimonials. These protect the publisher's name.
 - If the page recommends the publisher's own product, name real alternatives and say what the product does not do. It reads as a guide, not an advert.
 
 ## Content sheet
@@ -77,6 +79,7 @@ Write `pages.html` with one `<page>` per page, in a working folder outside this 
 python3 <skill>/scripts/build.py pages.html --out out --brand yourcounselor --size 4x5
 ```
 
+- The brand file prints the logo and tagline on top, and the name with the demo link at the bottom (`tagline`, `cta`, `cta_url` in `assets/brands/yourcounselor.json`). Don't repeat them inside the page.
 - `--icons "money save"` finds icon names (about 2,500 available).
 - `--book "Book title"` prints in the footer; `--first 12` sets the first page number; `--lang hi` for Hindi, `mr` for Marathi.
 - New brand: copy `assets/brands/neutral.json` next to your pages file, change name, logo (a file beside it) and colours, and pass its path. Dark, deep, primary and accent all carry white text; the script warns if one is too light.
@@ -96,12 +99,12 @@ Then **open every PNG and look at it**. The checker cannot see whether a page is
 
 Then run the **content reviewer** (see The helpers). Give it the agreed points and what you looked up.
 
-- Correct every FIX, take the BETTER lines you agree with, rebuild, and look again.
-- If you changed facts or safety wording, have it check once more. Two rounds is the limit; tell the person about anything still open.
+- Correct the FIX lines, take the BETTER lines you agree with, rebuild, and look again.
+- One round is enough. Its findings are advice: they never hold a page back. Correct what is plainly wrong, and mention anything else in one or two lines of your reply.
 - If you think a finding is wrong, check the source rather than obeying or ignoring it.
 
 When a page doesn't fit, cut words before shrinking type. When it looks hollow, add substance or merge boxes; never pad.
 
 ## Deliver
 
-Send the PDF, and the PNGs if they will post it. The `-share.html` file works offline and is only needed on request. In the reply give: what each page shows (briefly), the assumptions you made, what the reviewer corrected (one line), and what is still open: facts not checked, prices, laws, and which expert should see it. Never write "reviewed by an expert": the reviewer is an AI. Keep `pages.html`: edits start from it.
+Send the PDF, and the PNGs if they will post it. The `-share.html` file works offline and is only needed on request. In the reply give: what each page shows (briefly), the assumptions you made, and what the reviewer corrected, if it matters (one line). Keep cautions to one short line: only a fact you could not check, or a price or law that may have changed. Never write "reviewed by an expert": the reviewer is an AI. Keep `pages.html`: edits start from it.
