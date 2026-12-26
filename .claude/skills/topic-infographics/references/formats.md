@@ -1,6 +1,6 @@
 # Formats: 44 ways to fill one page
 
-Contents: How to choose · Offer the person a choice · The 44 · Notes per format · Mixing
+Contents: How to choose · One format, or several · The 44 · Notes per format · Mixing
 
 ## How to choose
 Finish this sentence first: **"After this page the reader can ___."** The verb picks the row.
@@ -19,12 +19,8 @@ Finish this sentence first: **"After this page the reader can ___."** The verb p
 | **know what comes first** | which one first, matrix |
 | **see the whole subject** | book on one page, mind map, framework collection |
 
-## Offer the person a choice
-When the person gave only a topic, include this in the one intake message: the **2 or 3 formats that suit it best, one line each, your pick first**. They can say "go" and get your pick. Name what the page would show, not just the format:
-
-> For *Job Change* I'd suggest: **1. Talk page** (push, pull, fear, with words to say) · 2. Decision tree ("Stay or go?") · 3. Worksheet to fill in. Reply "go" for the first.
-
-Skip the choice when they named a format, asked you to just make it, or the page belongs to a set whose list is agreed. For a set, give neighbouring pages different formats. If someone asks "what formats are there?", show the table below, or send the built examples.
+## One format, or several
+`agents/format-chooser.md` decides, and gives the plan. In short: one relationship carries the topic → one format. Four to six parts of equal weight with different shapes → a combination. More than that → a set. If someone asks "what formats are there?", show the table below, or send the built examples.
 
 ## The 44
 **EX** = `assets/examples/`: PB `practice-book.html`, NF `new-formats.html`, MF `more-formats.html`, BO `burnout.html`; the number is the page.
@@ -111,4 +107,8 @@ What makes each of the newer ones work, and what goes wrong.
 - **Case story:** always invented, and labelled fictional twice (hook and note). Never adapt a real client. "After" is better, not perfect, and never a promise.
 
 ## Mixing
-One format leads; one or two small blocks support it (a tree with a script, an iceberg with three uses). Two big pictures on one page fight each other. The depth rules in `depth.md` still apply to every format.
+**Single page:** one format leads; one or two small blocks support it (a tree with a script, an iceberg with three uses). Two *big* pictures on one page fight each other.
+
+**Combination page** (`mix`, example `combination.html`): 4 to 6 numbered panels, all small, a different picture in each, in the order the reader needs them. No panel is the star, so none fights. These fit in a half-width panel: `venn`, `cycle`, `hub`, `wheel` (up to 4), `pyramid`, `matrix`, `curve` (up to 4), line or bar `chart`, `letters`, `dd` table, `checks`. These need the full width: `spectrum`, `timeline` across, `steps`. The rest need their own page.
+
+The depth rules in `depth.md` apply to both.

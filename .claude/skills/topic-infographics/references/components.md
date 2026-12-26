@@ -8,6 +8,8 @@ Contents: Page frame · Colours · Icons · Shapes · Blocks · Layout recipes �
 
 `more-formats.html`: 1 product page · 2 which one first · 3 awareness day · 4 mind map right · 5 bubbles · 6 top down.
 
+`combination.html`: one topic, six panels, six different pictures.
+
 Also: `burnout.html` (problem page with a cycle) and `cash-flow-hindi.html` (Hindi, outside psychology, `--lang hi`).
 
 ## Page frame
@@ -81,6 +83,8 @@ Need another picture? Draw an inline `<svg>` with text at 14 px or more, or buil
 <!-- what to say -->     <div class="says fill"><div class="say p"><small>The moment</small><p>“The words”</p><em>Tip</em></div>…</div>
 <!-- big numbers -->     <div class="nums fill"><div class="card p"><b class="n">1 in 7</b><p>what it means</p><p class="src">Source, year</p></div>…</div>
 <!-- case story -->      <div class="story fill"><div class="card k big"><small>BEFORE</small><h3>..</h3>…</div><i></i><div class="card y big">…</div><i></i><div class="card g big">…</div></div>
+<!-- combination -->     <div class="mix"><div class="card wide pan"><h3><i>1</i>Heading</h3>…picture…<p class="last">One closing line.</p></div><div class="card k pan">…</div>…4–6</div>
+<!-- letters, acronym --><div class="letters"><div><i>S</i><span><b>Stop.</b> What it means</span></div>…3–6</div>   (goes across in a wide panel)
 <!-- section tab -->     <div class="card k tabbed"><span class="tab">THE PROBLEM</span>…</div>   (k, g or p)
 <!-- icon row -->        <div class="irow"><div><icon name="clock" size="38"></icon><b>Title</b><p>line</p></div>…3–5</div>
 <!-- feature tiles -->   <div class="tiles"><div><icon name="mail" size="32"></icon>Name</div>…5 or 10</div>
@@ -95,6 +99,7 @@ Need another picture? Draw an inline `<svg>` with text at 14 px or more, or buil
 ## Layout recipes (4x5)
 - **Talk or life topic:** hook → `g2 fill` (picture card | `col` with points and questions) → `g2` (where it helps | don't/say) → heading → `g4` uses → note.
 - **Problem or condition:** hook → `g2 fill` (cycle | signs) → `g3` (what keeps it going, helps, doesn't) → steps → note.
+- **Combination:** `mix` (wide panel | 2 | 2 | wide strip) → note. Shapes in a half panel: about 432×230; cycle with `"node_w":148,"node_h":60,"center_r":46`, four items; pyramid up to four levels; spectrum wide 900×142. Text on a mixed page: 220–320 words.
 - **Model:** big shape full width → `g4` one card per part → `join` how to use it → limits note.
 - **Comparison:** `vsrow fill` → `join` → note.
 - **Plan:** 3 `phase` → `g2` (rhythm | formula) → bar.
