@@ -9,7 +9,7 @@ Pricing plans and report entitlements: the rules, with no web or database code.
   * Pricing is OFF by default. While it is off, reports are generated exactly as before, free.
   * When it is on, each clinician's plan decides what they can use (FEATURES): Learn (the library;
     free for the first months), Practice (+ PDF downloads, booking page, appointments), BYOK Scale
-    (+ unlimited AI-Guided Case Taking with their own Anthropic key) and Scale (+ AI-Guided reports
+    (+ unlimited AI-Guided Case Taking with their own Gemini key) and Scale (+ AI-Guided reports
     every month, extra ones at Scale's price). Plans are prepaid by the month or the year.
   * A report needs a credit: Scale's monthly allowance or an extra (AI-Guided only), a per-report
     purchase of that type, or an admin grant. BYOK Scale's own-key reports use no credit and never
@@ -102,8 +102,9 @@ DEFAULT_CONFIG: dict = {
         "learn": _tier(1, "Learn", 59900, 499900, trial_days=90),
         "practice": _tier(2, "Practice", 99900, 599900, 999900),
         "byok_scale": _tier(3, "BYOK Scale", 199900, 1499900, 1999900, month_reports=2,
-                            instructions="Create a key at console.anthropic.com → API keys, then paste it here. "
-                                         "Your key is checked, stored encrypted and never shown again."),
+                            instructions="Create a Google Gemini key at aistudio.google.com → Get API key, then paste it here. "
+                                         "Make a separate key just for YourCounselor and set a monthly spend limit "
+                                         "on it. Your key is checked, stored encrypted and never shown again."),
         "scale": _tier(4, "Scale", 299900, 1999900, 2999900, guided_per_month=10, extra_price=12900),
         # One month at ₹599 (was ₹2,999), once per account: 2 AI-Guided reports and 10 Complete reels.
         # 10 reels, not 30: a Complete reel costs us about ₹5-10 (script + guide + edit) and a guided report
@@ -171,6 +172,11 @@ def _positive(problems: list, where: str, v, top: int) -> None:
 def _text(problems: list, where: str, v, limit: int, required: bool = True) -> None:
     if not isinstance(v, str) or (required and not v.strip()) or len(v) > limit:
         problems.append(f"{where}: {'required, ' if required else ''}at most {limit} characters")
+
+
+# The default before Gemini keys (26 Dec 2026). Settings saved with it get the new default text.
+OLD_BYOK_INSTRUCTIONS = ("Create a key at console.anthropic.com → API keys, then paste it here. Your key is checked, "
+                         "stored encrypted and never shown again.")
 
 
 def validate(cfg: dict) -> dict:
@@ -264,6 +270,8 @@ def validate(cfg: dict) -> dict:
                     if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= MAX_REPORTS:
                         problems.append(f"launch.{k}: a whole number from 0 to {MAX_REPORTS}")
             elif name == "byok_scale":
+                if merged["instructions"] == OLD_BYOK_INSTRUCTIONS:     # the old default, never an admin's own text
+                    merged["instructions"] = DEFAULT_CONFIG["plans"]["byok_scale"]["instructions"]
                 v = merged["month_reports"]
                 if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= MAX_REPORTS:
                     problems.append(f"byok_scale.month_reports: a whole number from 0 to {MAX_REPORTS}")

@@ -18,6 +18,7 @@ import 'package:your_counselor/core/billing/purchase.dart';
 import 'package:your_counselor/core/growth/reel_studio.dart';
 import 'package:your_counselor/core/providers.dart';
 import 'package:your_counselor/core/repositories.dart';
+import 'package:your_counselor/features/billing/own_key_screen.dart';
 import 'package:your_counselor/features/consult/consult_controller.dart';
 import 'package:your_counselor/main.dart';
 import 'package:your_counselor/router.dart';
@@ -516,7 +517,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      const key = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789-AbCd';
+      const key = 'AIzaabcdefghijklmnopqrstuvwxyz01234AbCd';
       await tester.enterText(find.byType(TextField), key);
       await tester.tap(find.text('Check and save'));
       await tester.pumpAndSettle();
@@ -528,6 +529,35 @@ void main() {
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
       expect(container.read(useOwnKeyProvider), isTrue);
+    });
+
+    testWidgets('a Gemini key is accepted, the safety tip shows, any other key is refused', (tester) async {
+      final repo = FakeBilling(
+        plansValue: plans,
+        statusValue: const BillingStatus(enabled: true, ownKey: OwnKeyStatus(available: true, included: true)),
+      );
+      await tester.pumpWidget(app(repo, '/pricing/own-key'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('own-key-tip')), findsOneWidget);
+      expect(find.textContaining('spend limit'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'sk-proj-${'z' * 50}');
+      await tester.tap(find.text('Check and save'));
+      await tester.pumpAndSettle();
+      expect(repo.savedKeys, isEmpty, reason: 'not a Gemini key');
+      expect(find.textContaining('starts with AIza'), findsOneWidget);
+      final gemini = 'AIza${'g' * 31}WxYz';
+      await tester.enterText(find.byType(TextField), gemini);
+      await tester.tap(find.text('Check and save'));
+      await tester.pumpAndSettle();
+      expect(repo.savedKeys, [gemini]);
+    });
+
+    test('own key shapes match the server', () {
+      expect(looksLikeOwnKey('AIza${'S' * 35}'), isTrue);
+      expect(looksLikeOwnKey('sk-ant-api03-${'x' * 40}'), isFalse, reason: 'Gemini keys only');
+      for (final bad in ['', 'AIza', 'sk-ant-', 'AIza${'S' * 20} ${'S' * 14}', 'sk-${'x' * 50}']) {
+        expect(looksLikeOwnKey(bad), isFalse, reason: bad);
+      }
     });
 
     testWidgets('own key without BYOK Scale: the screen says which plan includes it', (tester) async {
@@ -567,7 +597,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text("Your Anthropic key couldn't be used"), findsOneWidget);
+      expect(find.text("Your AI key couldn't be used"), findsOneWidget);
       expect(container.read(useOwnKeyProvider), isTrue, reason: 'still the clinician\'s own key until they decide');
       await tester.tap(find.text('Write without my key'));
       await tester.pumpAndSettle();

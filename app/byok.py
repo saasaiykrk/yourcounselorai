@@ -1,13 +1,15 @@
 """
-"Use my Anthropic API key" (BYOK): storing, checking and using a clinician's own key.
+"Use my own AI key" (BYOK Scale): storing, checking and using a clinician's own Google Gemini API key
+(owner, 26 Dec 2026: Gemini keys only). With it the counsellor's AI-Guided reports and all their Growth Studio AI
+work (scripts, guides, the reel editor) run on their own key, never ours.
 
   * The key is encrypted with AES-256-GCM before it is stored. The encryption key comes from
     Secret Manager (BYOK_ENCRYPTION_KEY, 32 bytes, base64) and is versioned so it can be rotated;
     the clinician's id is bound in as associated data, so a stored key cannot be moved to
     another account.
   * No endpoint ever returns the key: only its last 4 characters and whether it works.
-  * The key is checked with a cheap call (reading the pinned model's details: no tokens used)
-    before it is saved, and the report call uses the same pinned model as the platform.
+  * The key is checked with a cheap call (reading the model's details: no tokens used) before it is
+    saved. It writes with the approved Gemini model only (app/ai_models.py, CLAUDE.md rule 3).
   * If the clinician's key fails, the error says why; the platform key is never used instead.
 """
 from __future__ import annotations
@@ -16,18 +18,22 @@ import base64
 import os
 from dataclasses import dataclass
 
-KEY_PREFIX = "sk-ant-"
+GEMINI_PREFIX = "AIza"          # Google AI Studio (Gemini API) keys
+ANTHROPIC_PREFIX = "sk-ant-"    # recognised only to say clearly that it is not taken
 
 
 class ByokError(Exception):
     """code: invalid_key · no_access · rate_limited · insufficient_balance · provider_error · not_configured"""
     MESSAGES = {
-        "invalid_key": "Anthropic did not accept this API key. Check it, or create a new key at console.anthropic.com.",
-        "no_access": "This API key cannot use the model the app needs. Check the key's workspace and permissions.",
-        "rate_limited": "Your Anthropic account is at its rate limit. Wait a minute and try again.",
-        "insufficient_balance": "Your Anthropic account has too little credit. Add credit at console.anthropic.com, then try again.",
-        "provider_error": "Anthropic is not responding right now. Try again in a few minutes.",
-        "not_configured": "Your own API key is not set up. Add it under Pricing → Use My Anthropic API Key.",
+        "invalid_key": "Google did not accept this Gemini API key. Check it, or create a new key at "
+                       "aistudio.google.com.",
+        "no_access": "Google says this Gemini API key cannot use the model the app needs. Check the key's project "
+                     "and permissions.",
+        "rate_limited": "Google says your Gemini key is at its rate limit or quota. Wait a minute and try again.",
+        "insufficient_balance": "Your Gemini key's Google project has no billing or credit set up. Add it at "
+                                "aistudio.google.com, then try again.",
+        "provider_error": "Google is not responding right now. Try again in a few minutes.",
+        "not_configured": "Your own Gemini key is not set up. Add it under Pricing → Use my own AI key.",
     }
 
     def __init__(self, code: str):
@@ -81,34 +87,59 @@ def _key(b64: str) -> bytes:
     return raw
 
 
-def looks_like_key(api_key: str) -> bool:
+def provider_of(api_key: str) -> str | None:
+    """'gemini' or 'anthropic' from the key's own shape, or None if it is neither. Only Gemini keys are taken."""
     k = (api_key or "").strip()
-    return k.startswith(KEY_PREFIX) and 40 <= len(k) <= 300 and k.isascii() and " " not in k
+    if not (k.isascii() and " " not in k):
+        return None
+    if k.startswith(ANTHROPIC_PREFIX) and 40 <= len(k) <= 300:
+        return "anthropic"
+    if k.startswith(GEMINI_PREFIX) and 30 <= len(k) <= 100:
+        return "gemini"
+    return None
 
 
-def map_error(exc: Exception) -> ByokError:
-    """An Anthropic SDK exception → the clinician-facing reason. Never includes the key."""
-    import anthropic
+def looks_like_key(api_key: str) -> bool:
+    return provider_of(api_key) == "gemini"
+
+
+def model_for(api_key: str = "", claude_model: str = "") -> str:
+    """The approved Gemini model every own key writes with."""
+    from . import ai_models
+    return next(m["id"] for m in ai_models.APPROVED if m["provider"] == "gemini")
+
+
+def map_error(exc: Exception, provider: str = "gemini") -> ByokError:
+    """A failure of the clinician's key → the clinician-facing reason. Never includes the key."""
     if isinstance(exc, ByokError):
         return exc
-    if isinstance(exc, anthropic.AuthenticationError):
+    # app.gemini_client.GeminiError, matched by name so this module needs only the standard library.
+    if not (type(exc).__name__ == "GeminiError" and isinstance(getattr(exc, "status", None), int)):
+        return ByokError("provider_error")            # a timeout or dropped connection on the way to Google
+    reason, status = str(exc).lower(), exc.status
+    if "billing" in reason or "prepay" in reason or "credit" in reason or status == 402:
+        return ByokError("insufficient_balance")
+    if "api key" in reason and ("not valid" in reason or "invalid" in reason or "expired" in reason):
         return ByokError("invalid_key")
-    if isinstance(exc, (anthropic.PermissionDeniedError, anthropic.NotFoundError)):
+    if status in (400, 401):
+        return ByokError("invalid_key")
+    if status in (403, 404):
         return ByokError("no_access")
-    if isinstance(exc, anthropic.RateLimitError):
+    if status == 429:
         return ByokError("rate_limited")
-    if isinstance(exc, anthropic.BadRequestError) and "credit balance" in str(getattr(exc, "message", "")).lower():
-        return ByokError("insufficient_balance")
-    if isinstance(exc, anthropic.APIStatusError) and exc.status_code == 402:
-        return ByokError("insufficient_balance")
     return ByokError("provider_error")
 
 
-def check_key(api_key: str, model: str) -> None:
-    """Raises ByokError if Anthropic does not accept the key for the pinned model. No tokens are used."""
-    import anthropic
-    client = anthropic.Anthropic(api_key=api_key, max_retries=1, timeout=20)
+def _gemini_client(api_key: str, model: str):
+    from .gemini_client import GeminiClient
+    return GeminiClient(api_key, model)
+
+
+def check_key(api_key: str, claude_model: str = "") -> None:
+    """Raises ByokError unless Google accepts the key for the approved Gemini model. No tokens are used."""
+    if not looks_like_key(api_key):
+        raise ByokError("invalid_key")
     try:
-        client.models.retrieve(model)
+        _gemini_client(api_key, model_for()).check()
     except Exception as e:  # noqa: BLE001 - every failure maps to a reason; the key is never logged
         raise map_error(e) from None

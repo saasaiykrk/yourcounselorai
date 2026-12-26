@@ -47,8 +47,8 @@ const kPrivacyDoc = InfoDoc(
     InfoSection('The AI and other services', [
       'The de-identified case text is sent to one AI provider to write the reply: Anthropic (the Claude '
           'model) or Google (the Gemini model). Our administrators choose which one from an approved list. '
-          'Both process the text outside India. If you add your own Anthropic key, your reports go to '
-          'Anthropic under your own account.',
+          'Both process the text outside India. If you add your own Google Gemini key, your '
+          'reports and Growth Studio AI work go to Google under your own account.',
       'For diagnostic codes, short search terms (such as a condition name) are sent to the World Health '
           "Organization's ICD-11 service. Case text is not sent.",
       'Every reply passes an automatic safety check before it reaches you.',

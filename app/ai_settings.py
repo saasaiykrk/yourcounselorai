@@ -204,15 +204,27 @@ def looks_like_key(provider: str, api_key: str) -> bool:
     return k.startswith("sk-ant-") if provider == "anthropic" else not k.startswith("sk-ant-")
 
 
+def _check_anthropic_key(api_key: str, model: str) -> None:
+    """The admin's Anthropic key: reading the model's details (no tokens used). Never logs the key."""
+    import anthropic
+    try:
+        anthropic.Anthropic(api_key=api_key, max_retries=1, timeout=20).models.retrieve(model)
+    except anthropic.AuthenticationError:
+        raise AiSettingsError("key_rejected", "Anthropic did not accept this API key. Check it, or create a new key "
+                                              "at console.anthropic.com.") from None
+    except (anthropic.PermissionDeniedError, anthropic.NotFoundError):
+        raise AiSettingsError("key_rejected", "This API key cannot use the model the app needs. Check the key's "
+                                              "workspace and permissions.") from None
+    except Exception:  # noqa: BLE001 - rate limit or outage; the key is never logged
+        raise AiSettingsError("provider_error", "Anthropic is not responding right now. Try again in a few minutes.",
+                              503) from None
+
+
 def check_key(provider: str, api_key: str, transport=None) -> None:
     """Raises AiSettingsError if the provider does not accept the key. No tokens are used."""
     model = next((m["id"] for m in ai_models.APPROVED if m["provider"] == provider), None)
     if provider == "anthropic":
-        from . import byok
-        try:
-            byok.check_key(api_key, model)
-        except byok.ByokError as e:
-            raise AiSettingsError("key_rejected", e.message.replace("Your Anthropic", "The Anthropic")) from None
+        _check_anthropic_key(api_key, model)
         return
     from .gemini_client import GeminiClient, GeminiError
     try:

@@ -19,6 +19,8 @@ IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def cost_inr(model: str | None, input_tokens: int, output_tokens: int) -> float:
+    if str(model or "").startswith("own:"):     # the counsellor's own key (BYOK Scale): they pay, not us
+        return 0.0
     pin, pout = PRICES.get(str(model or ""), DEFAULT_PRICE)
     return (input_tokens * pin + output_tokens * pout) / 1_000_000 * INR_PER_USD
 

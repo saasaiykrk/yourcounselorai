@@ -267,8 +267,8 @@ class CreditsCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               key.status == 'valid'
-                  ? 'Your Anthropic key (…${key.last4}) is connected.'
-                  : 'Your Anthropic key (…${key.last4}) needs attention.',
+                  ? 'Your AI key (…${key.last4}) is connected.'
+                  : 'Your AI key (…${key.last4}) needs attention.',
               style: AppText.smallMuted,
             ),
           ],
@@ -560,7 +560,7 @@ class CreditsStrip extends ConsumerWidget {
     final ownKey = reportType == 'guided' && ref.watch(useOwnKeyProvider) && s.ownKey.usable;
     final left = reportType == 'guided' ? s.guidedCredits : s.directCredits;
     final text = ownKey
-        ? 'Writing with your own Anthropic key (…${s.ownKey.last4})'
+        ? 'Writing with your own AI key (…${s.ownKey.last4})'
         : left == 0
         ? 'No ${reportType == 'guided' ? 'AI-Guided' : 'quick consult'} report credits left'
         : '$left ${reportType == 'guided' ? 'AI-Guided' : 'quick consult'} report credit${left == 1 ? '' : 's'} left';
@@ -595,7 +595,7 @@ class NoCreditScreen extends ConsumerWidget {
       OwnKeyFailed(:final message, :final retry) => StatusPage(
         icon: Icons.key_off_rounded,
         tone: Tone.check,
-        title: "Your Anthropic key couldn't be used",
+        title: "Your AI key couldn't be used",
         message: message,
         actions: [
           FilledButton(
@@ -644,7 +644,7 @@ class NoCreditScreen extends ConsumerWidget {
                 ref.read(useOwnKeyProvider.notifier).set(true);
                 context.go('/consult');
               },
-              child: const Text('Use my own Anthropic key'),
+              child: const Text('Use my own AI key'),
             ),
           TextButton(onPressed: () => context.go('/consult'), child: const Text('Back to my case')),
         ],

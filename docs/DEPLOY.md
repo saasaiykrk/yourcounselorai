@@ -175,7 +175,9 @@ How it is protected:
   captured for that order and amount. Webhooks are signed, and each event is applied once.
 - A report holds one credit while it is written. The credit is spent only if the report is delivered; a
   held-back or failed report gives it back. A retried request is never charged twice.
-- Clinicians' own Anthropic keys are checked with Anthropic, encrypted (AES-256-GCM), never returned (only
+- Clinicians' own keys (Gemini keys only, owner 26 Dec 2026) do all their AI work on BYOK Scale: AI-Guided
+  reports, scripts, guides and the reel editor's plan, never our key instead. They are checked with Google,
+  written with the approved Gemini model only, encrypted (AES-256-GCM), never returned (only
   the last 4 characters), never logged, and never replaced by the platform key when they fail.
 - **Never change or lose `byok-encryption-key`:** saved own keys can't be read without it. To rotate, store the
   old value as `BYOK_ENCRYPTION_KEY_PREVIOUS`, the new one as `BYOK_ENCRYPTION_KEY`, and raise
@@ -533,7 +535,7 @@ which is which, add a CHANGELOG entry, and only then switch.
      --update-env-vars MODEL_PROVIDER=gemini,GEMINI_MODEL=<model name> --update-secrets GEMINI_API_KEY=gemini-api-key:latest
    ```
    To go back: `--update-env-vars MODEL_PROVIDER=anthropic`. `/healthz` shows `"model_provider"` and the model.
-   Clinicians' own keys ("use my own key") stay Anthropic keys either way.
+   Clinicians' own keys ("use my own key") are their own Gemini keys either way.
 
 ## Gemini without a key (Vertex AI, recommended)
 

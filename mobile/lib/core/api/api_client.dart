@@ -551,7 +551,7 @@ ApiException mapStatus(int? status, Object? body) {
   if (status == 424 && error == 'byok_failed') {
     return OwnKeyFailed(
       code: detail['code'] as String? ?? 'provider_error',
-      message: message ?? 'Your Anthropic API key could not be used.',
+      message: message ?? 'Your own AI key could not be used.',
       retry: detail['retry'] == true,
     );
   }
