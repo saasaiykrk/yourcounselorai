@@ -6,15 +6,16 @@
 
 const PLAN = { learn: "Learn", practice: "Practice", launch: "Launch Trial", byok_scale: "BYOK Scale", scale: "Scale",
                scale_extra: "Scale · extra AI-Guided report", per_report: "Per report", manual: "Credits given by admin",
-               print: "Single print (education page)", growth_pack: "Growth Studio credits", reel_pack: "Complete reel (AI Reel Studio)",
+               print: "Single print (education page)", growth_pack: "Credits (packs of 50 and 100)", reel_pack: "Credits top-up (Scale and BYOK Scale)", daily: "Free credits of the day",
                sub_30: "Monthly · 30 reports (retired)", sub_50: "Monthly · 50 reports (retired)", byok: "Own API key (retired)" };
 const TIERS = ["launch", "learn", "practice", "byok_scale", "scale"];
 const CARDS = [...TIERS, "per_report", "print", "growth_pack", "reel_pack"];
 const UNLOCKS = { learn: "Full practice library",
                   practice: "Library · PDF downloads with your name · booking page · appointments",
-                  launch: "Everything in Practice for one month · the AI-Guided reports and Complete reels below · once per account",
+                  launch: "Everything in Practice for one month · the AI-Guided reports and credits below · once per account",
                   byok_scale: "Everything in Practice · unlimited AI-Guided Case Taking with their own AI key",
-                  scale: "Everything in Practice · AI-Guided reports every month · extra ones at the price below · Growth Studio: every day 1 script, 1 extra guide PDF and 1 AI reel edit" };
+                  scale: "Everything in Practice · AI-Guided reports every month · extra ones at the price below · free credits every day (below)" };
+const COSTS = "What each action uses is fixed: an AI script, a free-guide PDF, a remake or Write these with AI 1 credit; an AI video edit 2 credits a minute of the uploaded video. A failed one is given back.";
 const PERIOD = { month: "monthly", year: "yearly", trial: "free months", admin: "given by admin", allowance: "this month's reports" };
 const STATE = { active: ["Active", "ok"], scheduled: ["Starts later", "grey"], exhausted: ["Used up", "check"],
                 expired: ["Expired", "grey"], cancelled: ["Cancelled", "crisis"], none: ["No plan", "grey"] };
@@ -112,7 +113,7 @@ function needReason(input) {
 }
 
 function clearBilling() {
-  for (const id of ["pricing-body", "subs-list", "subs-detail", "pay-stats", "pay-by-plan", "pay-list", "byok-usage", "ext-list"]) {
+  for (const id of ["pricing-body", "subs-list", "subs-detail", "pay-stats", "pay-by-plan", "pay-credits", "pay-list", "byok-usage", "ext-list"]) {
     $(id).replaceChildren();
   }
   $("subs-detail").hidden = true;
@@ -230,16 +231,20 @@ function planCard(id, p, form) {
     extra = () => ({ price: toPaise(price.value), hours: Number(hours.value) });
   } else if (id === "reel_pack") {
     const price = moneyInput(p.price), credits = numberInput(p.credits, 1, 10000), days = numberInput(p.days, 1, 400);
-    body.push(el("div", { class: "form-grid" }, field("Price per Complete reel (₹)", price),
-      field("Reels per purchase", credits), field("Valid for (days)", days)),
-      el("p", { class: "muted small", text: "Bought from the app on any plan, as many as the counsellor wants in one payment (up to 50). Each Complete reel = one reel script with its free guide + one AI-edited reel (any video up to 3 minutes). A failed edit is given back. Scale's free daily script and Growth packs stay as they are. While plans are off, editing is free for everyone." }));
+    body.push(el("div", { class: "form-grid" }, field("Price of one top-up (₹)", price),
+      field("Credits in one top-up", credits), field("Valid for (days)", days)),
+      el("p", { class: "muted small", text: "Only for Scale and BYOK Scale: 1 to 5 top-ups in one payment. Example: 4 credits for ₹39, or 1 credit for ₹15. " + COSTS }));
     extra = () => ({ price: toPaise(price.value), credits: Number(credits.value), days: Number(days.value) });
   } else if (id === "growth_pack") {
-    const price = moneyInput(p.price), credits = numberInput(p.credits, 1, 10000), days = numberInput(p.days, 1, 400);
-    body.push(el("div", { class: "form-grid" }, field("Price (₹)", price), field("Credits in a pack", credits),
-      field("Valid for (days)", days)),
-      el("p", { class: "muted small", text: "Bought from Growth Studio in the app, on Practice, BYOK Scale and Scale (Learn has no Growth Studio). One credit = one new reel script with its free guide, or one AI remake; a failed one is given back. Daily pack (India time, no carry-over): Scale gets 1 script, 1 extra guide PDF (own script or a remake) and 1 AI reel edit a day; BYOK Scale writes scripts and guides on its own Gemini key (no credits, up to 30 a day) and gets 1 AI reel edit a day. While plans are off, Growth Studio is free for everyone." }));
-    extra = () => ({ price: toPaise(price.value), credits: Number(credits.value), days: Number(days.value) });
+    const price = moneyInput(p.price), p100 = moneyInput(p.price_100), others = moneyInput(p.price_others);
+    const credits = numberInput(p.credits, 1, 10000), days = numberInput(p.days, 1, 400);
+    body.push(el("div", { class: "form-grid" }, field("Credits in a pack", credits), field("Valid for (days)", days)),
+      el("div", { class: "form-grid" }, field("Scale and BYOK Scale: price of one pack (₹)", price),
+        field("Scale and BYOK Scale: price of two packs (₹)", p100)),
+      field("Learn, Practice, Launch Trial and no plan: price of one pack (₹)", others, "They buy whole packs only (1 to 10 in one payment)."),
+      el("p", { class: "muted small", text: COSTS + " While plans are off, Growth Studio is free for everyone." }));
+    extra = () => ({ price: toPaise(price.value), price_100: toPaise(p100.value), price_others: toPaise(others.value),
+                     credits: Number(credits.value), days: Number(days.value) });
   } else {
     const badge = el("input", { maxlength: "30", placeholder: "e.g. Launch offer (empty for none)" }); badge.value = p.badge;
     const sellM = check("Sell monthly", p.sell_month), sellY = check("Sell yearly", p.sell_year);
@@ -256,24 +261,29 @@ function planCard(id, p, form) {
       more.trial_days = () => Number(trial.value);
     } else if (id === "scale") {
       const n = numberInput(p.guided_per_month, 1, 10000), ex = moneyInput(p.extra_price);
+      const dc = numberInput(p.daily_credits ?? 4, 0, 100);
       body.push(el("div", { class: "form-grid" }, field("AI-Guided reports a month", n), field("Each extra report (₹)", ex)),
-        el("p", { class: "muted small", text: "A yearly plan gets this many every month (12 months). Unused reports don't carry over. Monthly or yearly, Scale also gets its daily pack (1 script, 1 extra guide PDF, 1 AI reel edit)." }));
+        field("Free credits a day", dc, "India time, used first, no carry-over."),
+        el("p", { class: "muted small", text: "A yearly plan gets this many reports every month (12 months). Unused reports don't carry over." }));
       more.guided_per_month = () => Number(n.value);
       more.extra_price = () => toPaise(ex.value);
+      more.daily_credits = () => Number(dc.value);
     } else if (id === "launch") {
-      const g = numberInput(p.guided_reports, 0, 10000), r = numberInput(p.reels, 0, 10000);
-      body.push(el("div", { class: "form-grid" }, field("AI-Guided reports included", g), field("Complete reels included", r)),
-        el("p", { class: "muted small", text: "Sold by the month only (switch off Sell yearly). Each counsellor can have it once; after that it is hidden for them. The reports and reels last for the month and end with it. Changes apply to new purchases only." }));
+      const g = numberInput(p.guided_reports, 0, 10000), r = numberInput(p.credits ?? 40, 0, 10000);
+      body.push(el("div", { class: "form-grid" }, field("AI-Guided reports included", g), field("Credits included", r)),
+        el("p", { class: "muted small", text: "Sold by the month only (switch off Sell yearly). Each counsellor can have it once; after that it is hidden for them. The reports and credits last for the month and end with it. Changes apply to new purchases only." }));
       more.guided_reports = () => Number(g.value);
-      more.reels = () => Number(r.value);
+      more.credits = () => Number(r.value);
     } else if (id === "byok_scale") {
       const instr = el("textarea", { maxlength: "1000", rows: "3" }); instr.value = p.instructions;
-      const mr = numberInput(p.month_reports ?? 2, 0, 10000);
-      body.push(field("AI-Guided reports a month, when bought monthly", mr, "Bought by the month, BYOK Scale gets these reports on the platform key. Monthly or yearly, its scripts and guides run on its own Gemini key (up to 30 a day) and it gets 1 AI reel edit a day. Changes apply to new purchases."),
+      const mr = numberInput(p.month_reports ?? 2, 0, 10000), dc = numberInput(p.daily_credits ?? 2, 0, 100);
+      body.push(field("AI-Guided reports a month, when bought monthly", mr, "Bought by the month, BYOK Scale gets these reports on the platform key. Monthly or yearly, its scripts and guides run on its own Gemini key (up to 30 a day). Changes apply to new purchases."),
+        field("Free credits a day, once their key is connected", dc, "India time, used first, no carry-over. For video edits, or scripts when the key is not connected."),
         field("Instructions shown to clinicians", instr),
         el("p", { class: "notice" }, icon("key"), el("span", { text: "Keys are checked with Anthropic, stored encrypted and never shown — not even here. A failed key never falls back to the platform key. Own-key reports use no credits." })));
       more.instructions = () => instr.value;
       more.month_reports = () => Number(mr.value);
+      more.daily_credits = () => Number(dc.value);
     }
     extra = () => ({ badge: badge.value.trim(), sell_month: sellM.box.checked, sell_year: sellY.box.checked,
                      price_month: toPaise(pm.value), was_month: toPaise(wm.value),
@@ -307,7 +317,9 @@ async function savePricing(form, errors, confirmDisable) {
   }
   money(config.plans.scale.extra_price, "Scale · extra report");
   money(config.plans.print.price, PLAN.print);
-  money(config.plans.growth_pack.price, PLAN.growth_pack);
+  money(config.plans.growth_pack.price, PLAN.growth_pack + " · one pack");
+  money(config.plans.growth_pack.price_100, PLAN.growth_pack + " · two packs");
+  money(config.plans.growth_pack.price_others, PLAN.growth_pack + " · other plans");
   if (config.plans.reel_pack) money(config.plans.reel_pack.price, PLAN.reel_pack);
   if (bad.length) { errors.replaceChildren(el("ul", {}, ...bad.map((b) => el("li", { text: b })))); return; }
   try {
@@ -412,8 +424,7 @@ function auditDetail(d) {
 function grantDialog(u, done) {
   const plan = el("select", {}, ...TIERS.map((t) => el("option", { value: t, text: PLAN[t] })),
     el("option", { value: "manual", text: "Report credits only (choose how many)" }),
-    el("option", { value: "growth_pack", text: "Growth Studio credits (choose how many)" }),
-    el("option", { value: "reel_pack", text: "Complete reels (choose how many)" }));
+    el("option", { value: "growth_pack", text: "Growth Studio credits (choose how many)" }));
   plan.value = "scale";
   const credits = el("input", { type: "number", min: "1", max: "10000", placeholder: "Only for report credits" });
   const days = el("input", { type: "number", min: "1", max: "400", placeholder: "Empty = a month" });
@@ -424,7 +435,7 @@ function grantDialog(u, done) {
            field("Reason", reason)],
     onSubmit: async () => {
       const r = needReason(reason);
-      if (["manual", "growth_pack", "reel_pack"].includes(plan.value) && !credits.value) throw new Error("Say how many credits to give.");
+      if (["manual", "growth_pack"].includes(plan.value) && !credits.value) throw new Error("Say how many credits to give.");
       await api("POST", "/v1/admin/billing/users/" + encodeURIComponent(u.id) + "/grant", {
         plan: plan.value, credits: credits.value ? Number(credits.value) : null, days: days.value ? Number(days.value) : null, reason: r });
       toast("Plan given");
@@ -435,14 +446,18 @@ function grantDialog(u, done) {
 function adjustDialog(u, done) {
   const delta = el("input", { type: "number", min: "-10000", max: "10000", step: "1", placeholder: "e.g. 5 or -2" });
   const reason = reasonInput("e.g. Report failed twice; goodwill");
+  const kind = el("select", {}, el("option", { value: "growth", text: "Growth Studio credits (scripts, guides, video edits)" }),
+    el("option", { value: "report", text: "Report credits" }));
   formDialog({ title: "Adjust credits · " + (u.full_name || u.email), ok: "Adjust",
-    body: [field("Credits to add (use a minus sign to remove)", delta), field("Reason", reason)],
+    body: [field("Which credits", kind), field("Credits to add (use a minus sign to remove)", delta), field("Reason", reason)],
     onSubmit: async () => {
       const r = needReason(reason);
       const n = Number(delta.value);
       if (!Number.isInteger(n) || n === 0) throw new Error("Enter a whole number other than 0.");
-      const res = await api("POST", "/v1/admin/billing/users/" + encodeURIComponent(u.id) + "/adjust", { delta: n, reason: r });
-      toast("Credits adjusted · " + res.balance.any + " general credits now");
+      const res = await api("POST", "/v1/admin/billing/users/" + encodeURIComponent(u.id) + "/adjust",
+                            { delta: n, kind: kind.value, reason: r });
+      toast(kind.value === "growth" ? "Credits adjusted · " + res.balance.growth + " Growth Studio credits now"
+                                    : "Credits adjusted · " + res.balance.any + " general credits now");
       done();
     } });
 }
@@ -486,6 +501,7 @@ async function loadPayments() {
       api("GET", "/v1/admin/payments" + query({ ...range, status: payStatus, plan: $("pay-plan").value, q: $("pay-q").value.trim() })),
       api("GET", "/v1/admin/byok/usage").catch(() => null)]);
     renderSummary(sum.by_plan);
+    renderCreditsUsed(sum.credits_used || []);
     renderPaymentList(list.payments);
     renderUsage(usage);
     loadExternal();
@@ -495,6 +511,14 @@ async function loadPayments() {
       $("pay-list").replaceChildren();
     }
   }
+}
+
+function renderCreditsUsed(rows) {
+  const spent = rows.reduce((s, r) => s + Number(r.credits), 0), free = rows.reduce((s, r) => s + Number(r.free_credits), 0);
+  put($("pay-credits"), table(["Action", "Times", "Credits used", "Of which free credits of the day", "Bought credits"],
+    [...rows.map((r) => [r.action, r.uses, r.credits, r.free_credits, Number(r.credits) - Number(r.free_credits)]),
+     ["All", rows.reduce((s, r) => s + Number(r.uses), 0), spent, free, spent - free]])
+    || el("p", { class: "muted small", text: "No credits used in this period." }));
 }
 
 function renderSummary(rows) {

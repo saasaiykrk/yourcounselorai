@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/growth/credits.dart';
 import '../../../core/growth/languages.dart';
 import '../../../core/growth/reels.dart';
 import '../../../core/growth/scripts.dart';
+import '../../../core/providers.dart';
 import 'reel_review_screen.dart';
 
 /// Record yourself reading an approved script. Live camera (front or back), the script scrolling in a panel you can
@@ -25,6 +27,13 @@ enum _Stage { loading, noScript, explain, denied, blocked, starting, ready, noCa
 
 class _TeleprompterScreenState extends ConsumerState<TeleprompterScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  /// Owner, 26 Dec 2026: never stops by length; shows what an AI edit of this much video would use.
+  String _editCost(Duration elapsed) {
+    final c = ref.watch(reelCreditsProvider).asData?.value;
+    if (c == null || !c.pricing) return '';
+    return ' · about ${creditsText(c.needed(elapsed.inMilliseconds / 1000))} to edit';
+  }
+
   late final String _text = prompterText(widget.script);
   PrompterController? _p;
   ReelRecorder? _rec;
@@ -632,7 +641,8 @@ class _TeleprompterScreenState extends ConsumerState<TeleprompterScreen>
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    '${p.phase == PrompterPhase.paused ? 'Paused' : 'REC'} ${formatDuration(p.elapsed)}',
+                                    '${p.phase == PrompterPhase.paused ? 'Paused' : 'REC'} ${formatDuration(p.elapsed)}'
+                                    '${_editCost(p.elapsed)}',
                                     key: const ValueKey('tp-timer'),
                                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                                   ),

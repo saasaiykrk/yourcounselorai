@@ -11,8 +11,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
 
-/// Growth Studio's credits on its home screen: Scale's daily pack (free script, extra guide PDF), BYOK Scale's own
-/// key, credits left, the pack to buy; on Learn, what Growth Studio needs. Hidden while plans are off.
+/// Growth Studio's credits on its home screen: today's free credits (Scale, BYOK Scale), credits left, what to buy,
+/// BYOK Scale's own key. Hidden while plans are off.
 class GrowthCreditsCard extends ConsumerWidget {
   const GrowthCreditsCard({super.key});
 
@@ -20,7 +20,6 @@ class GrowthCreditsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final credits = ref.watch(growthCreditsProvider).value;
     if (credits == null || !credits.pricing) return const SizedBox.shrink();
-    final offer = credits.offer;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: AppCard(
@@ -35,7 +34,7 @@ class GrowthCreditsCard extends ConsumerWidget {
                   color: credits.locked ? AppColors.muted : AppColors.royalPurple,
                 ),
                 const SizedBox(width: 8),
-                const Expanded(child: Text('Your scripts', style: AppText.label)),
+                const Expanded(child: Text('Your credits', style: AppText.label)),
               ],
             ),
             const SizedBox(height: 8),
@@ -43,35 +42,47 @@ class GrowthCreditsCard extends ConsumerWidget {
               const _Line(
                 key: ValueKey('growth-own-key'),
                 done: true,
-                text: 'Add your own Gemini key to start. Nothing AI runs until it is added.',
+                text:
+                    'Add your own Gemini key to start: scripts and guides run on it, and your 2 free credits a day '
+                    'start once it is connected.',
               )
             else if (credits.ownKey)
               _Line(
                 key: const ValueKey('growth-own-key'),
                 done: credits.ownKeyLeft == 0,
                 text: credits.ownKeyLeft == 0
-                    ? "On your own Gemini key: today's limit reached"
-                    : 'On your own Gemini key: ${credits.ownKeyLeft} more today, no credits used',
+                    ? "Scripts and guides on your own Gemini key: today's limit reached"
+                    : 'Scripts and guides on your own Gemini key: ${credits.ownKeyLeft} more today, no credits used',
               ),
             if (credits.daily)
               _Line(
                 key: const ValueKey('growth-daily'),
-                done: credits.dailyUsed,
-                text: credits.dailyUsed ? "Today's free script: used" : "Today's free script: ready",
+                done: credits.dailyLeft == 0,
+                text: 'Free credits today: ${credits.dailyLeft} of ${credits.dailyTotal} left',
               ),
-            if (credits.pdfDaily)
-              _Line(
-                key: const ValueKey('growth-pdf-daily'),
-                done: credits.pdfDailyUsed,
-                text: credits.pdfDailyUsed
-                    ? "Today's extra guide PDF: used"
-                    : "Today's extra guide PDF: ready (for your own script or a remake)",
-              ),
-            if (!credits.locked && !credits.ownKey)
+            if (!credits.locked)
               _Line(
                 key: const ValueKey('growth-left'),
                 done: credits.credits == 0,
-                text: 'Growth credits: ${credits.credits} left',
+                text: 'Credits you can use now: ${credits.credits}',
+              ),
+            if (credits.daily && credits.dailyLeft > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  dailyReminder(credits),
+                  key: const ValueKey('growth-daily-reminder'),
+                  style: AppText.caption,
+                ),
+              ),
+            if (!credits.locked && credits.credits > 0 && credits.credits <= 2 && credits.dailyLeft == 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Running low: ${creditsText(credits.credits)} left.',
+                  key: const ValueKey('growth-low'),
+                  style: AppText.caption,
+                ),
               ),
             if (credits.locked) Text(credits.message ?? '', style: AppText.caption),
             const SizedBox(height: 12),
@@ -81,18 +92,22 @@ class GrowthCreditsCard extends ConsumerWidget {
                 onPressed: () => context.push('/pricing'),
                 child: const Text('See plans'),
               )
-            else if (offer != null && !credits.ownKey)
-              OutlinedButton(
-                key: const ValueKey('growth-buy'),
-                onPressed: () => buyGrowthCredits(context, ref),
-                child: Text('Buy ${offer.credits} credits · ${formatMoney(offer.price, offer.currency)}'),
-              )
-            else if (credits.ownKey && !credits.ownKeyReady)
-              FilledButton(
-                key: const ValueKey('growth-add-key'),
-                onPressed: () => context.push('/pricing/own-key'),
-                child: const Text('Add my Gemini key'),
-              ),
+            else ...[
+              for (final o in credits.offers) ...[
+                OutlinedButton(
+                  key: ValueKey('growth-buy-${o.plan}-${o.quantity}'),
+                  onPressed: () => buyGrowthCredits(context, ref, o),
+                  child: Text(offerLabel(o)),
+                ),
+                const SizedBox(height: 6),
+              ],
+              if (credits.ownKey && !credits.ownKeyReady)
+                FilledButton(
+                  key: const ValueKey('growth-add-key'),
+                  onPressed: () => context.push('/pricing/own-key'),
+                  child: const Text('Add my Gemini key'),
+                ),
+            ],
             if (!credits.locked) ...[
               const SizedBox(height: 8),
               Text(
@@ -108,33 +123,43 @@ class GrowthCreditsCard extends ConsumerWidget {
   }
 }
 
-/// How credits are used, in small print under the buy button (owner, 26 Dec 2026): every path, for this plan, and
-/// that prices follow AI token costs.
+/// " · 1 credit" after a button's words, while credits are charged for it (not while plans are off, nor on BYOK
+/// Scale's own key).
+String costSuffix(GrowthCredits? c, int cost) =>
+    c == null || !c.pricing || (c.ownKey && c.ownKeyReady) ? '' : ' · ${creditsText(cost)}';
+
+/// "Buy 4 credits · ₹39", "Buy 100 credits · ₹849 · best value".
+String offerLabel(GrowthPackOffer o) =>
+    'Buy ${o.credits} credits · ${formatMoney(o.price, o.currency)}${o.best ? ' · best value' : ''}';
+
+/// The friendly nudge while today's free credits are unused (owner, 26 Dec 2026: positive, no push).
+String dailyReminder(GrowthCredits c) =>
+    'Your ${c.dailyTotal} free credits refresh every morning. Showing up daily is what grows an audience, so '
+    "today's credits are for today: ${creditsText(c.dailyLeft)} still waiting.";
+
+/// How credits are used, in small print under the buy buttons (owner, 26 Dec 2026), for this plan.
 String growthCreditsNote(GrowthCredits c) {
-  final valid = c.offer == null ? '' : ' Valid ${c.offer!.validity}.';
-  const reel =
-      '• AI reel edit (Reel Studio): today\'s free edit on Scale, else a reel credit (separate from Growth '
-      'credits).';
-  const prices =
-      'Everything here runs on AI, paid by tokens. If AI token costs change, credit prices may be reviewed or raised '
-      'at any time (for new purchases).';
+  final k = c.costs;
+  final valid = c.offer == null ? '' : ' Bought credits last ${c.offer!.validity}.';
+  final daily = c.daily || c.member ? "Free credits of the day are used first and don't carry over to tomorrow." : '';
+  const prices = 'Everything here runs on AI. If AI costs change, credit prices may be reviewed (for new purchases).';
+  final uses =
+      'What uses credits:\n'
+      '• AI script: ${creditsText(k.script)}. Its free guide PDF: ${creditsText(k.guide)}.\n'
+      '• A remake or a new version of a guide: ${creditsText(k.remake)}.\n'
+      '• Your own script: free to paste and record. "Write these with AI": ${creditsText(k.postTexts)}.\n'
+      '• AI video edit: ${creditsText(k.videoPerMinute)} a minute of your video (a 2:40 video = '
+      '${creditsText(videoCredits(160, perMinute: k.videoPerMinute))}). A failed edit gives every credit back.';
   if (c.ownKey) {
-    return 'How it works on BYOK Scale:\n'
-        '• AI scripts, remakes, "Write these with AI" and free guide PDFs run on your own Gemini key: no credits, up '
-        'to 30 a day. Nothing runs until your key is added. Google bills your key for its use.\n'
-        '• Your own script: free to paste and record.\n'
-        '$reel\n'
+    return 'On BYOK Scale, AI scripts, remakes, "Write these with AI" and free guide PDFs run on your own Gemini key: '
+        'no credits, up to 30 a day. Google bills your key for its use.\n'
+        '• AI video edit: ${creditsText(k.videoPerMinute)} a minute of your video, from your free credits or bought '
+        'ones.\n'
+        '$daily$valid\n'
         '$prices';
   }
-  return '1 credit = 1 AI script with its free guide PDF, or 1 AI remake.$valid\n'
-      'How credits are used:\n'
-      '• AI script: today\'s free script on Scale, else 1 credit. Its first free guide PDF is included.\n'
-      '• Your own script: free to paste and record. "Write these with AI" (caption, comment, reply): 1 credit.\n'
-      '• Free guide PDF for your own script, or a new version of a guide: today\'s extra guide PDF on Scale, else 1 '
-      'credit.\n'
-      '$reel\n'
-      'Example on Scale: paste your own script, make its free guide PDF and edit its reel, all on the same day: no '
-      'credits used.\n'
+  return '$uses\n'
+      '${[daily, valid.trim()].where((t) => t.isNotEmpty).join(' ')}\n'
       '$prices';
 }
 
@@ -161,17 +186,20 @@ class _Line extends StatelessWidget {
   );
 }
 
-/// Buys a Growth pack (Razorpay). True once the SERVER has confirmed the payment.
-Future<bool> buyGrowthCredits(BuildContext context, WidgetRef ref) async {
+/// Buys credits (Razorpay): [offer], or the first on sale; a top-up [times] times. True once the SERVER has
+/// confirmed the payment.
+Future<bool> buyGrowthCredits(BuildContext context, WidgetRef ref, [GrowthPackOffer? offer, int times = 1]) async {
+  final o = offer ?? ref.read(growthCreditsProvider).value?.offer;
   final flow = PurchaseFlow(ref.read(billingRepositoryProvider), ref.read(paymentGatewayProvider));
-  final outcome = await flow.buy(plan: 'growth_pack');
+  final outcome = await flow.buy(plan: o?.plan ?? 'growth_pack', quantity: (o?.quantity ?? 1) * times);
   ref.invalidate(growthCreditsProvider);
+  ref.invalidate(reelCreditsProvider);
   ref.invalidate(billingStatusProvider);
   if (!context.mounted) return outcome is PurchaseDone;
   final messenger = ScaffoldMessenger.of(context);
   switch (outcome) {
     case PurchaseDone():
-      messenger.showSnackBar(const SnackBar(content: Text('Payment received. Your Growth credits are ready.')));
+      messenger.showSnackBar(const SnackBar(content: Text('Payment received. Your credits are ready.')));
     case PurchaseCancelled():
       messenger.showSnackBar(const SnackBar(content: Text('Payment cancelled. Nothing was charged.')));
     case PurchasePending():
@@ -184,9 +212,52 @@ Future<bool> buyGrowthCredits(BuildContext context, WidgetRef ref) async {
   return outcome is PurchaseDone;
 }
 
+/// Before a remake (owner, 26 Dec 2026): "This uses 1 credit. You have 5 left." True to go ahead. Nothing is asked
+/// while plans are off, on BYOK Scale's own key, or when there are no credits (the buy sheet explains instead).
+Future<bool> confirmCredits(BuildContext context, WidgetRef ref, int cost, {String what = 'This'}) async {
+  final c = ref.read(growthCreditsProvider).value;
+  if (c == null || !c.pricing || (c.ownKey && c.ownKeyReady) || c.credits < cost) return true;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (d) => AlertDialog(
+      key: const ValueKey('credit-confirm'),
+      content: Text('$what uses ${creditsText(cost)}. You have ${c.credits} left.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Not now')),
+        FilledButton(
+          key: const ValueKey('credit-confirm-go'),
+          onPressed: () => Navigator.pop(d, true),
+          child: Text('Use ${creditsText(cost)}'),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
+/// After a charged action: refreshes the credits and shows "Used 1 credit · 5 left". Quiet while plans are off and
+/// on BYOK Scale's own key.
+Future<void> showCreditsUsed(BuildContext context, WidgetRef ref, int cost) async {
+  final messenger = ScaffoldMessenger.of(context); // the screen may close meanwhile (a new script opens)
+  final before = ref.read(growthCreditsProvider).value;
+  ref.invalidate(growthCreditsProvider);
+  ref.invalidate(reelCreditsProvider);
+  if (before == null || !before.pricing || (before.ownKey && before.ownKeyReady)) return;
+  final GrowthCredits now;
+  try {
+    now = await ref.read(growthCreditsProvider.future);
+  } catch (_) {
+    return;
+  }
+  if (now.credits >= before.credits) return;
+  messenger.showSnackBar(
+    SnackBar(key: const ValueKey('credits-used'), content: Text(now.usedNote(before.credits - now.credits))),
+  );
+}
+
 /// True when [e] is Growth Studio saying "nothing to pay with" (402): no free script left and no credits, or Learn.
 bool isGrowthPayment(Object e) =>
-    (e is PaymentRequired && e.plan == 'growth_pack') ||
+    (e is PaymentRequired && (e.reportType == 'growth' || e.plan == 'growth_pack' || e.plan == 'reel_pack')) ||
     (e is PlanRequired && (e.feature == 'growth' || e.feature == 'own_scripts'));
 
 /// Own scripts and downloading or sharing a recorded video (owner, 24 Dec 2026): Scale, BYOK Scale or any credits
@@ -219,11 +290,11 @@ Future<bool> askForGrowthCredits(BuildContext context, WidgetRef ref, Object e) 
     PlanRequired(:final message) => message,
     _ => '',
   };
-  final offer = locked
-      ? null
-      : (await ref.read(growthRepositoryProvider).credits().catchError((_) => const GrowthCredits())).offer;
+  final offers = locked
+      ? const <GrowthPackOffer>[]
+      : (await ref.read(growthRepositoryProvider).credits().catchError((_) => const GrowthCredits())).offers;
   if (!context.mounted) return false;
-  final buy = await showModalBottomSheet<bool>(
+  final buy = await showModalBottomSheet<GrowthPackOffer>(
     context: context,
     showDragHandle: true,
     builder: (sheet) => SafeArea(
@@ -238,31 +309,32 @@ Future<bool> askForGrowthCredits(BuildContext context, WidgetRef ref, Object e) 
                   ? 'Growth Studio is part of Scale'
                   : own
                   ? 'In Scale, or with credits'
-                  : 'Get more scripts',
+                  : 'Get more credits',
               style: AppText.sectionTitle,
             ),
             const SizedBox(height: 8),
             Text(message, style: AppText.body),
-            if (offer != null) ...[
+            if (offers.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(
-                '${offer.credits} credits for ${formatMoney(offer.price, offer.currency)}, valid ${offer.validity}. '
-                'One credit = one new script with its free guide, or one AI remake. A failed one is given back.',
+                'Bought credits last ${offers.first.validity}. A failed script, guide or video edit gives its credits '
+                'back.',
                 style: AppText.caption,
               ),
             ],
             const SizedBox(height: 16),
-            if (offer != null)
+            for (final o in offers) ...[
               FilledButton(
-                key: const ValueKey('growth-sheet-buy'),
-                onPressed: () => Navigator.pop(sheet, true),
-                child: Text('Buy ${offer.credits} credits · ${formatMoney(offer.price, offer.currency)}'),
+                key: ValueKey('growth-sheet-buy-${o.plan}-${o.quantity}'),
+                onPressed: () => Navigator.pop(sheet, o),
+                child: Text(offerLabel(o)),
               ),
-            if (offer != null) const SizedBox(height: 8),
+              const SizedBox(height: 8),
+            ],
             OutlinedButton(
               key: const ValueKey('growth-sheet-plans'),
               onPressed: () {
-                Navigator.pop(sheet, false);
+                Navigator.pop(sheet);
                 context.push('/pricing');
               },
               child: const Text('See plans'),
@@ -272,6 +344,6 @@ Future<bool> askForGrowthCredits(BuildContext context, WidgetRef ref, Object e) 
       ),
     ),
   );
-  if (buy != true || !context.mounted) return false;
-  return buyGrowthCredits(context, ref);
+  if (buy == null || !context.mounted) return false;
+  return buyGrowthCredits(context, ref, buy);
 }

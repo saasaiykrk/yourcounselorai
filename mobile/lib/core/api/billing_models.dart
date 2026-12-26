@@ -493,7 +493,12 @@ class LedgerEntry {
   final String? reason;
   final DateTime? createdAt;
 
+  /// Growth Studio credits (scripts, guides, video edits) rather than report credits.
+  bool get growth => reportType == 'growth';
+
   String get label => switch (kind) {
+    'consume' when growth => 'Used: ${reason ?? 'Growth Studio'}',
+    'release' when growth => 'Given back (not delivered)',
     'grant' => 'Credits added',
     'reserve' => 'Held while a report was written',
     'consume' => 'Used for a report',

@@ -45,7 +45,7 @@ def view(row: dict) -> dict:
 
 
 OWN_LOCKED = ("Pasting your own script and downloading your recorded videos are in Scale and BYOK Scale, or open "
-              "while you have credits. Buy a pack or choose a plan to use them.")
+              "while you have credits. Buy credits or choose a plan to use them.")
 
 
 def install(app, store, ai, brand_kit_required, credits=None):

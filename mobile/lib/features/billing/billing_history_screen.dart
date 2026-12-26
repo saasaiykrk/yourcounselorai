@@ -34,7 +34,9 @@ String _planName(String plan, String? type, String? period) {
     'scale' => 'Scale$per',
     'scale_extra' => 'Extra AI-Guided report',
     'print' => 'Single print',
-    'growth_pack' => 'Growth Studio credits',
+    'growth_pack' => 'Credits',
+    'reel_pack' => 'Credits top-up',
+    'daily' => 'Free credits of the day',
     'sub_30' => 'Monthly · 30 reports',
     'sub_50' => 'Monthly · 50 reports',
     'byok' => 'Own-key access fee',
@@ -99,7 +101,10 @@ class BillingHistoryScreen extends ConsumerWidget {
                             subtitle: Text(
                               [
                                 _when(l.createdAt),
-                                if (l.reportType != null) reportTypeLabel(l.reportType),
+                                if (l.growth)
+                                  'Growth Studio'
+                                else if (l.reportType != null)
+                                  reportTypeLabel(l.reportType),
                                 if (l.kind == 'adjust' && l.reason != null) l.reason!,
                               ].join(' · '),
                             ),

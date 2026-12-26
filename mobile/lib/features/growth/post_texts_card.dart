@@ -39,7 +39,7 @@ class _PostTextsCardState extends ConsumerState<PostTextsCard> {
   }
 
   String _errorText(Object e) => switch (e) {
-    _ when isGrowthPayment(e) => 'No Growth credits left for the AI text. Nothing was charged.',
+    _ when isGrowthPayment(e) => 'No credits left for the AI text. Nothing was charged.',
     IdentifiersDetected() => 'This looks like it has client details (a name, number or similar). Remove them.',
     BillingRefused(:final message) => message,
     NetworkProblem() => "Couldn't reach YourCounselor. Check your connection and try again.",
@@ -56,8 +56,8 @@ class _PostTextsCardState extends ConsumerState<PostTextsCard> {
       final s = widget.script;
       final words = [for (final b in s.beats) '${b['spoken'] ?? ''}'.trim()].where((t) => t.isNotEmpty).join('\n\n');
       final out = await ref.read(growthRepositoryProvider).suggestOwnPost(title: s.title, text: words);
-      ref.invalidate(growthCreditsProvider);
       if (!mounted) return;
+      showCreditsUsed(context, ref, 1);
       setState(() {
         _caption.text = out.caption;
         _pinned.text = out.pinnedComment;
@@ -132,7 +132,7 @@ class _PostTextsCardState extends ConsumerState<PostTextsCard> {
           key: const ValueKey('pt-ai'),
           icon: const Icon(Icons.auto_awesome_rounded, size: 18),
           onPressed: _busy == null ? _suggest : null,
-          label: const Text('Or write these with AI (1 credit, optional)'),
+          label: Text('Or write these with AI${costSuffix(ref.watch(growthCreditsProvider).value, 1)} (optional)'),
         ),
         if (_busy != null) const LinearProgressIndicator(),
         if (_done != null) Text(_done!, key: const ValueKey('pt-done'), style: AppText.caption),

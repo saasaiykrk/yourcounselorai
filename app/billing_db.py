@@ -714,10 +714,21 @@ def growth_daily_used(cid) -> bool:
 
 
 def ledger(cid, limit: int = 100) -> list[dict]:
+    """The clinician's credit history, newest first. A "consume" row shows what was used and for what (its held
+    rows carry the amount and the reason); "release" rows likewise say what was given back."""
     with _conn() as c:
-        return c.execute("""select id, entitlement_id, kind, amount, report_type, order_id, reason, created_at
-                            from credit_ledger where clinician_id=%s order by id desc limit %s""",
-                         (str(cid), limit)).fetchall()
+        return c.execute(
+            """select l.id, l.entitlement_id, l.kind,
+                      case when l.kind = 'consume' then coalesce(
+                        (select sum(r.amount) from credit_ledger r where r.clinician_id = l.clinician_id
+                           and r.request_key = l.request_key and r.kind = 'reserve'), l.amount)
+                      else l.amount end amount,
+                      coalesce(l.report_type, e.report_type) report_type, l.order_id,
+                      coalesce(l.reason, (select r.reason from credit_ledger r where r.clinician_id = l.clinician_id
+                         and r.request_key = l.request_key and r.kind = 'reserve' order by r.id limit 1)) reason,
+                      l.created_at
+               from credit_ledger l left join entitlements e on e.id = l.entitlement_id
+               where l.clinician_id=%s order by l.id desc limit %s""", (str(cid), limit)).fetchall()
 
 
 def orders(cid, limit: int = 100) -> list[dict]:
@@ -774,14 +785,17 @@ def admin_set_status(ent_id, active: bool, admin_id, reason: str) -> dict | None
         return dict(row)
 
 
-def admin_adjust(cid, delta: int, admin_id, reason: str) -> None:
-    """+n: a manual grant of n credits (no expiry). −n: removes n unused credits, soonest-expiring first."""
+def admin_adjust(cid, delta: int, admin_id, reason: str, kind: str = "report") -> None:
+    """+n: a manual grant of n credits (no expiry). −n: removes n unused credits, soonest-expiring first. `kind`
+    "report" (report credits) or "growth" (Growth Studio credits, today's free ones included)."""
+    growth = kind == "growth"
     with _conn() as c, c.transaction():
         _lock(c, cid)
         if delta > 0:
-            ent = c.execute("""insert into entitlements (clinician_id, plan, credits_total, note, created_by)
-                               values (%s,'manual',%s,%s,%s) returning id""",
-                            (str(cid), delta, reason, str(admin_id))).fetchone()
+            ent = c.execute("""insert into entitlements (clinician_id, plan, report_type, credits_total, note, created_by)
+                               values (%s,%s,%s,%s,%s,%s) returning id""",
+                            (str(cid), "growth_pack" if growth else "manual", "growth" if growth else None, delta,
+                             reason, str(admin_id))).fetchone()
             c.execute("""insert into credit_ledger (clinician_id, entitlement_id, kind, amount, actor_id, reason)
                          values (%s,%s,'adjust',%s,%s,%s)""", (str(cid), str(ent["id"]), delta, str(admin_id), reason))
         else:
@@ -791,7 +805,8 @@ def admin_adjust(cid, delta: int, admin_id, reason: str) -> None:
                    where clinician_id=%s and status='active' and starts_at <= now()
                      and (expires_at is null or expires_at > now())
                      and credits_used + credits_reserved < credits_total
-                   order by expires_at nulls last, created_at for update""", (str(cid),)).fetchall()
+                     and (coalesce(report_type, '') = 'growth') = %s and report_type is distinct from 'reel'
+                   order by expires_at nulls last, created_at for update""", (str(cid), growth)).fetchall()
             if sum(r["r"] for r in rows) < left:
                 raise NoCredit()
             for r in rows:
@@ -802,7 +817,7 @@ def admin_adjust(cid, delta: int, admin_id, reason: str) -> None:
                 c.execute("""insert into credit_ledger (clinician_id, entitlement_id, kind, amount, actor_id, reason)
                              values (%s,%s,'adjust',%s,%s,%s)""", (str(cid), str(r["id"]), -take, str(admin_id), reason))
                 left -= take
-        _audit(c, admin_id, "billing_adjust", cid, {"delta": delta, "reason": reason})
+        _audit(c, admin_id, "billing_adjust", cid, {"delta": delta, "kind": kind, "reason": reason})
 
 
 def record_refund(order_id, refund_id: str, amount: int, admin_id, revoke: bool, reason: str) -> None:
@@ -945,6 +960,23 @@ def revenue(since=None, until=None) -> dict:
                  and (%(until)s::timestamptz is null or created_at < %(until)s)
                group by plan, currency order by plan""", {"since": since, "until": until}).fetchall()
     return {"by_plan": rows}
+
+
+def credits_usage(since=None, until=None) -> list[dict]:
+    """Growth Studio credits spent, per action: how many times, credits in all, of which today's free ones.
+    Only delivered work counts (held credits given back for a failure are not spent). Counts only, no case text."""
+    with _conn() as c:
+        return c.execute(
+            """select coalesce(r.reason, 'Other') action, count(distinct r.request_key) uses,
+                      coalesce(sum(-r.amount), 0) credits,
+                      coalesce(sum(-r.amount) filter (where e.plan = 'daily'), 0) free_credits
+               from credit_ledger r join entitlements e on e.id = r.entitlement_id
+               where r.kind = 'reserve' and e.report_type = 'growth'
+                 and exists (select 1 from credit_ledger k where k.kind = 'consume' and k.clinician_id = r.clinician_id
+                               and k.request_key = r.request_key)
+                 and (%(since)s::timestamptz is null or r.created_at >= %(since)s)
+                 and (%(until)s::timestamptz is null or r.created_at < %(until)s)
+               group by 1 order by 3 desc""", {"since": since, "until": until}).fetchall()
 
 
 # --- BYOK ------------------------------------------------------------------------------

@@ -96,7 +96,7 @@ class PricingIn(BaseModel):
 
 
 class GrantIn(BaseModel):
-    plan: str = Field(pattern="^(learn|practice|launch|byok_scale|scale|manual|growth_pack|reel_pack)$")
+    plan: str = Field(pattern="^(learn|practice|launch|byok_scale|scale|manual|growth_pack)$")
     credits: int | None = Field(default=None, ge=1, le=billing.MAX_REPORTS)
     days: int | None = Field(default=None, ge=1, le=billing.MAX_DAYS)
     reason: str = Field(min_length=3, max_length=300)
@@ -104,6 +104,7 @@ class GrantIn(BaseModel):
 
 class AdjustIn(BaseModel):
     delta: int = Field(ge=-billing.MAX_REPORTS, le=billing.MAX_REPORTS)
+    kind: str = Field(default="report", pattern="^(report|growth)$")      # report credits, or Growth Studio credits
     reason: str = Field(min_length=3, max_length=300)
 
 
@@ -364,7 +365,7 @@ class BillingService:
             for q in (1, 2):
                 out.append({"plan": "growth_pack", "quantity": q, "max_quantity": billing.MAX_BLOCKS,
                             "credits": g["credits"] * q, "price": billing.block_price(cfg, q, False),
-                            "days": g["days"], "currency": cur, "name": g["name"], "best": q == 2})
+                            "days": g["days"], "currency": cur, "name": g["name"], "best": False})
         return out
 
     def growth_offer(self, c) -> dict | None:
@@ -572,7 +573,7 @@ PLAN_MESSAGES = {
     "guided_own_key": "Using your own AI key is part of BYOK Scale.",
     "growth": "Growth Studio is part of Scale (a free script every day). On Practice you can buy Growth credits.",
     "own_scripts": "Pasting your own script and downloading your recorded videos are in Scale and BYOK Scale, or "
-                   "open while you have credits. Buy a pack or choose a plan to use them.",
+                   "open while you have credits. Buy credits or choose a plan to use them.",
 }
 GROWTH_LOCKED = PLAN_MESSAGES["growth"]
 GROWTH_BUY = "Buy credits to write scripts, make free guides and edit videos."
@@ -1013,7 +1014,7 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
         if body.delta == 0:
             raise HTTPException(422, "delta must not be 0")
         try:
-            svc.store.admin_adjust(clinician_id, body.delta, a["id"], body.reason)
+            svc.store.admin_adjust(clinician_id, body.delta, a["id"], body.reason, body.kind)
         except billing.NoCredit:
             raise HTTPException(409, {"error": "not_enough_credits", "message": "They do not have that many unused credits."})
         return {"balance": svc.store.balance(clinician_id)}
@@ -1047,7 +1048,7 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
     @app.get("/v1/admin/payments/summary")
     def admin_payments_summary(since: datetime | None = None, until: datetime | None = None, a: dict = Depends(admin)):
         _need_store()
-        return svc.store.revenue(since, until)
+        return {**svc.store.revenue(since, until), "credits_used": svc.store.credits_usage(since, until)}
 
     @app.post("/v1/admin/payments/{order_id}/refund")
     def admin_refund(order_id: uuid.UUID, body: RefundIn, a: dict = Depends(admin)):

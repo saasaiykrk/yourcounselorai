@@ -76,8 +76,9 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
             personalLine: _line.text,
             lengthSeconds: _length.round(),
           );
-      ref.invalidate(growthCreditsProvider);
-      if (mounted) context.pushReplacement('/growth/scripts/${s.id}');
+      if (!mounted) return;
+      showCreditsUsed(context, ref, 1);
+      context.pushReplacement('/growth/scripts/${s.id}');
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -189,7 +190,11 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
           FilledButton(
             key: const ValueKey('script-write'),
             onPressed: _busy || languages.isEmpty ? null : () => _write(languages),
-            child: Text(_busy ? 'Writing… this can take a minute' : 'Write script'),
+            child: Text(
+              _busy
+                  ? 'Writing… this can take a minute'
+                  : 'Write script${costSuffix(ref.watch(growthCreditsProvider).value, 1)}',
+            ),
           ),
           if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
         ],
@@ -285,15 +290,21 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
     };
   }
 
-  Future<void> _act(Future<GrowthScript> Function() action, {bool replace = false}) async {
+  Future<void> _act(Future<GrowthScript> Function() action, {bool replace = false, int cost = 0}) async {
+    if (cost > 0 && !await confirmCredits(context, ref, cost, what: 'A remake')) return;
+    if (!mounted) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       final s = await action();
-      ref.invalidate(growthCreditsProvider);
       if (!mounted) return;
+      if (cost > 0) {
+        showCreditsUsed(context, ref, cost);
+      } else {
+        ref.invalidate(growthCreditsProvider);
+      }
       if (replace && s.id != widget.id) {
         context.pushReplacement('/growth/scripts/${s.id}');
         return;
@@ -408,6 +419,7 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
   @override
   Widget build(BuildContext context) {
     final s = _s;
+    final credits = ref.watch(growthCreditsProvider).value;
     if (s == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Reel script')),
@@ -509,8 +521,9 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
                         : () => _act(
                             () => ref.read(growthRepositoryProvider).regenerateScript(s.id, 'hooks'),
                             replace: true,
+                            cost: credits?.costs.remake ?? 1,
                           ),
-                    child: const Text('New hooks'),
+                    child: Text('New hooks${costSuffix(credits, credits?.costs.remake ?? 1)}'),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -522,8 +535,9 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
                         : () => _act(
                             () => ref.read(growthRepositoryProvider).regenerateScript(s.id, 'all'),
                             replace: true,
+                            cost: credits?.costs.remake ?? 1,
                           ),
-                    child: const Text('New script'),
+                    child: Text('New script${costSuffix(credits, credits?.costs.remake ?? 1)}'),
                   ),
                 ),
               ],

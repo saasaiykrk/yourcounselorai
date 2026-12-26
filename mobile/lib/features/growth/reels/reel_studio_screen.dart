@@ -17,8 +17,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/api/api_exceptions.dart';
-import '../../../core/api/billing_models.dart';
-import '../../../core/billing/purchase.dart';
+import '../../../core/growth/credits.dart';
 import '../../../core/growth/post_kit.dart';
 import '../../../core/growth/languages.dart';
 import '../../../core/growth/reel_studio.dart';
@@ -28,6 +27,7 @@ import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/surfaces.dart';
+import '../growth_credits_card.dart' show buyGrowthCredits, offerLabel;
 import 'reel_buy.dart';
 import '../share_message.dart';
 
@@ -132,7 +132,7 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
 
   bool get _long => _o.editList.trim().isNotEmpty; // an edit list is filled in
   int get _maxSeconds => ref.read(reelCreditsProvider).asData?.value.maxSeconds ?? reelMaxMinutes * 60;
-  int get _maxBytes => _maxSeconds > reelMaxMinutes * 60 ? reelMaxBytesLong : reelMaxBytes;
+  int get _maxBytes => ref.read(reelCreditsProvider).asData?.value.maxBytes ?? reelMaxBytes;
   int get _maxMinutes => _maxSeconds ~/ 60;
   bool get _tooBig => (_size ?? 0) > _maxBytes;
   final _editList = TextEditingController();
@@ -185,25 +185,27 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
     setState(() => _o = _o.copyWith(editList: t));
   }
 
-  Future<bool> _buy(int quantity) async {
-    final flow = PurchaseFlow(ref.read(billingRepositoryProvider), ref.read(paymentGatewayProvider));
-    final outcome = await flow.buy(plan: 'reel_pack', quantity: quantity);
-    ref.invalidate(reelCreditsProvider);
-    ref.invalidate(growthCreditsProvider);
-    if (!mounted) return outcome is PurchaseDone;
-    final msg = switch (outcome) {
-      PurchaseDone() => 'Payment received. Your Complete reels are ready.',
-      PurchaseCancelled() => 'Payment cancelled. Nothing was charged.',
-      PurchasePending() => "Your payment is still being confirmed. You won't be charged twice.",
-      PurchaseFailed(:final message) => message,
-    };
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-    return outcome is PurchaseDone;
+  Future<bool> _buy(GrowthPackOffer offer, int times) async {
+    final done = await buyGrowthCredits(context, ref, offer, times);
+    if (done && mounted) setState(() => _note = null);
+    return done;
   }
+
+  /// Credits this video needs (2 a minute; a 1-minute charge until the phone has read its length).
+  int get _needed => ref.read(reelCreditsProvider).asData?.value.needed(_seconds) ?? 2;
 
   Future<void> _make() async {
     final file = _file;
     if (file == null || !_noClient) return;
+    // Owner, 26 Dec 2026: never stopped by length; the credits are shown first, and if they are short, buy first.
+    final credits = ref.read(reelCreditsProvider).asData?.value;
+    if (credits != null && credits.pricing && credits.credits < _needed) {
+      setState(
+        () => _note =
+            'This video needs ${creditsText(_needed)}. You have ${credits.credits}. Buy credits below, then make it.',
+      );
+      return;
+    }
     setState(() {
       _busy = true;
       _note = null;
@@ -211,7 +213,12 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
     });
     String? createdId;
     try {
-      final created = await _repo.create(_o, contentType: reelContentType(file.name), size: await file.length());
+      final created = await _repo.create(
+        _o,
+        contentType: reelContentType(file.name),
+        size: await file.length(),
+        seconds: _seconds,
+      );
       createdId = created.id;
       try {
         await _repo.upload(created, file, onProgress: (p) => mounted ? setState(() => _upload = p) : null);
@@ -229,7 +236,7 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
       _watch();
     } on PaymentRequired {
       _discard(createdId);
-      if (mounted) setState(() => _note = 'You need a Complete reel credit to edit this video. Buy one below.');
+      if (mounted) setState(() => _note = 'This video needs more credits than you have. Buy credits below.');
       ref.invalidate(reelCreditsProvider);
     } on BillingRefused catch (e) {
       if (mounted) setState(() => _note = e.message);
@@ -314,8 +321,8 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
         const Text(
-          'Turn your video (up to 1 minute) into a professional reel: trimmed pauses, captions, icon scenes, '
-          'graphics and music, from your own words.',
+          'Turn your video into a professional reel: trimmed pauses, captions, icon scenes, graphics and music, from '
+          'your own words.',
           style: AppText.bodyMuted,
         ),
         const _Step(null, 'Your video'),
@@ -340,10 +347,25 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
                           ? 'Ready'
                           : _tooBig
                           ? '${reelSize(_size!)}: too large (maximum ${reelSize(_maxBytes)})'
-                          : '${reelSize(_size!)} · ready to send (up to ${reelMinutes(_maxMinutes)}, max ${reelSize(_maxBytes)})',
+                          : '${_seconds != null ? '${reelClock(_seconds!)} · ' : ''}${reelSize(_size!)} · ready to send '
+                                '(up to ${reelMinutes(_maxMinutes)}, max ${reelSize(_maxBytes)})',
                       key: const ValueKey('rs-size'),
                       style: AppText.caption.copyWith(color: _tooBig || _tooLong ? AppColors.crisis : null),
                     ),
+                    if (file != null && !_tooLong && !_tooBig && (credits?.pricing ?? false))
+                      Text(
+                        _seconds == null
+                            ? 'About ${creditsText(_needed)} a minute to edit'
+                            : 'Uses ${creditsText(_needed)} to edit · you have ${credits!.credits}',
+                        key: const ValueKey('rs-needed'),
+                        style: AppText.caption,
+                      ),
+                    if ((_seconds ?? 0) > reelShortsMinutes * 60 + 0.5 && !_tooLong)
+                      const Text(
+                        'Instagram Reels and YouTube Shorts allow up to 3 minutes. Longer videos suit YouTube.',
+                        key: ValueKey('rs-shorts-note'),
+                        style: AppText.caption,
+                      ),
                   ],
                 ),
               ),
@@ -741,7 +763,11 @@ class _ReelStudioScreenState extends ConsumerState<ReelStudioScreen> {
           key: const ValueKey('rs-make'),
           icon: const Icon(Icons.auto_awesome_rounded),
           onPressed: _busy || file == null || !_noClient || _tooBig || _tooLong || _format == null ? null : _make,
-          label: const Text('Make my reel'),
+          label: Text(
+            credits != null && credits.pricing && file != null
+                ? 'Make my reel · ${creditsText(_needed)}'
+                : 'Make my reel',
+          ),
         ),
         if (file != null && _format == null)
           const Padding(
@@ -1076,36 +1102,40 @@ class _CreditsBox extends StatelessWidget {
   const _CreditsBox({required this.credits, required this.onBuy});
 
   final ReelCredits credits;
-  final Future<bool> Function(int quantity) onBuy;
+  final Future<bool> Function(GrowthPackOffer offer, int times) onBuy;
 
   @override
   Widget build(BuildContext context) {
-    final offer = credits.offer;
+    final topUp = credits.offers.where((o) => o.topUp).firstOrNull;
+    final packs = credits.offers.where((o) => !o.topUp);
     return AppCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (credits.daily) ...[
             Text(
-              credits.dailyUsed
-                  ? "You've used today's free AI edit. A new one is ready tomorrow."
-                  : "Today's free AI edit is ready to use.",
+              'Free credits today: ${credits.dailyLeft} of ${credits.dailyTotal} left',
               key: const ValueKey('rs-daily'),
               style: AppText.label,
             ),
             const SizedBox(height: 4),
           ],
-          Text('Complete reels left: ${credits.credits}', key: const ValueKey('rs-credits'), style: AppText.label),
-          if (offer != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Each Complete reel = one script with its free guide + one AI-edited reel. '
-              '${formatMoney(offer.price, offer.currency)} each, valid ${offer.days} days. Prices follow AI '
-              'service costs and may change for new purchases (see Clinician Terms).',
-              style: AppText.caption,
+          Text('Credits you can use now: ${credits.credits}', key: const ValueKey('rs-credits'), style: AppText.label),
+          const SizedBox(height: 4),
+          Text(
+            'An AI edit uses ${creditsText(credits.perMinute)} a minute of your video (a 2:40 video = '
+            '${creditsText(credits.needed(160))}). A failed edit gives every credit back.'
+            '${credits.offer == null ? '' : ' Bought credits last ${credits.offer!.validity}.'}',
+            style: AppText.caption,
+          ),
+          if (topUp != null) ...[const SizedBox(height: 8), ReelBuyRow(offer: topUp, onBuy: (n) => onBuy(topUp, n))],
+          for (final o in packs) ...[
+            const SizedBox(height: 6),
+            OutlinedButton(
+              key: ValueKey('rs-buy-${o.plan}-${o.quantity}'),
+              onPressed: () => onBuy(o, 1),
+              child: Text(offerLabel(o)),
             ),
-            const SizedBox(height: 8),
-            ReelBuyRow(offer: offer, onBuy: onBuy),
           ],
         ],
       ),

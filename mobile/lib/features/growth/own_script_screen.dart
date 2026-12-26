@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exceptions.dart';
+import '../../core/growth/credits.dart';
+import '../../core/growth/reel_studio.dart' show ReelCredits, reelClock;
 import '../../core/growth/scripts.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
@@ -74,8 +76,8 @@ class _OwnScriptScreenState extends ConsumerState<OwnScriptScreen> {
     });
     try {
       final s = await ref.read(growthRepositoryProvider).suggestOwnPost(title: _title.text, text: _text.text);
-      ref.invalidate(growthCreditsProvider);
       if (!mounted) return;
+      showCreditsUsed(context, ref, 1);
       setState(() {
         _caption.text = s.caption;
         _keyword.text = s.keyword;
@@ -157,6 +159,15 @@ class _OwnScriptScreenState extends ConsumerState<OwnScriptScreen> {
         const SizedBox(height: 16),
         _box('title', _title, 'Title', max: 120),
         _box('text', _text, 'Your script', lines: 8, max: OwnScriptScreen.maxText, hint: 'Paste or type it here'),
+        if (_text.text.trim().isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              ownScriptEstimate(_text.text, ref.watch(reelCreditsProvider).asData?.value),
+              key: const ValueKey('own-estimate'),
+              style: AppText.caption,
+            ),
+          ),
         // Owner, 26 Dec 2026: the keyword stays in view; a free guide needs it.
         _box('keyword', _keyword, 'Keyword people comment, e.g. CALM (needed for a free guide)', max: 10),
         // Owner, 25 Dec 2026: two boxes to start; the post's texts wait here, filled by hand or with AI.
@@ -176,7 +187,7 @@ class _OwnScriptScreenState extends ConsumerState<OwnScriptScreen> {
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.auto_awesome_rounded, size: 18),
                 onPressed: _busy == null ? _suggest : null,
-                label: const Text('Write these with AI (1 credit)'),
+                label: Text('Write these with AI${costSuffix(ref.watch(growthCreditsProvider).value, 1)}'),
               ),
               const SizedBox(height: 12),
               _box('caption', _caption, 'Caption', lines: 3, max: 2200),
@@ -190,7 +201,7 @@ class _OwnScriptScreenState extends ConsumerState<OwnScriptScreen> {
           tone: Tone.neutral,
           text:
               'The Ethics Guard reads your words and shows tips; it never stops you. Client names, numbers or '
-              'details are never allowed. A free guide (PDF) is only for scripts written from a topic.',
+              'details are never allowed.',
         ),
         if (_error != null)
           Padding(
@@ -212,4 +223,14 @@ class _OwnScriptScreenState extends ConsumerState<OwnScriptScreen> {
       ],
     ),
   );
+}
+
+/// About how long the script takes to say (about 130 words a minute) and what an AI edit of that video would use.
+/// Owner, 26 Dec 2026: own scripts are never stopped by length.
+String ownScriptEstimate(String text, ReelCredits? credits) {
+  final words = text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+  final seconds = (words / 130 * 60).roundToDouble();
+  final time = 'About ${reelClock(seconds < 1 ? 1 : seconds)} to say';
+  if (credits == null || !credits.pricing) return '$time.';
+  return '$time · an AI edit of that video uses about ${creditsText(credits.needed(seconds))}.';
 }

@@ -21,6 +21,7 @@ import os
 import unittest
 from unittest import mock
 import uuid
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
@@ -629,6 +630,11 @@ class BillingApiTests(unittest.TestCase):
         history = [r for r in billing_db.ledger(self.cid) if r["kind"] == "reserve"]
         self.assertEqual({r["reason"] for r in history},
                          {"An AI script", "A free-guide PDF", "A remake", "Writing these with AI"})
+        used = [r for r in billing_db.ledger(self.cid) if r["kind"] == "consume"]
+        self.assertEqual(sorted((r["reason"], r["amount"], r["report_type"]) for r in used),
+                         sorted((x, -1, "growth") for x in ("An AI script", "A free-guide PDF", "A remake",
+                                                            "Writing these with AI")),
+                         "the history says what each credit was used for")
         st = self.growth_status()
         self.assertEqual((st["daily_total"], st["credits"], st["locked"], st["member"]), (0, 46, False, False))
         self.assertEqual(st["costs"], {"script": 1, "remake": 1, "guide": 1, "post_texts": 1, "video_per_minute": 2})
@@ -805,6 +811,32 @@ class BillingApiTests(unittest.TestCase):
         r = self.client.post(f"/v1/admin/payments/{o['id']}/refund", json={"reason": "test"})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(self.balance()["guided"], 0)
+
+    def test_admin_adds_and_removes_growth_credits_and_sees_what_was_used(self):
+        self.configure({"enabled": True})
+        billing_db.admin_grant(self.cid, "scale", self.admin_id, "test", main.BILLING.config()[1], None, 30)
+        url = f"/v1/admin/billing/users/{self.cid}/adjust"
+        self.who = self.admin_id
+        if True:
+            r = self.client.post(url, json={"delta": 5, "kind": "growth", "reason": "goodwill"})
+            self.assertEqual((r.status_code, r.json()["balance"]["growth"]), (200, 5), r.text)
+            r = self.client.post(url, json={"delta": -2, "kind": "growth", "reason": "correction"})
+            self.assertEqual(r.json()["balance"]["growth"], 3)
+            self.assertEqual(self.client.post(url, json={"delta": -9, "kind": "growth", "reason": "too many"}).status_code, 409)
+            self.assertEqual(self.client.post(url, json={"delta": 1, "reason": "report"}).json()["balance"]["growth"], 3,
+                             "report credits stay separate")
+        self.who = self.cid
+        since = datetime.now(timezone.utc).isoformat()
+        self.settle(self.grow(), True)                         # 1 of today's free 4
+        f, key = self.reel(4)                                  # a 2-minute video: 3 free + 1 bought
+        main.BILLING.reel_settle(self.cid, key, f, True)
+        self.settle(self.grow(), False)                        # failed: not counted
+        self.who = self.admin_id
+        if True:
+            used = {r["action"]: r for r in self.client.get("/v1/admin/payments/summary",
+                                                                     params={"since": since}).json()["credits_used"]}
+        self.assertEqual((used["An AI script"]["uses"], used["An AI script"]["credits"]), (1, 1))
+        self.assertEqual((used["AI video edit"]["credits"], used["AI video edit"]["free_credits"]), (4, 3))
 
     def test_a_failed_script_gives_back_todays_free_credit(self):
         self.configure({"enabled": True})

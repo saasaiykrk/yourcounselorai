@@ -103,14 +103,18 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
     _ => 'Something went wrong. Please try again.',
   };
 
-  Future<void> _run(Future<GrowthHandout?> Function() f) async {
+  Future<void> _run(Future<GrowthHandout?> Function() f, {int cost = 0}) async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       final g = await f();
-      ref.invalidate(growthCreditsProvider);
+      if (mounted && cost > 0) {
+        showCreditsUsed(context, ref, cost);
+      } else {
+        ref.invalidate(growthCreditsProvider);
+      }
       if (mounted && g != null) {
         setState(() => _guide = g);
         ref.invalidate(scriptGuideProvider(widget.script.id)); // the Reel workspace's "PDF ready"
@@ -128,11 +132,18 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
     }
   }
 
-  Future<void> _make({bool remake = false}) => _run(
-    () => ref
-        .read(growthRepositoryProvider)
-        .handout(widget.script.id, remake: remake, type: _type, look: _look, angle: _angle, language: _language),
-  );
+  /// The first guide and each new version: 1 credit (owner, 26 Dec 2026); a new version asks first.
+  Future<void> _make({bool remake = false}) async {
+    final cost = ref.read(growthCreditsProvider).value?.costs.guide ?? 1;
+    if (remake && !await confirmCredits(context, ref, cost, what: 'A new version')) return;
+    if (!mounted) return;
+    await _run(
+      () => ref
+          .read(growthRepositoryProvider)
+          .handout(widget.script.id, remake: remake, type: _type, look: _look, angle: _angle, language: _language),
+      cost: cost,
+    );
+  }
 
   Future<void> _open() async {
     final g = _guide!;
@@ -234,6 +245,8 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
   @override
   Widget build(BuildContext context) {
     final g = _guide;
+    final credits = ref.watch(growthCreditsProvider).value;
+    final cost = costSuffix(credits, credits?.costs.guide ?? 1);
     return AppCard(
       key: const ValueKey('fg-card'),
       color: AppColors.lavender,
@@ -311,7 +324,7 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
               key: const ValueKey('fg-make'),
               icon: const Icon(Icons.auto_awesome_rounded, size: 18),
               onPressed: _busy ? null : _make,
-              label: const Text('Make my free guide'),
+              label: Text('Make my free guide$cost'),
             ),
           ] else ...[
             Text(g.title, key: const ValueKey('fg-title'), style: AppText.sectionTitle),
@@ -452,7 +465,10 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
               child: ExpansionTile(
                 key: const ValueKey('fg-remake-panel'),
                 tilePadding: EdgeInsets.zero,
-                title: const Text('Want a different version? (uses 1 credit)', style: AppText.small),
+                title: Text(
+                  cost.isEmpty ? 'Want a different version?' : 'Want a different version? (uses 1 credit)',
+                  style: AppText.small,
+                ),
                 children: [
                   ..._choices(),
                   const SizedBox(height: 10),
@@ -461,7 +477,7 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
                     child: OutlinedButton(
                       key: const ValueKey('fg-remake'),
                       onPressed: _busy ? null : () => _make(remake: true),
-                      child: const Text('Make a new version'),
+                      child: Text('Make a new version$cost'),
                     ),
                   ),
                 ],

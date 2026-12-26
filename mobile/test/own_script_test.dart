@@ -140,6 +140,10 @@ void main() {
       'Exams are close and sleep feels optional.\n\nIt is not: sleep is when memory sets.',
     );
     expect(find.byKey(const ValueKey('own-ai')), findsNothing, reason: 'post texts wait under one closed section');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('own-estimate')), findsOneWidget, reason: 'owner: an estimate, never a limit');
+    expect(tester.widget<Text>(find.byKey(const ValueKey('own-estimate'))).data, startsWith('About 0:0'));
+    await tester.ensureVisible(find.text('Add caption and comment reply (optional)'));
     await tester.tap(find.text('Add caption and comment reply (optional)'));
     await tester.pumpAndSettle();
     await _tap(tester, 'own-ai');
