@@ -9,6 +9,7 @@ import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../growth_credits_card.dart';
+import '../share_message.dart';
 import 'reel_studio_screen.dart';
 
 /// What the review screen hands back to the teleprompter.
@@ -164,6 +165,9 @@ class _ReelReviewScreenState extends ConsumerState<ReelReviewScreen> {
   Future<void> _share() async {
     if (!await ownFeaturesOpen(context, ref)) return;
     if (!mounted || (_unsaved && !await _save())) return;
+    if (!mounted) return;
+    final message = await askShareMessage(context, initial: shareCaption(widget.script), what: 'video');
+    if (message == null || !mounted) return;
     final v = _saved!;
     setState(() {
       _busy = true;
@@ -171,9 +175,7 @@ class _ReelReviewScreenState extends ConsumerState<ReelReviewScreen> {
     });
     try {
       await _player.pause();
-      final r = await ref
-          .read(reelSharerProvider)
-          .shareVideo(v.path, text: shareCaption(widget.script), subject: widget.script.title);
+      final r = await ref.read(reelSharerProvider).shareVideo(v.path, text: message, subject: widget.script.title);
       if (!mounted) return;
       setState(
         () => _note = switch (r) {

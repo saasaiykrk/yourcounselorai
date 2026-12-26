@@ -276,7 +276,29 @@ String prompterText(GrowthScript s) {
 /// The caption shared with the video (the post's caption, with the keyword).
 String shareCaption(GrowthScript s) {
   final c = s.captionText.trim();
-  return c.isNotEmpty ? c : 'Comment ${s.keyword} for my free guide.';
+  if (c.isNotEmpty) return c;
+  return s.keyword.trim().isEmpty ? '' : 'Comment ${s.keyword} for my free guide.'; // never "Comment  for…"
+}
+
+/// The message sent with a free guide's PDF: the script's keyword reply (owner, 26 Dec 2026), or a plain thank-you.
+/// Its link placeholders are filled: the guide is the attached PDF, the booking link comes from the Brand Kit.
+String guideShareMessage(GrowthScript? s, {String bookingUrl = ''}) {
+  final r = fillLinks('${s?.script['dm_reply'] ?? ''}', guide: 'attached', booking: bookingUrl);
+  return r.isNotEmpty ? r : 'Thank you for your comment. Here is the free guide.';
+}
+
+/// Fills {GUIDE_LINK} and {BOOKING_LINK} in a written reply. A sentence whose link is unknown is left out, so no
+/// "{BOOKING_LINK}" is ever sent.
+String fillLinks(String text, {String guide = '', String booking = ''}) {
+  var t = text.trim();
+  if (guide == 'attached') t = t.replaceAll(RegExp(r':?\s*\{GUIDE_LINK\}'), ' (attached)');
+  final links = {'GUIDE_LINK': guide == 'attached' ? '' : guide.trim(), 'BOOKING_LINK': booking.trim()};
+  for (final e in links.entries) {
+    if (e.value.isNotEmpty) t = t.replaceAll('{${e.key}}', e.value);
+  }
+  if (!t.contains(RegExp(r'\{[A-Z_]+\}'))) return t;
+  final sentences = t.split(RegExp(r'(?<=[.!?])\s+'));
+  return sentences.where((x) => !x.contains(RegExp(r'\{[A-Z_]+\}'))).join(' ').trim();
 }
 
 enum PrompterPhase { idle, countdown, recording, paused }

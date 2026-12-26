@@ -39,7 +39,13 @@ class GrowthCreditsCard extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 8),
-            if (credits.ownKey)
+            if (credits.ownKey && !credits.ownKeyReady)
+              const _Line(
+                key: ValueKey('growth-own-key'),
+                done: true,
+                text: 'Add your own Gemini key to start. Nothing AI runs until it is added.',
+              )
+            else if (credits.ownKey)
               _Line(
                 key: const ValueKey('growth-own-key'),
                 done: credits.ownKeyLeft == 0,
@@ -80,13 +86,19 @@ class GrowthCreditsCard extends ConsumerWidget {
                 key: const ValueKey('growth-buy'),
                 onPressed: () => buyGrowthCredits(context, ref),
                 child: Text('Buy ${offer.credits} credits · ${formatMoney(offer.price, offer.currency)}'),
+              )
+            else if (credits.ownKey && !credits.ownKeyReady)
+              FilledButton(
+                key: const ValueKey('growth-add-key'),
+                onPressed: () => context.push('/pricing/own-key'),
+                child: const Text('Add my Gemini key'),
               ),
-            if (!credits.locked && offer != null && !credits.ownKey) ...[
-              const SizedBox(height: 6),
+            if (!credits.locked) ...[
+              const SizedBox(height: 8),
               Text(
-                'One credit = one new script with its free guide, or one AI remake. Valid ${offer.validity}. '
-                'Prices follow AI service costs and may change for new purchases (see Clinician Terms).',
-                style: AppText.caption,
+                growthCreditsNote(credits),
+                key: const ValueKey('growth-how'),
+                style: AppText.caption.copyWith(fontSize: 11, height: 1.35),
               ),
             ],
           ],
@@ -94,6 +106,36 @@ class GrowthCreditsCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// How credits are used, in small print under the buy button (owner, 26 Dec 2026): every path, for this plan, and
+/// that prices follow AI token costs.
+String growthCreditsNote(GrowthCredits c) {
+  final valid = c.offer == null ? '' : ' Valid ${c.offer!.validity}.';
+  const reel =
+      '• AI reel edit (Reel Studio): today\'s free edit on Scale, else a reel credit (separate from Growth '
+      'credits).';
+  const prices =
+      'Everything here runs on AI, paid by tokens. If AI token costs change, credit prices may be reviewed or raised '
+      'at any time (for new purchases).';
+  if (c.ownKey) {
+    return 'How it works on BYOK Scale:\n'
+        '• AI scripts, remakes, "Write these with AI" and free guide PDFs run on your own Gemini key: no credits, up '
+        'to 30 a day. Nothing runs until your key is added. Google bills your key for its use.\n'
+        '• Your own script: free to paste and record.\n'
+        '$reel\n'
+        '$prices';
+  }
+  return '1 credit = 1 AI script with its free guide PDF, or 1 AI remake.$valid\n'
+      'How credits are used:\n'
+      '• AI script: today\'s free script on Scale, else 1 credit. Its first free guide PDF is included.\n'
+      '• Your own script: free to paste and record. "Write these with AI" (caption, comment, reply): 1 credit.\n'
+      '• Free guide PDF for your own script, or a new version of a guide: today\'s extra guide PDF on Scale, else 1 '
+      'credit.\n'
+      '$reel\n'
+      'Example on Scale: paste your own script, make its free guide PDF and edit its reel, all on the same day: no '
+      'credits used.\n'
+      '$prices';
 }
 
 class _Line extends StatelessWidget {

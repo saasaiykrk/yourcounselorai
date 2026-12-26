@@ -333,11 +333,19 @@ class BillingService:
         return {"plan": "reel_pack", "price": r["price"], "credits": r["credits"], "days": r["days"],
                 "currency": cfg["currency"], "name": r["name"]}
 
+    def _reel_daily_open(self, c: dict) -> bool:
+        """Today's free reel edit: Scale, or BYOK Scale once its own Gemini key is connected (owner, 26 Dec 2026:
+        BYOK gets nothing included until the key is connected)."""
+        f = self.features(c["id"])
+        if "reel_daily" not in f:
+            return False
+        return not self.growth_on_own_key(f) or self._own_key_ready(c["id"])
+
     def reel_status(self, c: dict) -> dict:
         _, cfg = self.config()
         if not (self.store_on() and cfg["enabled"]):
             return {"pricing": False, "credits": 0, "offer": None}
-        daily = "reel_daily" in self.features(c["id"])         # monthly Scale and BYOK Scale: one edit a day
+        daily = self._reel_daily_open(c)                       # monthly Scale and BYOK Scale: one edit a day
         try:
             used = daily and self.store.reel_daily_used(c["id"])
         except Exception as e:                                 # migration 032 not run yet: no daily edit
@@ -352,7 +360,7 @@ class BillingService:
         _, cfg = self.config()
         if not (self.store_on() and cfg["enabled"]):
             return "free"
-        if "reel_daily" in self.features(c["id"]):
+        if self._reel_daily_open(c):
             try:
                 if self.store.reel_daily_take(c["id"], request_key):
                     return "daily"
@@ -390,13 +398,22 @@ class BillingService:
             LOG.warning("daily guide PDF unavailable: %s", type(e).__name__)
             return None
 
+    def _own_key_ready(self, cid) -> bool:
+        """A working own Gemini key is saved (checked when saved; marked invalid when Google refuses it)."""
+        try:
+            cred = self.store.byok_get(cid)
+        except Exception as e:
+            LOG.warning("own key status unavailable: %s", type(e).__name__)
+            return False
+        return bool(cred and cred.get("status") == "valid")
+
     def growth_status(self, c: dict) -> dict:
         """What the Growth Studio screen shows: today's pack (script, guide PDF), credits left, the pack on sale."""
         _, cfg = self.config()
         if not (self.store_on() and cfg["enabled"]):
             return {"pricing": False, "locked": False, "daily": False, "daily_used": False, "credits": 0,
                     "offer": None, "message": None, "own": True, "pdf_daily": False, "pdf_daily_used": False,
-                    "own_key": False, "own_key_left": 0}
+                    "own_key": False, "own_key_left": 0, "own_key_ready": False}
         f = self.features(c["id"])
         daily = "growth_daily" in f
         own_key = self.growth_on_own_key(f)
@@ -409,8 +426,10 @@ class BillingService:
         used = daily and self.store.growth_daily_used(c["id"])
         pdf_used = self._guide_daily_used(c["id"]) if "pdf_daily" in f else None
         pdf_daily = pdf_used is not None
-        left = 0
+        left, key_ready = 0, False
         if own_key:
+            key_ready = self._own_key_ready(c["id"])
+        if own_key and key_ready:
             try:
                 left = max(0, billing.BYOK_DAILY_CAP - self.store.byok_day_count(c["id"]))
             except Exception as e:
@@ -418,6 +437,8 @@ class BillingService:
                 left = billing.BYOK_DAILY_CAP
         if locked:
             message = GROWTH_LOCKED
+        elif own_key and not key_ready:
+            message = BYOK_ADD_KEY
         elif own_key:
             message = (f"Scripts and free guides run on your own Gemini key, no credits used ({left} more today)."
                        if left else BYOK_CAP_REACHED)
@@ -429,7 +450,8 @@ class BillingService:
             message = ("You've used today's free script. " if daily else "") + GROWTH_BUY
         return {"pricing": True, "locked": locked, "daily": daily, "daily_used": used, "credits": credits,
                 "offer": offer, "message": message, "own": own, "pdf_daily": pdf_daily,
-                "pdf_daily_used": bool(pdf_used), "own_key": own_key, "own_key_left": left}
+                "pdf_daily_used": bool(pdf_used), "own_key": own_key, "own_key_left": left,
+                "own_key_ready": key_ready}
 
     def growth_authorize(self, c: dict, request_key: str, kind: str = "script") -> Funding:
         """Before an AI script or remake (kind "script"), or a free-guide PDF that isn't a script's first (kind
@@ -441,6 +463,9 @@ class BillingService:
             return Funding("free", "growth", request_key)
         f = self.features(c["id"])
         if self.growth_on_own_key(f):
+            # Owner, 26 Dec 2026: BYOK Scale gets no AI scripts or guides until its own key is connected.
+            if not self._own_key_ready(c["id"]):
+                raise HTTPException(409, {"error": "own_key_needed", "message": BYOK_ADD_KEY})
             try:
                 ok = self.store.byok_day_take(c["id"], request_key, billing.BYOK_DAILY_CAP)
             except Exception as e:                             # migration 033 not run yet: no cap to count
@@ -534,6 +559,8 @@ PLAN_MESSAGES = {
 }
 GROWTH_LOCKED = PLAN_MESSAGES["growth"]
 GROWTH_BUY = "Buy Growth credits to write more."
+BYOK_ADD_KEY = ("On BYOK Scale, scripts and free guides run on your own Gemini key. Add it under Pricing → Use my "
+                "own AI key to start.")
 BYOK_CAP_REACHED = ("That's today's limit on your own key (30 scripts and guides). It starts again at midnight, India "
                     "time.")
 

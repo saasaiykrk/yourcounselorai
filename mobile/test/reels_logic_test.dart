@@ -146,6 +146,35 @@ void main() {
     final text = teleprompterText(s);
     expect(text.split('\n\n'), [for (final b in s.beats) '${b['spoken']}'.trim()]);
     expect(shareCaption(s), s.captionText);
+    // An own script with no caption and no keyword: no broken "Comment  for my free guide."
+    final bare = GrowthScript.fromJson({
+      ...previewScriptJson('s9', 'OWN-000'),
+      'own': true,
+      'keyword': '',
+      'script': {
+        ...(previewScriptJson('s9', 'OWN-000')['script'] as Map),
+        'caption': <String, Object>{},
+        'dm_reply': '',
+      },
+    });
+    expect(shareCaption(bare), '');
+    expect(guideShareMessage(bare), 'Thank you for your comment. Here is the free guide.');
+    final withReply = GrowthScript.fromJson({
+      ...previewScriptJson('s8', 'OWN-000'),
+      'script': {...(previewScriptJson('s8', 'OWN-000')['script'] as Map), 'dm_reply': 'Thanks! Here it is.'},
+    });
+    expect(guideShareMessage(withReply), 'Thanks! Here it is.');
+    // AI replies carry link placeholders: filled, or their sentence left out; never sent raw.
+    final ai = GrowthScript.fromJson(previewScriptJson('s1', 'REL-001'));
+    expect(
+      guideShareMessage(ai, bookingUrl: 'https://app.yourcounselor.in/asha'),
+      'Thank you! Here is your guide (attached). Book a call: https://app.yourcounselor.in/asha',
+    );
+    expect(guideShareMessage(ai), 'Thank you! Here is your guide (attached).');
+    expect(
+      fillLinks('Hi. Guide: {GUIDE_LINK}. Book: {BOOKING_LINK}', guide: 'https://g.example/x'),
+      'Hi. Guide: https://g.example/x.',
+    );
     final empty = GrowthScript.fromJson({
       ...previewScriptJson('s2', 'REL-001'),
       'script': {...(previewScriptJson('s2', 'REL-001')['script'] as Map), 'beats': <Object>[]},

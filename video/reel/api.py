@@ -22,7 +22,7 @@ from .brain import INTENSITIES, PRESETS
 from .align import line_corrections, transcript_lines
 from .captions import STYLES as CAPTION_STYLES
 from .vibes import VIBES
-from .layout import FRAMINGS, SHAPES
+from .layout import CAPTION_PLACES, FRAMINGS, SHAPES
 from .pipeline import MODES, STEPS
 from .cover import MAX_HEADLINE, MAX_WORDS
 from .editlist import MAX_CHARS as MAX_LIST_CHARS, EditListError, parse as parse_list
@@ -121,6 +121,7 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         preset: str = "clean_explainer"             # a vibe (vibes.py) or one of the first six style names
         caption_style: str | None = None             # None: the vibe's own caption style
         caption_words: str = "all"                   # all (every word) | key (key words only: topic, "success")
+        caption_place: str = "auto"                  # auto (clear of the face) | bottom | middle | top
         layout: str = "auto"                         # auto (the vibe's) | stage | full
         custom_colours: bool = False                 # the Brand Kit's colours instead of the vibe's
         studio_voice: bool = True                    # clean up and polish the voice
@@ -185,7 +186,7 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         if o.language not in (None, *LANGUAGES) or o.end_card not in END_CARDS or (
                 o.handle and not HANDLE.match(o.handle)) or o.shape not in ("original", *SHAPES) or (
                 o.preset not in PRESETS and o.preset not in VIBES) or (
-                o.caption_style and o.caption_style not in CAPTION_STYLES) or o.caption_words not in ("all", "key") or o.layout not in LAYOUTS or o.intensity not in INTENSITIES or o.music not in MUSIC_CHOICES or o.music_level not in MUSIC_LEVELS or o.framing not in FRAMINGS or any(
+                o.caption_style and o.caption_style not in CAPTION_STYLES) or o.caption_words not in ("all", "key") or o.caption_place not in CAPTION_PLACES or o.layout not in LAYOUTS or o.intensity not in INTENSITIES or o.music not in MUSIC_CHOICES or o.music_level not in MUSIC_LEVELS or o.framing not in FRAMINGS or any(
                 len(x) > 40 for x in o.spellings):
             raise HTTPException(422, "Please check the reel options.")
         if sum(_in_progress(j) for j in jobs.mine(c["id"])) >= MAX_ACTIVE:

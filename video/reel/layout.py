@@ -3,7 +3,7 @@ When the shape changes, the speaker's face decides the crop; if a crop would cut
 sits on a blurred copy of itself instead. Captions and graphics are placed away from the face."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .analyze import Analysis, Face
 from .media import Media
@@ -137,6 +137,30 @@ class Zones:
     graphic_x: int        # centre of the area for graphics
     graphic_y: int
     graphic_w: int
+
+
+CAPTION_PLACES = ("auto", "bottom", "middle", "top")
+
+
+def place_captions(z: Zones, out: Output, place: str, stage=None) -> Zones:
+    """The counsellor's caption position (owner, 26 Dec 2026): auto (clear of the face), bottom (just above the
+    app's own text), middle, or top (under the app's bar). Graphics move out of the captions' way. The stage look
+    keeps its own places."""
+    if place == "auto" or place not in CAPTION_PLACES or stage is not None:
+        return z
+    H = out.h
+    if not out.vertical:
+        cap_y, top = {"bottom": (int(H * 0.08), False), "middle": (int(H * 0.46), False),
+                      "top": (int(H * 0.08), True)}[place]
+        return replace(z, caption_y=cap_y, captions_top=top)
+    # (caption margin, anchored at the top, the band the captions cover, where a graphic in that band moves to)
+    cap, top, (lo, hi), free = {"bottom": (0.24, False, (0.60, 1.0), 0.45),
+                                "middle": (0.46, False, (0.38, 0.64), 0.20),
+                                "top": (0.16, True, (0.0, 0.32), 0.55)}[place]
+    gy = z.graphic_y
+    if lo * H <= gy <= hi * H:                               # a graphic would sit on the captions: move it
+        gy = int(H * free)
+    return replace(z, caption_y=int(H * cap), captions_top=top, graphic_y=gy)
 
 
 def zones(out: Output, f: Frame, stage=None) -> Zones:

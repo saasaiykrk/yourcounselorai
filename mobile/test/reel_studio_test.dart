@@ -165,21 +165,28 @@ class FakePoster implements ReelPoster {
   }
 }
 
-Widget _app(FakeReels fake, String path, {GrowthScript? script, FakePoster? poster, List<String>? planAsked}) =>
-    ProviderScope(
-      overrides: [
-        scriptEditPlanProvider.overrideWithValue((id) async {
-          planAsked?.add(id);
-          return 'Never sleep|TEXT|"RACING MIND" in plain white|||2';
-        }),
-        reelStudioRepositoryProvider.overrideWithValue(fake),
-        reelCreditsProvider.overrideWith((ref) => fake.credits()),
-        reelPosterProvider.overrideWithValue(poster ?? FakePoster()),
-      ],
-      child: MaterialApp(
-        home: ReelStudioScreen(initialPath: path, script: script, pollEvery: const Duration(milliseconds: 20)),
-      ),
-    );
+Widget _app(
+  FakeReels fake,
+  String path, {
+  GrowthScript? script,
+  FakePoster? poster,
+  List<String>? planAsked,
+  double? seconds,
+}) => ProviderScope(
+  overrides: [
+    videoSecondsProvider.overrideWithValue((p) async => seconds),
+    scriptEditPlanProvider.overrideWithValue((id) async {
+      planAsked?.add(id);
+      return 'Never sleep|TEXT|"RACING MIND" in plain white|||2';
+    }),
+    reelStudioRepositoryProvider.overrideWithValue(fake),
+    reelCreditsProvider.overrideWith((ref) => fake.credits()),
+    reelPosterProvider.overrideWithValue(poster ?? FakePoster()),
+  ],
+  child: MaterialApp(
+    home: ReelStudioScreen(initialPath: path, script: script, pollEvery: const Duration(milliseconds: 20)),
+  ),
+);
 
 /// From the setup screen straight to a finished reel (no spelling check).
 Future<void> _toResult(WidgetTester tester) async {
@@ -275,6 +282,49 @@ void main() {
     expect(find.textContaining('Only the keywords show'), findsOneWidget);
     await _toResult(tester);
     expect(fake.created!.toJson()['caption_words'], 'key');
+  });
+
+  testWidgets('a video over 1 minute is stopped on the phone, before it uploads', (tester) async {
+    // Owner, 26 Dec 2026: a 5-minute video never uploads; the counsellor is told to trim it.
+    _tall(tester);
+    final fake = FakeReels();
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(fake, path!, seconds: 312));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('5:12 long: videos can be up to 1 minute'), findsOneWidget);
+    await _ensureFormat(tester);
+    await tester.tap(find.byKey(const ValueKey('rs-no-client')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-make')));
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('rs-make'))).onPressed, isNull);
+    expect(fake.created, isNull, reason: 'nothing uploaded');
+    await tester.pumpWidget(KeyedSubtree(key: UniqueKey(), child: _app(FakeReels(), path, seconds: 58)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('videos can be up to 1 minute'), findsNothing, reason: '58 seconds is fine');
+  });
+
+  testWidgets('Caption position: its own option after Caption style; the choice is sent', (tester) async {
+    _tall(tester);
+    final fake = FakeReels();
+    final path = await tester.runAsync(_video);
+    await tester.pumpWidget(_app(fake, path!));
+    await tester.pumpAndSettle();
+    expect(const ReelOptions().toJson().containsKey('caption_place'), isFalse, reason: 'auto by default');
+    expect(find.text('Caption position'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Caption position')).dy,
+      greaterThan(tester.getTopLeft(find.text('Caption style')).dy),
+      reason: 'right after Caption style',
+    );
+    for (final p in ['auto', 'top', 'middle', 'bottom']) {
+      expect(find.byKey(ValueKey('rs-place-$p')), findsOneWidget);
+    }
+    await tester.ensureVisible(find.byKey(const ValueKey('rs-place-bottom')));
+    await tester.tap(find.byKey(const ValueKey('rs-place-bottom')));
+    await tester.pump();
+    expect(find.textContaining("just above Instagram's name"), findsOneWidget);
+    await _toResult(tester);
+    expect(fake.created!.toJson()['caption_place'], 'bottom');
   });
 
   testWidgets('captions in another language: Tamil is sent, and keywords only is for the core languages', (
@@ -412,7 +462,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     expect(find.textContaining('1 KB'), findsOneWidget, reason: 'size of the chosen video');
-    expect(find.textContaining('max 600.0 MB'), findsOneWidget);
+    expect(find.textContaining('max 400.0 MB'), findsOneWidget);
     await _ensureFormat(tester);
     await tester.tap(find.byKey(const ValueKey('rs-no-client')));
     await tester.pump();
@@ -489,7 +539,7 @@ void main() {
     await _more(tester, advanced: true);
     expect(
       find.textContaining('Up to 1 minute').evaluate().isNotEmpty ||
-          find.textContaining('max 600.0 MB').evaluate().isNotEmpty,
+          find.textContaining('max 400.0 MB').evaluate().isNotEmpty,
       isTrue,
     );
     const list =
@@ -501,7 +551,13 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('rs-edit-list')), list);
     await tester.pump();
     expect(find.text('2 lines read'), findsOneWidget);
-    expect(find.textContaining('up to 1 minute, max 600.0 MB'), findsOneWidget, reason: 'owner: 1 minute');
+    // The limit line sits near the top; scroll back up to it (the options above the list grew).
+    await tester.dragUntilVisible(
+      find.textContaining('up to 1 minute, max 400.0 MB'),
+      find.byType(Scrollable).first,
+      const Offset(0, 300),
+    );
+    expect(find.textContaining('up to 1 minute, max 400.0 MB'), findsOneWidget, reason: 'owner: 1 minute');
     await tester.ensureVisible(find.byKey(const ValueKey('rs-no-client')));
     await _ensureFormat(tester);
     await tester.tap(find.byKey(const ValueKey('rs-no-client')));

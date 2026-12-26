@@ -47,6 +47,7 @@ class GrowthCredits {
     this.pdfDailyUsed = false,
     this.ownKey = false,
     this.ownKeyLeft = 0,
+    this.ownKeyReady = false,
   });
 
   factory GrowthCredits.fromJson(Map<String, dynamic> j) => GrowthCredits(
@@ -62,6 +63,7 @@ class GrowthCredits {
     pdfDailyUsed: j['pdf_daily_used'] == true,
     ownKey: j['own_key'] == true,
     ownKeyLeft: _int(j['own_key_left']),
+    ownKeyReady: j['own_key_ready'] == true,
   );
 
   /// Plans are switched on (otherwise Growth Studio is free and nothing is shown).
@@ -89,8 +91,11 @@ class GrowthCredits {
   final bool ownKey;
   final int ownKeyLeft;
 
+  /// BYOK Scale's own Gemini key is saved and working. Without it nothing AI runs (owner, 26 Dec 2026).
+  final bool ownKeyReady;
+
   /// Something can be written right now without paying.
-  bool get canWrite => !pricing || (ownKey && ownKeyLeft > 0) || (daily && !dailyUsed) || credits > 0;
+  bool get canWrite => !pricing || (ownKey ? ownKeyReady && ownKeyLeft > 0 : (daily && !dailyUsed) || credits > 0);
 }
 
 /// Why own scripts and raw video downloads are closed (server: app/growth/scripts_api.OWN_LOCKED).

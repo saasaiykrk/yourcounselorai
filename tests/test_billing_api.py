@@ -560,6 +560,13 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual(self.balance()["reel"], 7)
 
     # --- Growth Studio credits (P1-14) --------------------------------------------------------------
+    def key_connected(self):
+        """BYOK Scale's own Gemini key, saved and working (sealed bytes are a stand-in: these tests only read
+        its status)."""
+        _sql_exec("""insert into byok_credentials (clinician_id, ciphertext, nonce, key_version, last4, status)
+                     values (%s, '\\x00', '\\x00', 1, 'abcd', 'valid')
+                     on conflict (clinician_id) do update set status='valid'""", self.cid)
+
     def grow(self, kind="script"):
         """One Growth generation through the billing service: the Funding, or the HTTPException it raised."""
         c = {**db.get_clinician(self.cid), "id": self.cid}
@@ -747,6 +754,7 @@ class BillingApiTests(unittest.TestCase):
 
     def test_monthly_byok_scale_gives_two_reports_a_reel_edit_a_day_and_own_key_growth(self):
         self.configure({"enabled": True})
+        self.key_connected()
         self.paid(self.buy("byok_scale", period="month"))
         self.assertEqual(self.balance()["guided"], 2)
         self.assertEqual(self.guided_report().json()["reply"]["status"], "delivered", "a report from the 2")
@@ -757,14 +765,17 @@ class BillingApiTests(unittest.TestCase):
 
     def test_yearly_byok_scale_runs_growth_on_its_own_key_and_has_a_reel_edit_a_day(self):
         self.configure({"enabled": True})
+        self.key_connected()
         self.paid(self.buy("byok_scale", period="year"))
         self.assertEqual(self.balance()["guided"], 0)
         self.assertEqual(self.grow().kind, "own_key")
+        self.assertTrue(main.BILLING.reel_status({"id": self.cid})["daily"])
         self.assertEqual(self.reel()[0], "daily")
 
     def test_byok_scale_has_a_quiet_cap_of_30_a_day(self):
         from app import billing
         self.configure({"enabled": True})
+        self.key_connected()
         billing_db.admin_grant(self.cid, "byok_scale", self.admin_id, "test", main.BILLING.config()[1], None, 30)
         st = self.growth_status()
         self.assertEqual((st["own_key"], st["own_key_left"], st["locked"]), (True, billing.BYOK_DAILY_CAP, False))
@@ -779,6 +790,24 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual(self.growth_status()["own_key_left"], 0)
         _sql_exec("update byok_day_use set day = day - 1 where clinician_id=%s", self.cid)
         self.assertEqual(self.grow().kind, "own_key", "it starts again at midnight, India time")
+
+    def test_byok_scale_without_a_key_is_told_to_add_one(self):
+        self.configure({"enabled": True})
+        billing_db.admin_grant(self.cid, "byok_scale", self.admin_id, "test", main.BILLING.config()[1], None, 30)
+        st = self.growth_status()
+        self.assertEqual((st["own_key"], st["own_key_ready"]), (True, False))
+        self.assertIn("Add it under Pricing", st["message"])
+        self.assertFalse(main.BILLING.reel_status({"id": self.cid})["daily"], "no free video edit without the key")
+        self.assertEqual(self.reel()[0].status_code, 402, "no free video edit without the key")
+        e = self.grow()
+        self.assertEqual((e.status_code, e.detail["error"]), (409, "own_key_needed"), "nothing runs without the key")
+        e = self.grow("guide")
+        self.assertEqual(e.status_code, 409)
+        self.assertEqual(self.growth_status()["own_key_left"], 0)
+        self.key_connected()
+        st = self.growth_status()
+        self.assertEqual((st["own_key_ready"], st["own_key_left"]), (True, 30))
+        self.assertEqual(self.grow().kind, "own_key")
 
     def test_byok_and_scale_together_use_the_scale_daily_pack_on_our_key(self):
         self.configure({"enabled": True})
