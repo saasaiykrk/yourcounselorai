@@ -879,6 +879,13 @@ SOCIAL = social_scheduler.build(CFG, db._conn, AI_ROUTER.vault)
 social_api.install(app, SOCIAL, admin, CFG.cron_token)
 
 
+# --- LinkedIn outreach list (web admin → Outreach; app/outreach/). Off unless OUTREACH_ENABLED=1 ---------
+from . import outreach as outreach_list
+from .outreach import api as outreach_api
+OUTREACH = outreach_list.build(CFG, db._conn)
+outreach_api.install(app, OUTREACH, admin)
+
+
 # --- calendar and public booking (app/booking_api.py) -------------------------
 def _booking_store():
     from . import booking_db
@@ -1101,6 +1108,7 @@ _ADMIN_DIR = pathlib.Path(__file__).parent / "admin_web"
 _ADMIN_FILES = {"": ("index.html", "text/html"), "admin.js": ("admin.js", "text/javascript"),
                 "billing.js": ("billing.js", "text/javascript"), "ai.js": ("ai.js", "text/javascript"),
                 "growth.js": ("growth.js", "text/javascript"), "social.js": ("social.js", "text/javascript"),
+                "outreach.js": ("outreach.js", "text/javascript"),
                 "admin.css": ("admin.css", "text/css"), "logo.png": ("logo.png", "image/png"),
                 # The app's brand fonts (SIL OFL, see fonts/OFL.txt), served from here: no third-party requests.
                 "nunito-extrabold.ttf": ("fonts/Nunito-ExtraBold.ttf", "font/ttf"),

@@ -79,6 +79,7 @@ async function signOut(message) {
   $("ai-body").replaceChildren();
   $("social-body").replaceChildren();
   $("tab-social").hidden = true;
+  clearOutreach();
   resetSignIn();
   $("sign-in-error").textContent = message || "";
   show("view-sign-in");
@@ -202,6 +203,7 @@ async function enter() {
     $("who-initial").textContent = (email[0] || "A").toUpperCase();
     show("view-admin");
     loadSocialSwitch();
+    loadOutreachSwitch();
     selectView(socialReturn() ? "social" : "overview");
   } catch (err) {
     if (err.message !== "signed-out") $("sign-in-error").textContent = "Couldn't reach the backend. Try again.";
@@ -262,7 +264,7 @@ function initials(name) {
 }
 
 // --- views ----------------------------------------------------------------------
-const VIEWS = ["overview", "clinicians", "incidents", "pricing", "subs", "payments", "ai", "growth", "social"];   // pricing–payments: billing.js; ai: ai.js; social: social.js
+const VIEWS = ["overview", "clinicians", "incidents", "pricing", "subs", "payments", "ai", "growth", "social", "outreach"];   // pricing–payments: billing.js; ai: ai.js; social: social.js; outreach: outreach.js
 
 function selectView(name, filter) {
   showConsults(false);
@@ -282,6 +284,7 @@ function selectView(name, filter) {
   else if (name === "ai") loadAi();
   else if (name === "growth") loadGrowthUsage();
   else if (name === "social") loadSocial();
+  else if (name === "outreach") loadOutreach();
   else loadOverview();
   loadCounts();
   window.scrollTo(0, 0);
@@ -865,6 +868,7 @@ async function start() {
   wireAi();
   wireGrowth();
   wireSocial();
+  wireOutreach();
   for (const b of document.querySelectorAll("[data-goto]")) {
     b.addEventListener("click", () => { const [view, filter] = b.dataset.goto.split(":"); selectView(view, filter); });
   }

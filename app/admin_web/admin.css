@@ -464,3 +464,36 @@ button.social-stat { cursor: pointer; } button.social-stat:hover { border-color:
   .social-actions .btn { flex: 1 1 auto; }
   .social-month h2 { min-width: 0; font-size: 16px; }
 }
+
+/* Outreach (outreach.js): message cards, everyone list, upload steps. Shares the Social tab's strip and steps. */
+#outreach-body { display: grid; gap: 16px; }
+.outreach-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.outreach-cards { display: grid; gap: 12px; }
+.outreach-card.on { border-color: var(--royal); box-shadow: 0 0 0 2px rgba(106, 17, 186, .12); }
+.outreach-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.outreach-who .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.outreach-who .pill { margin-left: 8px; }
+.outreach-text { margin-top: 12px; padding: 10px 14px; background: var(--bg); border-radius: 12px; }
+.outreach-text summary { cursor: pointer; } .outreach-text[open] summary { color: var(--muted); }
+.outreach-text p { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.outreach-next { margin-top: 10px; font-weight: 700; color: var(--royal); }
+.outreach-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.outreach-actions a.btn { text-decoration: none; }
+.outreach-tools { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 10px; margin-bottom: 8px; }
+.outreach-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.outreach-row:first-child { border-top: 0; }
+.outreach-row .outreach-actions { grid-column: 1 / -1; margin-top: 4px; }
+.outreach-quote { margin-top: 10px; padding: 10px 14px; background: var(--bg); border-radius: 12px; }
+.outreach-out:not(:empty) { margin-top: 12px; }
+.outreach-preview { padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
+.outreach-preview ul { margin: 8px 0 0; padding-left: 20px; }
+.outreach-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.outreach-clip { position: fixed; top: 0; left: -9999px; width: 1px; height: 1px; }
+@media (max-width: 700px) {
+  .outreach-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .outreach-tabs button { padding: 10px 4px; font-size: 13px; }
+  .outreach-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .outreach-tools, .outreach-grid { grid-template-columns: minmax(0, 1fr); }
+  .outreach-card .outreach-actions .btn { flex: 1 1 auto; }
+  .outreach-card .outreach-actions a.btn.primary { flex-basis: 100%; }
+}
