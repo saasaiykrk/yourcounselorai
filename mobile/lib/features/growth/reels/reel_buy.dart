@@ -53,7 +53,7 @@ class _ReelBuyRowState extends State<ReelBuyRow> {
               icon: const Icon(Icons.remove_circle_outline),
             ),
             SizedBox(
-              width: 64,
+              width: 96,
               child: TextField(
                 key: const ValueKey('rs-qty'),
                 controller: _field,

@@ -92,9 +92,12 @@ class BillingHistoryScreen extends ConsumerWidget {
                         separatorBuilder: (_, _) => const Divider(height: 1),
                         itemBuilder: (_, i) {
                           final l = shown[i];
-                          final amount = l.kind == 'release'
-                              ? '+${l.amount}'
-                              : (l.amount > 0 ? '+${l.amount}' : '${l.amount}');
+                          // A "used" row carries what was used as a positive number: it is spent, so minus.
+                          final amount = switch (l.kind) {
+                            'release' => '+${l.amount.abs()}',
+                            'consume' => l.amount == 0 ? '0' : '-${l.amount.abs()}',
+                            _ => l.amount > 0 ? '+${l.amount}' : '${l.amount}',
+                          };
                           return ListTile(
                             contentPadding: EdgeInsets.zero,
                             title: Text(l.label),

@@ -55,9 +55,15 @@ String? renewalMessage(BillingStatus s, DateTime now) {
   if (left.isNegative || left > const Duration(days: 7)) return null;
   final what = plan.trial ? 'Your free months' : 'Your ${plan.name} plan';
   final day = MaterialLocalizationsDay.format(ends.toLocal());
-  if (left <= const Duration(hours: 24)) return '$what ends tomorrow ($day). Renew now so nothing stops.';
-  final days = left.inHours ~/ 24 + (left.inHours % 24 > 0 ? 1 : 0);
-  return '$what ends in $days days ($day). Renew now so nothing stops.';
+  // Calendar days, so the number always agrees with the date shown.
+  final e = ends.toLocal();
+  final days = DateTime(e.year, e.month, e.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+  final when = switch (days) {
+    <= 0 => 'today',
+    1 => 'tomorrow',
+    _ => 'in $days days',
+  };
+  return '$what ends $when ($day). Renew now so nothing stops.';
 }
 
 /// "3 Jan 2027".

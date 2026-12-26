@@ -22,7 +22,7 @@ const STATE = { active: ["Active", "ok"], scheduled: ["Starts later", "grey"], e
 const PAY = { paid: ["Paid", "ok"], pending: ["Pending", "check"], created: ["Not completed", "grey"],
               failed: ["Failed", "crisis"], cancelled: ["Cancelled", "grey"] };
 const REFUND = { pending: "Refund in progress", refunded: "Refunded", partial: "Partly refunded", failed: "Refund failed" };
-const LEDGER = { grant: "Added", reserve: "Held for a report", consume: "Used for a report", release: "Returned",
+const LEDGER = { grant: "Added", reserve: "Held (while it is made)", consume: "Used", release: "Given back",
                  expire: "Expired", adjust: "Adjusted by admin", revoke: "Withdrawn" };
 const AUDIT = { billing_grant: "Plan given", billing_adjust: "Credits adjusted", billing_extend: "Extended",
                 billing_deactivate: "Deactivated", billing_activate: "Reactivated", billing_refund: "Refund started" };
@@ -406,7 +406,9 @@ async function openSub(u) {
         el("span", { class: "mono small", text: o.provider_payment_id || "—" })])) || el("p", { class: "muted small", text: "No payments." }),
       el("h3", { text: "Credit history" }),
       table(["Date", "What", "Credits", "Type", "Reason"], d.ledger.map((l) => [when(l.created_at), LEDGER[l.kind] || l.kind,
-        (l.amount > 0 ? "+" : "") + l.amount, l.report_type || "any", l.reason || ""])) || el("p", { class: "muted small", text: "Nothing yet." }),
+        // A "used" row carries the amount used as a positive number: spent, so minus.
+        l.kind === "consume" ? (l.amount ? "-" + Math.abs(l.amount) : "0") : (l.amount > 0 ? "+" : "") + l.amount,
+        l.report_type === "growth" ? "Growth Studio credits" : l.report_type || "any", l.reason || ""])) || el("p", { class: "muted small", text: "Nothing yet." }),
       el("h3", { text: "Admin changes" }),
       table(["Date", "Admin", "Change", "Details"], d.audit.map((a) => [when(a.created_at), a.actor_email || "admin",
         AUDIT[a.action] || a.action, auditDetail(a.detail)])) || el("p", { class: "muted small", text: "None." }));

@@ -967,7 +967,10 @@ def credits_usage(since=None, until=None) -> list[dict]:
     Only delivered work counts (held credits given back for a failure are not spent). Counts only, no case text."""
     with _conn() as c:
         return c.execute(
-            """select coalesce(r.reason, 'Other') action, count(distinct r.request_key) uses,
+            # A longer video's extra hold ("<job>:more", "AI video edit (longer video)") is part of the same video.
+            """select case when r.reason = 'AI video edit (longer video)' then 'AI video edit'
+                           else coalesce(r.reason, 'Other') end action,
+                      count(distinct regexp_replace(r.request_key, ':more$', '')) uses,
                       coalesce(sum(-r.amount), 0) credits,
                       coalesce(sum(-r.amount) filter (where e.plan = 'daily'), 0) free_credits
                from credit_ledger r join entitlements e on e.id = r.entitlement_id

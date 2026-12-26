@@ -80,6 +80,13 @@ void main() {
       'Renew now so nothing stops.',
     );
     expect(renewalMessage(_status(const Duration(hours: 20)), _now), contains('ends tomorrow'));
+    expect(renewalMessage(_status(const Duration(hours: 12)), _now), contains('ends today'));
+    expect(renewalMessage(_status(const Duration(days: 5, hours: 2)), _now), contains('ends in 5 days (31 Dec 2026)'));
+    expect(
+      renewalMessage(_status(const Duration(days: 5, hours: 15)), DateTime(2026, 12, 26, 23)),
+      contains('ends in 6 days (1 Jan 2027)'),
+      reason: 'late at night the end falls on the next date, and the number follows the date',
+    );
     expect(renewalMessage(_status(const Duration(days: 3), renewed: true), _now), isNull, reason: 'already renewed');
     expect(renewalMessage(_status(const Duration(days: 3), id: 'launch'), _now), isNull, reason: 'once per account');
     expect(renewalMessage(_status(const Duration(days: 3), trial: true), _now), startsWith('Your free months end'));
@@ -103,7 +110,7 @@ void main() {
 
   testWidgets('renewing yearly starts the payment for the next year', (tester) async {
     final (repo, _) = await _open(tester, _status(const Duration(hours: 12)));
-    expect(find.textContaining('ends tomorrow'), findsOneWidget);
+    expect(find.textContaining('ends today'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('renew-year')));
     await tester.pumpAndSettle();
     expect(repo.createdPlan, 'scale::year');

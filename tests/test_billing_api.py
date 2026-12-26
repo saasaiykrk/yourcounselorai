@@ -837,6 +837,18 @@ class BillingApiTests(unittest.TestCase):
                                                                      params={"since": since}).json()["credits_used"]}
         self.assertEqual((used["An AI script"]["uses"], used["An AI script"]["credits"]), (1, 1))
         self.assertEqual((used["AI video edit"]["credits"], used["AI video edit"]["free_credits"]), (4, 3))
+        # A longer file than the phone read: 2 more held by the worker under "<job>:more". Still one video.
+        self.who = self.cid
+        billing_db.admin_adjust(self.cid, 5, self.admin_id, "more", kind="growth")
+        f, key = self.reel(2)
+        billing_db.reserve(self.cid, "growth", key + ":more", 2, "AI video edit (longer video)")
+        main.BILLING.reel_settle(self.cid, key, f, True)
+        billing_db.consume(self.cid, key + ":more")
+        self.who = self.admin_id
+        used = {r["action"]: r for r in self.client.get("/v1/admin/payments/summary",
+                                                         params={"since": since}).json()["credits_used"]}
+        self.assertNotIn("AI video edit (longer video)", used)
+        self.assertEqual((used["AI video edit"]["uses"], used["AI video edit"]["credits"]), (2, 8))
 
     def test_a_failed_script_gives_back_todays_free_credit(self):
         self.configure({"enabled": True})
