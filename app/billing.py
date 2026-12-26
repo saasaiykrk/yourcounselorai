@@ -9,7 +9,7 @@ Pricing plans and report entitlements: the rules, with no web or database code.
   * Pricing is OFF by default. While it is off, reports are generated exactly as before, free.
   * When it is on, each clinician's plan decides what they can use (FEATURES): Learn (the library;
     free for the first months), Practice (+ PDF downloads, booking page, appointments), BYOK Scale
-    (+ unlimited AI-Guided Case Taking with their own Gemini or Anthropic key) and Scale (+ AI-Guided reports
+    (+ unlimited AI-Guided Case Taking with their own Gemini key) and Scale (+ AI-Guided reports
     every month, extra ones at Scale's price). Plans are prepaid by the month or the year.
   * A report needs a credit: Scale's monthly allowance or an extra (AI-Guided only), a per-report
     purchase of that type, or an admin grant. BYOK Scale's own-key reports use no credit and never
@@ -102,10 +102,9 @@ DEFAULT_CONFIG: dict = {
         "learn": _tier(1, "Learn", 59900, 499900, trial_days=90),
         "practice": _tier(2, "Practice", 99900, 599900, 999900),
         "byok_scale": _tier(3, "BYOK Scale", 199900, 1499900, 1999900, month_reports=2,
-                            instructions="Recommended: a Google Gemini key. Create one at aistudio.google.com → Get API key. "
-                                         "An Anthropic key (console.anthropic.com) also works. Make a separate key "
-                                         "just for YourCounselor and set a monthly spend limit on it. Your key is "
-                                         "checked, stored encrypted and never shown again."),
+                            instructions="Create a Google Gemini key at aistudio.google.com → Get API key, then paste it here. "
+                                         "Make a separate key just for YourCounselor and set a monthly spend limit "
+                                         "on it. Your key is checked, stored encrypted and never shown again."),
         "scale": _tier(4, "Scale", 299900, 1999900, 2999900, guided_per_month=10, extra_price=12900),
         # One month at ₹599 (was ₹2,999), once per account: 2 AI-Guided reports and 10 Complete reels.
         # 10 reels, not 30: a Complete reel costs us about ₹5-10 (script + guide + edit) and a guided report

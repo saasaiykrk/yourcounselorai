@@ -49,6 +49,16 @@ class GrowthAIError(RuntimeError):
         self.message = message
 
 
+class GrowthOwnKeyError(GrowthAIError):
+    """The counsellor's own AI key (BYOK Scale) is missing or failed. Never answered with our key instead.
+    `code` as in app/byok.py (invalid_key, no_access, rate_limited, insufficient_balance, provider_error,
+    not_configured); `message` names the fix and is safe to show."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
 class IdentifiersInInput(ValueError):
     """Counsellor-typed text holds possible client information. `counts` is by type only."""
 
@@ -236,10 +246,17 @@ def _average(score: dict | None) -> float:
 
 class GrowthAI:
     """`model` is anything with run_structured(system, user, schema, max_tokens) → (dict | None, usage): the
-    ModelRouter in the server, a fake in tests. `log(entry)` receives one dict per model call."""
+    ModelRouter in the server, a fake in tests. `log(entry)` receives one dict per model call.
 
-    def __init__(self, model, log: Callable[[dict], None] | None = None, clock=time.monotonic):
+    `own_model(cid)` (BYOK Scale, owner 26 Dec 2026): the counsellor's own Gemini model, or None to use ours; it may
+    raise GrowthOwnKeyError (key missing or known bad). A failing own model is never retried with ours:
+    `own_error(cid, exc)` turns the failure into the GrowthOwnKeyError to raise."""
+
+    def __init__(self, model, log: Callable[[dict], None] | None = None, clock=time.monotonic,
+                 own_model: Callable[[object], object] | None = None,
+                 own_error: Callable[[object, Exception], GrowthOwnKeyError] | None = None):
         self.model, self.log, self.clock = model, log or (lambda e: None), clock
+        self.own_model, self.own_error = own_model, own_error
 
     def _system(self, sk: Skill, brand: dict) -> list[str]:
         # Stable parts first (prompt caching), the counsellor's Brand Kit last.
@@ -247,13 +264,21 @@ class GrowthAI:
 
     def _call(self, sk: Skill, system: list[str], user: dict, api: dict, cid, max_tokens: int):
         started = self.clock()
-        model_id = getattr(self.model, "model", "unknown")
-        sys_arg = system if type(getattr(self.model, "current", lambda: self.model)()).__name__ == "AnthropicClient" \
+        own = self.own_model(cid) if (self.own_model and cid is not None) else None
+        model = own if own is not None else self.model
+        model_id = ("own:" if own is not None else "") + str(getattr(model, "model", "unknown"))
+        sys_arg = system if type(getattr(model, "current", lambda: model)()).__name__ == "AnthropicClient" \
             else "\n\n".join(system)
         try:
-            raw, usage = self.model.run_structured(sys_arg, json.dumps(user, ensure_ascii=False), api,
-                                                   max_tokens=max_tokens)
+            raw, usage = model.run_structured(sys_arg, json.dumps(user, ensure_ascii=False), api,
+                                              max_tokens=max_tokens)
         except Exception as e:  # noqa: BLE001 - provider errors become one clear message
+            if own is not None:
+                self.log({"clinician_id": cid, "skill": sk.name, "skill_version": sk.version, "model": model_id,
+                          "ok": False, "input_tokens": 0, "output_tokens": 0, "error": type(e).__name__,
+                          "latency_ms": int((self.clock() - started) * 1000)})
+                raise (self.own_error(cid, e) if self.own_error else
+                       GrowthOwnKeyError("provider_error", "Your own AI key could not be used. Try again.")) from None
             raw, usage = None, {}
             # The provider's own error (status and reason), for the server log only: never the inputs or output.
             LOG.warning("growth AI call failed: skill=%s model=%s %s: %s", sk.name, model_id, type(e).__name__,

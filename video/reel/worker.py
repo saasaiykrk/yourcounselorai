@@ -67,11 +67,13 @@ def process_one(jobs, storage, transcriber, work_root: str | Path | None = None,
         ask = opts.get("end_card", "follow")
         end_card = None if ask == "none" else {"ask": ask, "handle": opts.get("handle") or brand.handle,
                                                  "name": name or brand.name}
+        # The editor AI runs on the counsellor's own Gemini key on BYOK Scale (owner, 26 Dec 2026): tell it whose reel.
+        job_ai = (lambda inputs: ai(inputs, cid=job["clinician_id"])) if getattr(ai, "per_counsellor", False) else ai
         report = pipeline.run(src, work / "job", transcriber, mode=job["mode"], language=opts.get("language"),
                               on_step=lambda s: jobs.step(jid, s), words=words, shape=opts.get("shape", "original"),
                               preset=opts.get("preset", "clean_expert"), intensity=opts.get("intensity", "dynamic"),
                               end_card=end_card, brand=brand, script=opts.get("script"),
-                              spellings=opts.get("spellings"), corrections=opts.get("corrections"), ai=ai,
+                              spellings=opts.get("spellings"), corrections=opts.get("corrections"), ai=job_ai,
                               guard=guard, music=opts.get("music", "auto"),
                               music_level=opts.get("music_level", "medium"), max_seconds=_limit(opts),
                               framing=opts.get("framing", "auto"), layout=opts.get("layout", "auto"),
@@ -261,7 +263,10 @@ def _production_hooks():                # pragma: no cover - needs the real app 
     ai = None
     try:
         from app.main import GROWTH_AI
-        ai = lambda inputs: GROWTH_AI.generate("reel-editor", inputs, "reel-plan", brand={})   # noqa: E731
+
+        def ai(inputs, cid=None):            # cid: their own Gemini key on BYOK Scale, never ours instead
+            return GROWTH_AI.generate("reel-editor", inputs, "reel-plan", brand={}, cid=cid)
+        ai.per_counsellor = True
     except Exception as e:
         LOG.warning("AI editor unavailable, using the rule-based editor: %s", type(e).__name__)
     from app import billing_db

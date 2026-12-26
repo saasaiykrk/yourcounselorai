@@ -1,4 +1,4 @@
-"""Own AI keys (BYOK Scale): a Google Gemini key (recommended) or an Anthropic key. Stdlib only."""
+"""Own AI keys (BYOK Scale): a Google Gemini key only (owner, 26 Dec 2026). Stdlib only."""
 import unittest
 
 from app import ai_models, byok
@@ -22,16 +22,15 @@ class ProviderTests(unittest.TestCase):
         self.assertIsNone(byok.provider_of("hello"))
         self.assertIsNone(byok.provider_of("AIza short"))
 
-    def test_both_kinds_of_key_look_right_and_nothing_else_does(self):
+    def test_only_a_gemini_key_looks_right(self):
         self.assertTrue(byok.looks_like_key(GEMINI_KEY))
-        self.assertTrue(byok.looks_like_key(ANTHROPIC_KEY))
+        self.assertFalse(byok.looks_like_key(ANTHROPIC_KEY), "Gemini keys only (owner, 26 Dec 2026)")
         for bad in ("", "AIza", "sk-ant-", "AIza" + "S" * 20 + " " + "S" * 14, "sk-" + "x" * 50, "AIza" + "é" * 35):
             self.assertFalse(byok.looks_like_key(bad), bad)
 
     def test_a_gemini_key_writes_with_the_approved_gemini_model(self):
         gemini = next(m["id"] for m in ai_models.APPROVED if m["provider"] == "gemini")
         self.assertEqual(byok.model_for(GEMINI_KEY, "claude-pinned"), gemini)
-        self.assertEqual(byok.model_for(ANTHROPIC_KEY, "claude-pinned"), "claude-pinned")
         self.assertIn(byok.model_for(GEMINI_KEY, "x"), {m["id"] for m in ai_models.APPROVED},
                       "only a model on the approved list (CLAUDE.md rule 3)")
 
@@ -48,13 +47,11 @@ class ProviderTests(unittest.TestCase):
             self.assertNotIn("Anthropic", e.message, code)
             self.assertNotIn(GEMINI_KEY, e.message)
 
-    def test_messages_name_the_provider_of_the_key(self):
-        self.assertIn("Google", byok.ByokError("invalid_key", "gemini").message)
-        self.assertIn("Anthropic", byok.ByokError("invalid_key", "anthropic").message)
-        self.assertIn("Anthropic", byok.ByokError("invalid_key").message, "old keys stay Anthropic")
+    def test_messages_name_google(self):
+        self.assertIn("Google", byok.ByokError("invalid_key").message)
+        self.assertIn("aistudio.google.com", byok.ByokError("insufficient_balance").message)
         for code in byok.ByokError.MESSAGES:
-            for p in ("gemini", "anthropic"):
-                self.assertTrue(byok.ByokError(code, p).message)
+            self.assertTrue(byok.ByokError(code).message)
 
     def test_a_gemini_key_is_checked_with_google_without_tokens(self):
         seen = []
@@ -80,6 +77,7 @@ class ProviderTests(unittest.TestCase):
         text = billing.DEFAULT_CONFIG["plans"]["byok_scale"]["instructions"]
         self.assertIn("aistudio.google.com", text)
         self.assertIn("spend", text.lower())
+        self.assertNotIn("anthropic", text.lower())
 
     def test_settings_saved_with_the_old_anthropic_only_text_get_the_new_text(self):
         from app import billing

@@ -171,14 +171,10 @@ CONSULT = ConsultationEngine(load_consult_prompts(CFG.skill_dir), MODEL, PIPELIN
 
 
 def _own_key_model(api_key: str):
-    """A clinician's own key (Gemini or Anthropic), for their reports only. Never a fallback to the platform key.
-    The model comes from the approved list (byok.model_for); same skill, cleaner and inspector as always."""
-    model = byok.model_for(api_key, CFG.claude_model)
-    if byok.provider_of(api_key) == "gemini":
-        from .gemini_client import GeminiClient
-        return GeminiClient(api_key, model)
-    from .claude_client import AnthropicClient
-    return AnthropicClient(api_key, model)
+    """A clinician's own Gemini key, for their own reports and Growth work only. Never a fallback to the platform
+    key. The approved Gemini model (byok.model_for); same skill, cleaner, inspector and Ethics Guard as always."""
+    from .gemini_client import GeminiClient
+    return GeminiClient(api_key, byok.model_for())
 
 
 def _billing_store():
@@ -908,8 +904,10 @@ def _log_growth_call(entry: dict) -> None:
         pass
 
 
-# The AI core every later Growth step uses (scripts, guides, …): the admin's active model.
-GROWTH_AI = GrowthAI(AI_ROUTER, log=_log_growth_call)
+# The AI core every later Growth step uses (scripts, guides, …): the admin's active model, or on BYOK Scale
+# the counsellor's own Gemini key (never ours instead; owner, 26 Dec 2026).
+GROWTH_AI = GrowthAI(AI_ROUTER, log=_log_growth_call, own_model=BILLING.growth_own_model,
+                     own_error=BILLING.growth_own_error)
 growth_scripts_api.install(app, GROWTH, GROWTH_AI, growth_brand_kit_required, credits=GROWTH_CREDITS)
 growth_handouts_api.install(app, GROWTH, GROWTH_AI, growth_brand_kit_required, credits=GROWTH_CREDITS)
 

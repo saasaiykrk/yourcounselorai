@@ -262,3 +262,58 @@ class NotPublicTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OwnKeyTests(Base):
+    """BYOK Scale (owner, 26 Dec 2026): a counsellor's own Gemini key does all their Growth AI work, never ours."""
+
+    def own_ai(self, own, error=None):
+        self.platform = FakeModel()               # must never be called for this counsellor
+        self.errors = []
+
+        def own_error(cid, exc):
+            self.errors.append((cid, type(exc).__name__))
+            return core.GrowthOwnKeyError("invalid_key", "Google did not accept your key.")
+        return core.GrowthAI(self.platform, log=self.log.append,
+                             own_model=lambda cid: own if cid == "byok" else None, own_error=error or own_error)
+
+    def test_their_own_model_writes_and_ours_is_not_used(self):
+        own = FakeModel(GOOD)
+        own.model = "gemini-own"
+        out = self.own_ai(own).generate("script-engine", {}, "test", brand=BRAND, cid="byok")
+        self.assertEqual(out["keyword"], "CALM")
+        self.assertEqual((len(own.calls), self.platform.calls), (1, []))
+        self.assertEqual(self.log[-1]["model"], "own:gemini-own", "logged as their key, so it costs us nothing")
+
+    def test_others_still_use_ours(self):
+        own = FakeModel()
+        ai = self.own_ai(own)
+        self.platform.answers.append(GOOD)
+        ai.generate("script-engine", {}, "test", brand=BRAND, cid="someone-else")
+        self.assertEqual((len(self.platform.calls), own.calls), (1, []))
+
+    def test_a_failing_own_key_stops_with_its_reason_and_never_falls_back(self):
+        class Broken(FakeModel):
+            def run_structured(self, *a, **kw):
+                raise RuntimeError("401 from Google")
+        ai = self.own_ai(Broken())
+        with self.assertRaises(core.GrowthOwnKeyError) as ctx:
+            ai.produce("script-engine", "script-grader", {}, "test", kind="script",
+                       guard_fields=lambda o: {"spoken": o["spoken"]}, brand=BRAND, cid="byok")
+        self.assertEqual(ctx.exception.code, "invalid_key")
+        self.assertIn("Google", ctx.exception.message)
+        self.assertEqual(self.platform.calls, [], "never our key instead")
+        self.assertEqual(self.errors, [("byok", "RuntimeError")])
+
+    def test_a_missing_own_key_is_asked_for_before_any_call(self):
+        def needs_key(cid):
+            raise core.GrowthOwnKeyError("not_configured", "Add your Gemini key first.")
+        ai = core.GrowthAI(FakeModel(GOOD), own_model=needs_key)
+        with self.assertRaises(core.GrowthOwnKeyError):
+            ai.generate("script-engine", {}, "test", brand=BRAND, cid="byok")
+        self.assertEqual(ai.model.calls, [])
+
+    def test_own_key_calls_cost_us_nothing_in_the_usage_figures(self):
+        from app.growth import usage
+        self.assertEqual(usage.cost_inr("own:gemini-3.8-flash", 10_000, 10_000), 0)
+        self.assertGreater(usage.cost_inr("gemini-3.8-flash", 10_000, 10_000), 0)

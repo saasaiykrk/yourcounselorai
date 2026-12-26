@@ -46,7 +46,7 @@ if HAVE:
 
 KEY_SECRET, WEBHOOK_SECRET = "test_key_secret", "test_webhook_secret"
 FUNNEL_SECRET = "funnel_secret_123"
-OWN_KEY = "sk-ant-api03-" + "x" * 80 + "AbCd"
+OWN_KEY = "AIza" + "x" * 31 + "AbCd"          # BYOK takes Gemini keys only (owner, 26 Dec 2026)
 GEMINI_KEY = "AIza" + "g" * 31 + "WxYz"
 CASE = "34F, panic attacks for 4 weeks, sudden onset, avoids the metro. Asked and absent for risk."
 
@@ -773,7 +773,7 @@ class BillingApiTests(unittest.TestCase):
 
         def fake(k, model):
             if outcome:
-                raise byok.ByokError(outcome, byok.provider_of(k))
+                raise byok.ByokError(outcome)
         byok.check_key = fake
         try:
             return self.client.put("/v1/billing/byok", json={"api_key": key})
@@ -786,7 +786,7 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual(r.status_code, 422)
         self.assertIsNone(billing_db.byok_get(self.cid))
         r = self.save_key()
-        self.assertEqual(r.json(), {"connected": True, "status": "valid", "last4": "AbCd", "provider": "anthropic"})
+        self.assertEqual(r.json(), {"connected": True, "status": "valid", "last4": "AbCd", "provider": "gemini"})
         stored = billing_db.byok_get(self.cid)
         self.assertNotIn(OWN_KEY.encode(), bytes(stored["ciphertext"]))
         everything = json.dumps(self.client.get("/v1/billing/me").json()) + json.dumps(
@@ -815,8 +815,9 @@ class BillingApiTests(unittest.TestCase):
         self.byok_on()
         self.save_key()
         main.PIPELINE = Pipeline(main.SKILL, PlatformMustNotRun(), main.ICD)
-        for exc, code, retry in ((anthropic_error(anthropic.RateLimitError, 429), "rate_limited", True),
-                                 (anthropic_error(anthropic.AuthenticationError, 401), "invalid_key", False)):
+        from app.gemini_client import GeminiError
+        for exc, code, retry in ((GeminiError(429, "Resource has been exhausted"), "rate_limited", True),
+                                 (GeminiError(401, "unauthenticated"), "invalid_key", False)):
             self.own.append(OwnKeyModel(OWN_KEY, fail=exc))
             r = self.guided_report(use_own_key=True)
             self.assertEqual(r.status_code, 424, r.text)
@@ -890,11 +891,40 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual((type(g).__name__, g.model, g.keyless), ("GeminiClient", byok.model_for(GEMINI_KEY, "x"), False))
         self.assertIn(g.model, {m["id"] for m in ai_models.APPROVED})
 
-    def test_a_key_of_neither_kind_is_refused_before_any_check(self):
+    def test_only_a_gemini_key_is_taken(self):
         self.byok_on()
-        r = self.save_key(key="sk-proj-" + "z" * 60)
-        self.assertEqual((r.status_code, r.json()["detail"]["code"]), (422, "format"))
-        self.assertIn("AIza", r.json()["detail"]["message"])
+        for other in ("sk-proj-" + "z" * 60, "sk-ant-api03-" + "x" * 80 + "AbCd"):
+            r = self.save_key(key=other)
+            self.assertEqual((r.status_code, r.json()["detail"]["code"]), (422, "format"), other[:8])
+            self.assertIn("AIza", r.json()["detail"]["message"])
+        self.assertIsNone(billing_db.byok_get(self.cid))
+
+    # --- Growth Studio on the counsellor's own Gemini key (owner, 26 Dec 2026) ------------------------------
+    def test_byok_scale_growth_ai_uses_their_own_gemini_key(self):
+        from app.gemini_client import GeminiError
+        from app.growth.core import GrowthOwnKeyError
+        svc = main.BILLING
+        self.assertIsNone(svc.growth_own_model(self.cid), "pricing off: everyone uses ours")
+        self.byok_on()
+        with self.assertRaises(GrowthOwnKeyError) as ctx:
+            svc.growth_own_model(self.cid)
+        self.assertEqual(ctx.exception.code, "not_configured")
+        self.assertIn("Gemini", ctx.exception.message)
+        self.save_key()
+        m = svc.growth_own_model(self.cid)
+        self.assertEqual(m.api_key, OWN_KEY, "their key, not ours")
+        err = svc.growth_own_error(self.cid, GeminiError(400, "API key not valid. Please pass a valid API key."))
+        self.assertEqual((err.code, "Google" in err.message), ("invalid_key", True))
+        self.assertEqual(billing_db.byok_get(self.cid)["status"], "invalid")
+        with self.assertRaises(GrowthOwnKeyError) as ctx:
+            svc.growth_own_model(self.cid)
+        self.assertEqual(ctx.exception.code, "invalid_key", "a key known to be bad is not tried again")
+        self.assertIs(main.GROWTH_AI.own_model.__self__, svc, "scripts and guides ask the billing service")
+
+    def test_scale_and_other_plans_keep_using_ours(self):
+        self.configure({"enabled": True})
+        self.paid(self.buy("scale"))
+        self.assertIsNone(main.BILLING.growth_own_model(self.cid))
 
     def test_own_key_not_offered_when_switched_off(self):
         self.configure({"enabled": True, "plans": {"byok_scale": {"enabled": False}}})

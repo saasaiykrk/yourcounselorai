@@ -10,7 +10,7 @@ Clinician (signed in):
   GET    /v1/billing/orders/{id}           → one order (also reconciles a pending payment)
   GET    /v1/billing/orders                → payment history
   GET    /v1/billing/ledger                → credit history
-  PUT    /v1/billing/byok                  → save (after checking) the clinician's own Gemini or Anthropic key
+  PUT    /v1/billing/byok                  → save (after checking) the clinician's own Gemini key
   POST   /v1/billing/byok/check            → check the saved key again
   DELETE /v1/billing/byok                  → remove it
 Razorpay:
@@ -277,6 +277,36 @@ class BillingService:
     def model_for(self, f: Funding):
         return self.model_factory(f.api_key) if f.kind == "byok" else None
 
+    # --- Growth Studio on the counsellor's own Gemini key (owner, 26 Dec 2026) ------------------------
+    def growth_own_model(self, cid):
+        """BYOK Scale: the counsellor's own Gemini model for all their Growth AI work (scripts, guides, the
+        reel editor), never ours. None for everyone else (and while pricing is off). Raises GrowthOwnKeyError
+        if they have no working key yet. Credits and daily limits are unchanged."""
+        from .growth.core import GrowthOwnKeyError
+        if self.vault is None or not (self.store_on() and self.enabled()):
+            return None
+        f = self.features(cid)
+        if "guided_own_key" not in f or "guided_included" in f:     # Scale (also) bought: our AI is paid for
+            return None
+        cred = self.store.byok_get(cid)
+        if not cred:
+            raise GrowthOwnKeyError("not_configured", "On BYOK Scale, AI work uses your own Gemini key. Add it under "
+                                                      "Pricing → Use my own AI key.")
+        if cred["status"] != "valid":
+            raise GrowthOwnKeyError("invalid_key", byok.ByokError("invalid_key").message)
+        key = self.open_key({"id": cid}, cred)
+        if key is None:
+            raise GrowthOwnKeyError("not_configured", byok.ByokError("not_configured").message)
+        return self.model_factory(key)
+
+    def growth_own_error(self, cid, exc: Exception):
+        """The counsellor's key failed during Growth work: the reason to show; a bad key is marked so."""
+        from .growth.core import GrowthOwnKeyError
+        err = byok.map_error(exc)
+        if err.code in ("invalid_key", "no_access") and self.store_on():
+            self.store.byok_mark(cid, "invalid", err.code)
+        return GrowthOwnKeyError(err.code, err.message)
+
     # --- Growth Studio credits (P1-14) ---------------------------------------------------------
     def growth_offer(self, c) -> dict | None:
         """The Growth pack this clinician can buy now, or None (pricing off, pack switched off, or Learn)."""
@@ -429,7 +459,7 @@ class BillingService:
             self.store.release(c["id"], f.request_key, "report failed")
         if f.kind != "byok":
             return None
-        err = byok.map_error(exc, byok.provider_of(f.api_key or "") or "anthropic")
+        err = byok.map_error(exc)
         self.store.byok_log(c["id"], f.report_type, err.code)
         if err.code in ("invalid_key", "no_access"):
             self.store.byok_mark(c["id"], "invalid", err.code)
@@ -682,8 +712,8 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
         key = body.api_key.get_secret_value().strip()
         if not byok.looks_like_key(key):
             raise HTTPException(422, {"error": "byok_invalid", "code": "format",
-                                      "message": "That does not look like a Gemini API key (it starts with AIza) "
-                                                 "or an Anthropic key (it starts with sk-ant-)."})
+                                      "message": "That does not look like a Gemini API key (it starts with AIza). "
+                                                 "Create one at aistudio.google.com → Get API key."})
         try:
             byok.check_key(key, svc.cfg.claude_model)
         except byok.ByokError as e:

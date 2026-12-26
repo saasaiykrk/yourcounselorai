@@ -517,7 +517,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      const key = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789-AbCd';
+      const key = 'AIzaabcdefghijklmnopqrstuvwxyz01234AbCd';
       await tester.enterText(find.byType(TextField), key);
       await tester.tap(find.text('Check and save'));
       await tester.pumpAndSettle();
@@ -531,7 +531,7 @@ void main() {
       expect(container.read(useOwnKeyProvider), isTrue);
     });
 
-    testWidgets('a Gemini key is accepted, the safety tip shows, a wrong kind of key is refused', (tester) async {
+    testWidgets('a Gemini key is accepted, the safety tip shows, any other key is refused', (tester) async {
       final repo = FakeBilling(
         plansValue: plans,
         statusValue: const BillingStatus(enabled: true, ownKey: OwnKeyStatus(available: true, included: true)),
@@ -543,7 +543,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'sk-proj-${'z' * 50}');
       await tester.tap(find.text('Check and save'));
       await tester.pumpAndSettle();
-      expect(repo.savedKeys, isEmpty, reason: 'neither a Gemini nor an Anthropic key');
+      expect(repo.savedKeys, isEmpty, reason: 'not a Gemini key');
       expect(find.textContaining('starts with AIza'), findsOneWidget);
       final gemini = 'AIza${'g' * 31}WxYz';
       await tester.enterText(find.byType(TextField), gemini);
@@ -554,7 +554,7 @@ void main() {
 
     test('own key shapes match the server', () {
       expect(looksLikeOwnKey('AIza${'S' * 35}'), isTrue);
-      expect(looksLikeOwnKey('sk-ant-api03-${'x' * 40}'), isTrue);
+      expect(looksLikeOwnKey('sk-ant-api03-${'x' * 40}'), isFalse, reason: 'Gemini keys only');
       for (final bad in ['', 'AIza', 'sk-ant-', 'AIza${'S' * 20} ${'S' * 14}', 'sk-${'x' * 50}']) {
         expect(looksLikeOwnKey(bad), isFalse, reason: bad);
       }

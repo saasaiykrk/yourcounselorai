@@ -10,7 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/layout.dart';
 import '../../core/widgets/surfaces.dart';
 
-/// "Use my own AI key": a Google Gemini key (recommended) or an Anthropic key. The key is typed here, sent
+/// "Use my own AI key": a Google Gemini key (owner, 26 Dec 2026: Gemini only). The key is typed here, sent
 /// once to the server over HTTPS, checked with its provider, and stored encrypted there. The phone never stores it, and only its last 4
 /// characters are ever shown again. Screenshots are blocked on this screen.
 class OwnKeyScreen extends ConsumerStatefulWidget {
@@ -58,7 +58,7 @@ class _OwnKeyScreenState extends ConsumerState<OwnKeyScreen> {
     if (!looksLikeOwnKey(key)) {
       throw const BillingRefused(
         code: 'format',
-        message: 'That does not look like a Gemini API key (it starts with AIza) or an Anthropic key (sk-ant-).',
+        message: 'That does not look like a Gemini API key (it starts with AIza).',
       );
     }
     final r = await ref.read(billingRepositoryProvider).saveOwnKey(key);
@@ -125,8 +125,8 @@ class _OwnKeyScreenState extends ConsumerState<OwnKeyScreen> {
                 const PageHeading(
                   'Your own AI key',
                   message:
-                      'AI-Guided reports are written with your key, and your AI provider bills you for that use '
-                      'directly. A Google Gemini key is recommended; an Anthropic key also works.',
+                      'Your AI work is done with your own Google Gemini key, and Google bills you for that use '
+                      'directly.',
                 ),
                 if (instructions.isNotEmpty) Text(instructions, style: AppText.small),
                 _Facts(included: k.included, planName: plan?.name ?? 'BYOK Scale'),
@@ -191,10 +191,7 @@ class _OwnKeyScreenState extends ConsumerState<OwnKeyScreen> {
                     enableIMEPersonalizedLearning: false,
                     keyboardType: TextInputType.visiblePassword,
                     autofillHints: const <String>[],
-                    decoration: const InputDecoration(
-                      labelText: 'Gemini API key (recommended) or Anthropic key',
-                      hintText: 'AIza… or sk-ant-…',
-                    ),
+                    decoration: const InputDecoration(labelText: 'Gemini API key', hintText: 'AIza…'),
                     onSubmitted: (_) => _save(),
                   ),
                   FilledButton(
@@ -210,7 +207,7 @@ class _OwnKeyScreenState extends ConsumerState<OwnKeyScreen> {
                   icon: Icons.shield_outlined,
                   text:
                       'Safety tip: make a separate key just for YourCounselor, and set a monthly spend limit on it in '
-                      'your Google AI Studio or Anthropic account. If a key is ever misused, the limit caps the cost, '
+                      'your Google AI Studio account. If a key is ever misused, the limit caps the cost, '
                       'and you can remove the key here at any time.',
                 ),
                 const NoticeBanner(
@@ -235,11 +232,10 @@ class _OwnKeyScreenState extends ConsumerState<OwnKeyScreen> {
   };
 }
 
-/// A Google Gemini key ("AIza…") or an Anthropic key ("sk-ant-…"), the same shapes the server accepts.
+/// A Google Gemini key ("AIza…"), the same shape the server accepts.
 bool looksLikeOwnKey(String key) {
   final k = key.trim();
   if (k.contains(' ') || k.codeUnits.any((c) => c > 127)) return false;
-  if (k.startsWith('sk-ant-')) return k.length >= 40 && k.length <= 300;
   if (k.startsWith('AIza')) return k.length >= 30 && k.length <= 100;
   return false;
 }
@@ -257,6 +253,7 @@ class _Facts extends StatelessWidget {
           ? 'Your plan, $planName, includes reports with your own key.'
           : 'Using your own key is part of $planName.',
       'AI-Guided reports with your key are unlimited and use no report credits.',
+      'Your scripts, free guides and the AI reel editor also run on your key, never ours.',
       'Quick consults are bought per report.',
     ];
     return AppCard(

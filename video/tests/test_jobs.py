@@ -86,6 +86,20 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(list(self.tmp.glob("reel-*")), [], "work folder cleaned up")
         self.assertIsNone(process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp), "queue empty")
 
+    def test_the_editor_ai_is_asked_for_this_counsellor(self):
+        """BYOK Scale (owner, 26 Dec 2026): the AI editor runs on the counsellor's own Gemini key, so it is told whose
+        reel this is. A failing AI never stops the reel: the free planner takes over."""
+        job = self.upload()
+        seen = []
+
+        def ai(inputs, cid=None):
+            seen.append(cid)
+            raise RuntimeError("their key failed")
+        ai.per_counsellor = True
+        process_one(self.j, self.s, FakeTranscriber(SPEECH), self.tmp, ai=ai)
+        self.assertEqual(seen, [CID])
+        self.assertEqual(self.j.get(job["id"])["status"], "done")
+
     def test_ethics_check_of_the_spoken_words_only_when_chosen(self):
         # Owner, 19 Dec 2026: counsellors choose whether the Ethics Guard reads their own spoken words.
         seen = []
