@@ -171,9 +171,14 @@ CONSULT = ConsultationEngine(load_consult_prompts(CFG.skill_dir), MODEL, PIPELIN
 
 
 def _own_key_model(api_key: str):
-    """A clinician's own Anthropic key, for their reports only. Never a fallback to the platform key."""
+    """A clinician's own key (Gemini or Anthropic), for their reports only. Never a fallback to the platform key.
+    The model comes from the approved list (byok.model_for); same skill, cleaner and inspector as always."""
+    model = byok.model_for(api_key, CFG.claude_model)
+    if byok.provider_of(api_key) == "gemini":
+        from .gemini_client import GeminiClient
+        return GeminiClient(api_key, model)
     from .claude_client import AnthropicClient
-    return AnthropicClient(api_key, CFG.claude_model)
+    return AnthropicClient(api_key, model)
 
 
 def _billing_store():
@@ -321,7 +326,7 @@ class ConsultIn(BaseModel):
     client_redaction_counts: dict[str, int] = {}
     level: str | None = Field(default=None, pattern="^(L1|L2|L3)$")   # honoured only in DEV_MODE
     request_id: str | None = Field(default=None, pattern="^[A-Za-z0-9_-]{8,64}$")  # a retry is never charged twice
-    use_own_key: bool = False      # generate with the clinician's own Anthropic key (BYOK)
+    use_own_key: bool = False      # generate with the clinician's own AI key (BYOK)
 
 
 class IncidentIn(BaseModel):
@@ -380,7 +385,7 @@ class SnapshotIn(BaseModel):
 
 class ReportIn(BaseModel):
     force: bool = False            # "Generate report now" before the intake has finished
-    use_own_key: bool = False      # generate with the clinician's own Anthropic key (BYOK)
+    use_own_key: bool = False      # generate with the clinician's own AI key (BYOK)
 
 
 class DeleteAccountIn(BaseModel):

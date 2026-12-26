@@ -10,7 +10,7 @@ Clinician (signed in):
   GET    /v1/billing/orders/{id}           → one order (also reconciles a pending payment)
   GET    /v1/billing/orders                → payment history
   GET    /v1/billing/ledger                → credit history
-  PUT    /v1/billing/byok                  → save (after checking) the clinician's own Anthropic key
+  PUT    /v1/billing/byok                  → save (after checking) the clinician's own Gemini or Anthropic key
   POST   /v1/billing/byok/check            → check the saved key again
   DELETE /v1/billing/byok                  → remove it
 Razorpay:
@@ -357,7 +357,9 @@ class BillingService:
         bal = self.store.balance(c["id"])
         credits = bal["growth"]
         # Own scripts and raw video downloads (owner, 24 Dec 2026): Scale / BYOK Scale, or any credits left.
-        own = daily or any(v > 0 for v in bal.values())
+        # Monthly BYOK Scale has no free script but is still BYOK Scale (owner, 26 Dec 2026): pasting your own
+        # script uses no AI, so it stays open after the monthly reports are used.
+        own = daily or bool(f & {"reel_daily", "guided_own_key"}) or any(v > 0 for v in bal.values())
         offer = self.growth_offer(c)
         locked = not (daily or "growth_packs" in f or credits)
         used = daily and self.store.growth_daily_used(c["id"])
@@ -427,7 +429,7 @@ class BillingService:
             self.store.release(c["id"], f.request_key, "report failed")
         if f.kind != "byok":
             return None
-        err = byok.map_error(exc)
+        err = byok.map_error(exc, byok.provider_of(f.api_key or "") or "anthropic")
         self.store.byok_log(c["id"], f.report_type, err.code)
         if err.code in ("invalid_key", "no_access"):
             self.store.byok_mark(c["id"], "invalid", err.code)
@@ -672,7 +674,7 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
         _, cfg = svc.config()
         if svc.vault is None or not (cfg["enabled"] and cfg["plans"]["byok_scale"]["enabled"]):
             raise HTTPException(409, {"error": "byok_unavailable",
-                                      "message": "Using your own Anthropic key is not available."})
+                                      "message": "Using your own AI key is not available."})
 
     @app.put("/v1/billing/byok")
     def byok_save(body: ByokIn, c: dict = Depends(verified_clinician)):
@@ -680,14 +682,15 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
         key = body.api_key.get_secret_value().strip()
         if not byok.looks_like_key(key):
             raise HTTPException(422, {"error": "byok_invalid", "code": "format",
-                                      "message": "That does not look like an Anthropic API key (it starts with sk-ant-)."})
+                                      "message": "That does not look like a Gemini API key (it starts with AIza) "
+                                                 "or an Anthropic key (it starts with sk-ant-)."})
         try:
             byok.check_key(key, svc.cfg.claude_model)
         except byok.ByokError as e:
             status = 503 if e.code in ("rate_limited", "provider_error") else 422
             raise HTTPException(status, {"error": "byok_invalid", "code": e.code, "message": e.message})
         svc.store.byok_save(c["id"], svc.vault.seal(c["id"], key), "valid", None)
-        return {"connected": True, "status": "valid", "last4": key[-4:]}
+        return {"connected": True, "status": "valid", "last4": key[-4:], "provider": byok.provider_of(key)}
 
     @app.post("/v1/billing/byok/check")
     def byok_recheck(c: dict = Depends(verified_clinician)):
@@ -705,9 +708,9 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
             if e.code in ("invalid_key", "no_access"):
                 svc.store.byok_mark(c["id"], "invalid", e.code)
             return {"connected": True, "status": "invalid" if e.code in ("invalid_key", "no_access") else cred["status"],
-                    "last4": cred["last4"], "code": e.code, "message": e.message}
+                    "last4": cred["last4"], "code": e.code, "message": e.message, "provider": byok.provider_of(key)}
         svc.store.byok_mark(c["id"], "valid", None)
-        return {"connected": True, "status": "valid", "last4": cred["last4"]}
+        return {"connected": True, "status": "valid", "last4": cred["last4"], "provider": byok.provider_of(key)}
 
     @app.delete("/v1/billing/byok")
     def byok_remove(c: dict = Depends(verified_clinician)):

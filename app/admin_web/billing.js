@@ -384,7 +384,7 @@ async function openSub(u) {
         el("button", { type: "button", class: "btn primary small", text: "Give a plan…", onclick: () => grantDialog(u, reload) }),
         el("button", { type: "button", class: "btn ghost small", text: "Adjust credits…", onclick: () => adjustDialog(u, reload) })),
       el("h3", { text: "Plans and credits" }), ...(ents.length ? ents : [empty("No plans or credits.")]),
-      el("h3", { text: "Own Anthropic key" }),
+      el("h3", { text: "Own AI keys (Gemini or Anthropic)" }),
       el("p", { class: "small", text: k ? "Status: " + k.status + " · ends in …" + k.last4 + " · last checked " + when(k.validated_at) +
         (k.last_error ? " · last problem: " + k.last_error : "") : "Not connected." }),
       el("h3", { text: "Payments" }),

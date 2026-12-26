@@ -10,8 +10,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/layout.dart';
 import '../../core/widgets/surfaces.dart';
 
-/// "Use My Anthropic API Key". The key is typed here, sent once to the server over HTTPS, checked
-/// with Anthropic, and stored encrypted there. The phone never stores it, and only its last 4
+/// "Use my own AI key": a Google Gemini key (recommended) or an Anthropic key. The key is typed here, sent
+/// once to the server over HTTPS, checked with its provider, and stored encrypted there. The phone never stores it, and only its last 4
 /// characters are ever shown again. Screenshots are blocked on this screen.
 class OwnKeyScreen extends ConsumerStatefulWidget {
   const OwnKeyScreen({super.key});
@@ -55,10 +55,10 @@ class _OwnKeyScreenState extends ConsumerState<OwnKeyScreen> {
 
   Future<void> _save() => _run(() async {
     final key = _key.text.trim();
-    if (!key.startsWith('sk-ant-') || key.length < 40) {
+    if (!looksLikeOwnKey(key)) {
       throw const BillingRefused(
         code: 'format',
-        message: 'That does not look like an Anthropic API key (it starts with sk-ant-).',
+        message: 'That does not look like a Gemini API key (it starts with AIza) or an Anthropic key (sk-ant-).',
       );
     }
     final r = await ref.read(billingRepositoryProvider).saveOwnKey(key);
@@ -72,7 +72,7 @@ class _OwnKeyScreenState extends ConsumerState<OwnKeyScreen> {
   Future<void> _check() => _run(() async {
     final r = await ref.read(billingRepositoryProvider).checkOwnKey();
     if (r.status != 'valid' || r.message != null) {
-      _error = r.message ?? 'Anthropic did not accept this key.';
+      _error = r.message ?? 'Your AI provider did not accept this key.';
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your key works.')));
     }
@@ -104,7 +104,7 @@ class _OwnKeyScreenState extends ConsumerState<OwnKeyScreen> {
     final use = ref.watch(useOwnKeyProvider);
     return ProtectedScreen(
       child: Scaffold(
-        appBar: AppBar(title: const Text('Your Anthropic API key')),
+        appBar: AppBar(title: const Text('Your own AI key')),
         body: status.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (_, _) => Center(
@@ -114,9 +114,7 @@ class _OwnKeyScreenState extends ConsumerState<OwnKeyScreen> {
             final k = s.ownKey;
             if (!k.available) {
               return const PageBody(
-                children: [
-                  PageHeading('Not available', message: 'Using your own Anthropic key is not offered right now.'),
-                ],
+                children: [PageHeading('Not available', message: 'Using your own AI key is not offered right now.')],
               );
             }
             final showForm = !k.connected || _replacing;
@@ -125,9 +123,10 @@ class _OwnKeyScreenState extends ConsumerState<OwnKeyScreen> {
               gap: 14,
               children: [
                 const PageHeading(
-                  'Your Anthropic API key',
+                  'Your own AI key',
                   message:
-                      'AI-Guided reports are written with your key, and Anthropic bills you for that use directly.',
+                      'AI-Guided reports are written with your key, and your AI provider bills you for that use '
+                      'directly. A Google Gemini key is recommended; an Anthropic key also works.',
                 ),
                 if (instructions.isNotEmpty) Text(instructions, style: AppText.small),
                 _Facts(included: k.included, planName: plan?.name ?? 'BYOK Scale'),
@@ -192,7 +191,10 @@ class _OwnKeyScreenState extends ConsumerState<OwnKeyScreen> {
                     enableIMEPersonalizedLearning: false,
                     keyboardType: TextInputType.visiblePassword,
                     autofillHints: const <String>[],
-                    decoration: const InputDecoration(labelText: 'Anthropic API key', hintText: 'sk-ant-…'),
+                    decoration: const InputDecoration(
+                      labelText: 'Gemini API key (recommended) or Anthropic key',
+                      hintText: 'AIza… or sk-ant-…',
+                    ),
                     onSubmitted: (_) => _save(),
                   ),
                   FilledButton(
@@ -204,9 +206,17 @@ class _OwnKeyScreenState extends ConsumerState<OwnKeyScreen> {
                 ],
                 if (_error != null) NoticeBanner(icon: Icons.error_outline_rounded, tone: Tone.check, text: _error!),
                 const NoticeBanner(
+                  key: ValueKey('own-key-tip'),
+                  icon: Icons.shield_outlined,
+                  text:
+                      'Safety tip: make a separate key just for YourCounselor, and set a monthly spend limit on it in '
+                      'your Google AI Studio or Anthropic account. If a key is ever misused, the limit caps the cost, '
+                      'and you can remove the key here at any time.',
+                ),
+                const NoticeBanner(
                   icon: Icons.lock_outline_rounded,
                   text:
-                      'Your key is checked with Anthropic, stored encrypted on our server and never shown again — only '
+                      'Your key is checked with its provider, stored encrypted on our server and never shown again — only '
                       'its last 4 characters. It is never stored on this device. Case text is still cleaned of '
                       'identifiers before anything is sent.',
                 ),
@@ -219,10 +229,19 @@ class _OwnKeyScreenState extends ConsumerState<OwnKeyScreen> {
   }
 
   static String _reason(String code) => switch (code) {
-    'invalid_key' => 'Anthropic did not accept this key.',
+    'invalid_key' => 'Your AI provider did not accept this key.',
     'no_access' => 'This key cannot use the model the app needs.',
     _ => 'The last check failed.',
   };
+}
+
+/// A Google Gemini key ("AIza…") or an Anthropic key ("sk-ant-…"), the same shapes the server accepts.
+bool looksLikeOwnKey(String key) {
+  final k = key.trim();
+  if (k.contains(' ') || k.codeUnits.any((c) => c > 127)) return false;
+  if (k.startsWith('sk-ant-')) return k.length >= 40 && k.length <= 300;
+  if (k.startsWith('AIza')) return k.length >= 30 && k.length <= 100;
+  return false;
 }
 
 class _Facts extends StatelessWidget {
