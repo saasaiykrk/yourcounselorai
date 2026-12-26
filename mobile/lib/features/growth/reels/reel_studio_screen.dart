@@ -1050,6 +1050,16 @@ class _CreditsBox extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (credits.daily) ...[
+            Text(
+              credits.dailyUsed
+                  ? "You've used today's free AI edit. A new one is ready tomorrow."
+                  : "Today's free AI edit is ready to use.",
+              key: const ValueKey('rs-daily'),
+              style: AppText.label,
+            ),
+            const SizedBox(height: 4),
+          ],
           Text('Complete reels left: ${credits.credits}', key: const ValueKey('rs-credits'), style: AppText.label),
           if (offer != null) ...[
             const SizedBox(height: 4),

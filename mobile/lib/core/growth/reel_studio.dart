@@ -28,6 +28,8 @@ class ReelCredits {
     this.credits = 0,
     this.offer,
     this.maxSeconds = reelMaxMinutes * 60,
+    this.daily = false,
+    this.dailyUsed = false,
   });
 
   factory ReelCredits.fromJson(Map<String, dynamic> j) => ReelCredits(
@@ -35,6 +37,8 @@ class ReelCredits {
     credits: _int(j['credits']),
     offer: j['offer'] is Map ? ReelOffer.fromJson((j['offer'] as Map).cast<String, dynamic>()) : null,
     maxSeconds: j['max_seconds'] is num ? (j['max_seconds'] as num).toInt() : reelMaxMinutes * 60,
+    daily: j['daily'] == true,
+    dailyUsed: j['daily_used'] == true,
   );
 
   /// The server offers AI Reel Studio (it is switched on).
@@ -46,7 +50,11 @@ class ReelCredits {
   /// The longest video this counsellor may send: 1 minute; 15 for admins (the server decides and checks).
   final int maxSeconds;
 
-  bool get canEdit => !pricing || credits > 0;
+  /// Monthly Scale and BYOK Scale: one AI reel edit a day (India time), and whether today's is used.
+  final bool daily;
+  final bool dailyUsed;
+
+  bool get canEdit => !pricing || credits > 0 || (daily && !dailyUsed);
 }
 
 /// What the counsellor chose. Defaults keep the recording as it is: original shape, our captions.

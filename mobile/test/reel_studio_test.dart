@@ -217,6 +217,15 @@ Future<void> _more(WidgetTester tester, {bool advanced = false}) async {
 }
 
 void main() {
+  test('monthly plans: one free AI edit a day opens editing without credits', () {
+    // Owner, 26 Dec 2026: monthly Scale and BYOK Scale give 1 AI reel edit a day (the server holds it).
+    final c = ReelCredits.fromJson({'pricing': true, 'credits': 0, 'daily': true, 'daily_used': false});
+    expect((c.daily, c.dailyUsed, c.canEdit), (true, false, true));
+    final used = ReelCredits.fromJson({'pricing': true, 'credits': 0, 'daily': true, 'daily_used': true});
+    expect(used.canEdit, isFalse);
+    expect(ReelCredits.fromJson({'pricing': true, 'credits': 0}).canEdit, isFalse, reason: 'no plan, no credits');
+  });
+
   testWidgets('before editing, the format, look and caption style are asked; Make waits for a format', (tester) async {
     _tall(tester);
     final fake = FakeReels();

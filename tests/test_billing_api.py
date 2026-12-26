@@ -19,6 +19,7 @@ import importlib.util
 import json
 import os
 import unittest
+from unittest import mock
 import uuid
 from types import SimpleNamespace
 from urllib.parse import urlsplit
@@ -644,6 +645,91 @@ class BillingApiTests(unittest.TestCase):
         self.assertFalse(self.growth_status()["daily_used"])
         self.assertEqual(self.grow().kind, "daily")
         self.assertEqual(self.grow().kind, "credit")
+
+    # --- Monthly Scale and BYOK Scale (owner, 26 December 2026) ---------------------------------------
+    def reel(self):
+        """Start one AI reel edit: the funding ("daily", "credit"), or the HTTPException it raised."""
+        c = {**db.get_clinician(self.cid), "id": self.cid}
+        key = "reel-" + uuid.uuid4().hex
+        try:
+            return main.BILLING.reel_authorize(c, key), key
+        except main.HTTPException as e:
+            return e, key
+
+    def test_monthly_scale_gives_ten_reports_a_free_script_and_a_reel_edit_a_day(self):
+        self.configure({"enabled": True})
+        self.paid(self.buy("scale", period="month"))
+        self.assertEqual(self.balance()["guided"], 10)
+        self.assertEqual(self.grow().kind, "daily", "1 free script a day")
+        c = {**db.get_clinician(self.cid), "id": self.cid}
+        st = main.BILLING.reel_status(c)
+        self.assertEqual((st["daily"], st["daily_used"]), (True, False))
+        f, key = self.reel()
+        self.assertEqual(f, "daily")
+        main.BILLING.reel_settle(self.cid, key, f, True)
+        self.assertTrue(main.BILLING.reel_status(c)["daily_used"])
+        e, _ = self.reel()
+        self.assertEqual(e.status_code, 402, "one a day; more are bought")
+        billing_db.admin_grant(self.cid, "reel_pack", self.admin_id, "test", main.BILLING.config()[1], 1, None)
+        self.assertEqual(self.reel()[0], "credit", "after the free one, reel credits")
+        # Tomorrow (India time) there is a new one; an unused day does not carry over.
+        _sql_exec("update reel_daily_use set day = day - 1 where clinician_id=%s", self.cid)
+        self.assertEqual(self.reel()[0], "daily")
+
+    def test_a_failed_daily_reel_edit_can_be_used_again_the_same_day(self):
+        self.configure({"enabled": True})
+        self.paid(self.buy("scale", period="month"))
+        f, key = self.reel()
+        self.assertEqual(f, "daily")
+        main.BILLING.reel_settle(self.cid, key, f, False)
+        self.assertEqual(self.reel()[0], "daily")
+
+    def test_before_migration_032_the_daily_edit_falls_back_to_reel_credits(self):
+        # The server deploys on merge; the table is made by hand in Supabase. Until then, nothing breaks.
+        self.configure({"enabled": True})
+        self.paid(self.buy("scale", period="month"))
+        billing_db.admin_grant(self.cid, "reel_pack", self.admin_id, "test", main.BILLING.config()[1], 1, None)
+
+        def missing(*_a):
+            raise RuntimeError("relation reel_daily_use does not exist")
+        with mock.patch.object(billing_db, "reel_daily_take", missing), \
+                mock.patch.object(billing_db, "reel_daily_used", missing):
+            c = {**db.get_clinician(self.cid), "id": self.cid}
+            self.assertEqual((main.BILLING.reel_status(c)["daily"]), False)
+            self.assertEqual(self.reel()[0], "credit")
+
+    def test_yearly_scale_stays_as_it_was(self):
+        self.configure({"enabled": True})
+        self.paid(self.buy("scale", period="year"))
+        self.assertEqual(self.grow().kind, "daily")
+        e, _ = self.reel()
+        self.assertEqual(e.status_code, 402, "no daily reel edit on yearly Scale")
+
+    def test_monthly_byok_scale_gives_two_reports_and_a_reel_edit_a_day_but_no_free_script(self):
+        self.configure({"enabled": True})
+        self.paid(self.buy("byok_scale", period="month"))
+        self.assertEqual(self.balance()["guided"], 2)
+        self.assertEqual(self.guided_report().json()["reply"]["status"], "delivered", "a report from the 2")
+        self.assertEqual(self.balance()["guided"], 1)
+        e = self.grow()
+        self.assertEqual((e.status_code, e.detail["plan"]), (402, "growth_pack"), "no free script")
+        self.assertEqual(self.reel()[0], "daily")
+
+    def test_yearly_byok_scale_keeps_the_free_script_and_has_no_reports(self):
+        self.configure({"enabled": True})
+        self.paid(self.buy("byok_scale", period="year"))
+        self.assertEqual(self.balance()["guided"], 0)
+        self.assertEqual(self.grow().kind, "daily")
+        self.assertEqual(self.reel()[0].status_code, 402)
+
+    def test_a_refunded_monthly_byok_scale_ends_its_reports(self):
+        self.configure({"enabled": True})
+        o = self.paid(self.buy("byok_scale", period="month"))
+        self.assertEqual(self.balance()["guided"], 2)
+        self.who = self.admin_id
+        r = self.client.post(f"/v1/admin/payments/{o['id']}/refund", json={"reason": "test"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.balance()["guided"], 0)
 
     def test_a_failed_free_script_can_be_used_again_the_same_day(self):
         self.configure({"enabled": True})

@@ -267,6 +267,10 @@ def _production_hooks():                # pragma: no cover - needs the real app 
     from app import billing_db
 
     def settle(job, delivered):
+        if (job.get("options") or {}).get("funding") == "daily":     # monthly plans: today's free edit
+            if not delivered:
+                billing_db.reel_daily_give_back(job["clinician_id"], str(job["id"]))
+            return
         if (job.get("options") or {}).get("funding") == "credit":
             (billing_db.consume(job["clinician_id"], str(job["id"])) if delivered
              else billing_db.release(job["clinician_id"], str(job["id"]), "reel not delivered"))

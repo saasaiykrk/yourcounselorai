@@ -78,7 +78,7 @@ def delete_account(cid) -> str:
             for table in ("byok_credentials", "google_connections", "appointments", "time_off",
                           "availability_windows", "booking_settings", "growth_brand_kits", "growth_guard_log", "growth_ai_calls",
                           "growth_topic_confirmations", "growth_topic_usage", "growth_handouts",
-                          "growth_scripts", "growth_daily_use"):
+                          "growth_scripts", "growth_daily_use", "reel_daily_use"):
                 c.execute(f"delete from {table} where clinician_id=%s", (str(cid),))
             c.execute("update entitlements set status='cancelled' where clinician_id=%s and status='active'",
                       (str(cid),))

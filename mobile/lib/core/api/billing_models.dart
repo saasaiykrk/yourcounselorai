@@ -60,6 +60,7 @@ class PlanOffer {
     this.wasYear = 0,
     this.includes = const {},
     this.table = const {},
+    this.monthTable = const {},
     this.trialDays = 0,
     this.guidedPerMonth = 0,
     this.extraPrice = 0,
@@ -81,6 +82,7 @@ class PlanOffer {
     wasYear: _int(j['was_year']),
     includes: _strings(j['includes']).toSet(),
     table: {for (final e in ((j['table'] as Map?) ?? const {}).entries) '${e.key}': e.value as String?},
+    monthTable: {for (final e in ((j['month_table'] as Map?) ?? const {}).entries) '${e.key}': e.value as String?},
     trialDays: _int(j['trial_days']),
     guidedPerMonth: _int(j['guided_per_month']),
     extraPrice: _int(j['extra_price']),
@@ -112,6 +114,12 @@ class PlanOffer {
 
   /// The comparison table: row key → "Included" / other text, or null for "Not included".
   final Map<String, String?> table;
+
+  /// Scale and BYOK Scale give something different when bought by the month (owner, 26 Dec 2026); empty otherwise.
+  final Map<String, String?> monthTable;
+
+  /// The comparison table for the period shown.
+  Map<String, String?> tableFor(String period) => period == 'month' && monthTable.isNotEmpty ? monthTable : table;
 
   /// Learn: free days for new clinicians. Scale: AI-Guided reports a month and the extra report price.
   final int trialDays;

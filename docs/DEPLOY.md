@@ -181,6 +181,18 @@ How it is protected:
   old value as `BYOK_ENCRYPTION_KEY_PREVIOUS`, the new one as `BYOK_ENCRYPTION_KEY`, and raise
   `BYOK_KEY_VERSION` by 1. Each saved key is re-encrypted with the new value the next time it is used.
 
+## Monthly Scale and BYOK Scale (run migration 032)
+
+1. **Database (before deploying this release):** Supabase → SQL Editor → run `db/migrations/032_reel_daily.sql`
+   (safe to run again). Without it, a monthly Scale or BYOK Scale counsellor can't start an AI reel edit.
+2. **What the monthly plans give** (owner, 26 December 2026; `app/billing.py` → `MONTH_FEATURES`):
+   - Scale, ₹2,999 a month: 10 AI-Guided reports a month, 1 free script a day and 1 AI reel edit a day.
+   - BYOK Scale, ₹1,999 a month: 2 AI-Guided reports a month (admin: Pricing → BYOK Scale), 1 AI reel edit a day,
+     own AI key; no free script a day.
+   - Bought by the year (or given by an admin), both are unchanged.
+   The daily script and reel edit follow India time and don't carry over; a failed edit can be used again that day.
+3. **Sell them by the month:** web admin → Pricing → Scale and BYOK Scale → tick **Sell monthly**, then save.
+
 ## Plans: Learn, Practice, BYOK Scale, Scale (run migration 012)
 
 1. **Database (before deploying this release):** Supabase → SQL Editor → run `db/migrations/012_plan_tiers.sql`

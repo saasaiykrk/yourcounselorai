@@ -17,6 +17,9 @@ Pricing plans and report entitlements: the rules, with no web or database code.
   * Outside India: a clinician whose registered mobile number is not +91 pays in US dollars, every price
     converted from ₹ at the admin's rate (usd_rate, ₹ per $1) and rounded up to the next $x.99. A rate of 0
     (the default) keeps everyone on ₹.
+  * Bought by the month (owner, 26 December 2026), Scale also gets one AI reel edit a day, and BYOK Scale gets
+    a few AI-Guided reports a month (byok_scale.month_reports, 2 by default) and one AI reel edit a day but no
+    free script (MONTH_FEATURES). Bought by the year (or given by an admin), both are as below.
   * Growth Studio ("growth"): Scale and BYOK Scale get one free script a day (India time; no carry-over).
     More, on Practice, BYOK Scale or Scale, come from a Growth pack ("growth_pack": 50 credits for ₹1,000,
     valid 365 days by default). One credit = one new script with its free guide, or one AI remake. Learn has
@@ -58,7 +61,19 @@ FEATURES = {
     # Launch Trial: Practice for one month, plus a few AI-Guided reports and Complete reels (owner, Dec 2026).
     "launch": ("library", "pdf", "booking", "appointments", "guided_included", "growth_packs", "reel_packs"),
 }
-ALL_FEATURES = frozenset(f for fs in FEATURES.values() for f in fs)
+# Bought by the month, Scale and BYOK Scale unlock something different (owner, 26 December 2026):
+# Scale: + one AI reel edit a day. BYOK Scale: + its monthly AI-Guided reports and one AI reel edit a day, no free
+# script. "reel_daily" = one AI Reel Studio edit a day, India time, no carry-over (db: reel_daily_use).
+MONTH_FEATURES = {
+    "scale": FEATURES["scale"] + ("reel_daily",),
+    "byok_scale": tuple(f for f in FEATURES["byok_scale"] if f != "growth_daily") + ("guided_included", "reel_daily"),
+}
+ALL_FEATURES = frozenset(f for fs in (*FEATURES.values(), *MONTH_FEATURES.values()) for f in fs)
+
+
+def plan_features(plan: str, period: str | None) -> frozenset:
+    """What a running plan unlocks: by the month, Scale and BYOK Scale differ (MONTH_FEATURES)."""
+    return frozenset(MONTH_FEATURES[plan] if period == "month" and plan in MONTH_FEATURES else FEATURES[plan])
 FEATURE_ROWS = (("library", "Full practice library"), ("pdf", "PDF downloads with your name"),
                 ("booking", "Your booking page with your name and number"), ("appointments", "Appointments in the app"),
                 ("guided", "AI-Guided Case Taking"), ("growth", "Growth Studio (reel scripts and free guides)"))
@@ -86,7 +101,7 @@ DEFAULT_CONFIG: dict = {
                        "prices": {"guided": 19900, "direct": 9900}},
         "learn": _tier(1, "Learn", 59900, 499900, trial_days=90),
         "practice": _tier(2, "Practice", 99900, 599900, 999900),
-        "byok_scale": _tier(3, "BYOK Scale", 199900, 1499900, 1999900,
+        "byok_scale": _tier(3, "BYOK Scale", 199900, 1499900, 1999900, month_reports=2,
                             instructions="Create a key at console.anthropic.com → API keys, then paste it here. "
                                          "Your key is checked, stored encrypted and never shown again."),
         "scale": _tier(4, "Scale", 299900, 1999900, 2999900, guided_per_month=10, extra_price=12900),
@@ -249,6 +264,9 @@ def validate(cfg: dict) -> dict:
                     if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= MAX_REPORTS:
                         problems.append(f"launch.{k}: a whole number from 0 to {MAX_REPORTS}")
             elif name == "byok_scale":
+                v = merged["month_reports"]
+                if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= MAX_REPORTS:
+                    problems.append(f"byok_scale.month_reports: a whole number from 0 to {MAX_REPORTS}")
                 _text(problems, "byok_scale.instructions", merged["instructions"], TEXT_LIMITS["instructions"],
                       required=False)
         out["plans"][name] = merged
@@ -341,9 +359,10 @@ def in_currency(cfg: dict, currency: str) -> dict:
     return out
 
 
-def feature_text(cfg: dict, plan: str, key: str) -> str | None:
-    """One cell of the plans table: what this plan gives for this row, or None for "Not included"."""
-    have = FEATURES[plan]
+def feature_text(cfg: dict, plan: str, key: str, period: str | None = None) -> str | None:
+    """One cell of the plans table: what this plan gives for this row, or None for "Not included". `period`
+    "month": what Scale and BYOK Scale give when bought by the month."""
+    have = plan_features(plan, period)
     if plan == "launch" and key in ("growth", "guided"):
         p = cfg["plans"]["launch"]
         n = p["reels"] if key == "growth" else p["guided_reports"]
@@ -354,11 +373,18 @@ def feature_text(cfg: dict, plan: str, key: str) -> str | None:
     if key == "growth":
         g = cfg["plans"]["growth_pack"]
         pack = f"{g['credits']} for {money(g['price'], cfg['currency'])}" if g["enabled"] else None
+        if "growth_daily" in have and "reel_daily" in have:
+            return "1 free script and 1 AI reel edit a day" + (f" · {pack}" if pack else "")
         if "growth_daily" in have:
             return "1 free script a day" + (f" · {pack}" if pack else "")
+        if "reel_daily" in have:
+            return "1 AI reel edit a day" + (f" · Buy {pack}" if pack and "growth_packs" in have else "")
         return f"Buy {pack}" if pack and "growth_packs" in have else None
     if key != "guided":
         return "Included" if key in have else None
+    if "guided_own_key" in have and "guided_included" in have:
+        n = cfg["plans"]["byok_scale"]["month_reports"]
+        return (f"{n} per month, or unlimited with your own AI key" if n else "Unlimited, with your own AI key")
     if "guided_own_key" in have:
         return "Unlimited, with your own AI key"
     if "guided_included" in have:
@@ -388,7 +414,10 @@ def public_plans(cfg: dict) -> dict:
             if name == "scale":
                 row.update(guided_per_month=p["guided_per_month"], extra_price=p["extra_price"])
             if name == "byok_scale":
-                row["instructions"] = p["instructions"]
+                row.update(instructions=p["instructions"], month_reports=p["month_reports"])
+            if name in MONTH_FEATURES:            # what it gives when bought by the month
+                row.update(month_includes=sorted(plan_features(name, "month")),
+                           month_table={k: feature_text(cfg, name, k, "month") for k, _ in FEATURE_ROWS})
             if name == "launch":
                 row.update(guided_reports=p["guided_reports"], reels=p["reels"], once=True)
         plans.append(row)
@@ -443,7 +472,8 @@ def price_for(cfg: dict, plan: str, report_type: str | None, item: str | None = 
         if period not in PERIODS or not p[f"sell_{period}"]:
             raise NotPurchasable("choose monthly or yearly")
         days = cfg[f"{period}_days"]
-        credits = p["guided_per_month"] * allowance_windows(days) if plan == "scale" else 0
+        credits = (p["guided_per_month"] * allowance_windows(days) if plan == "scale" else
+                   p["month_reports"] if plan == "byok_scale" and period == "month" else 0)
         return Price(plan, None, p[f"price_{period}"], cfg["currency"], credits, days, period=period)
     if period is not None:
         raise NotPurchasable("only a plan has a period")
