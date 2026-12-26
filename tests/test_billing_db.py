@@ -296,7 +296,8 @@ class BillingDbTests(unittest.TestCase):
         rev = {r["plan"]: r for r in billing_db.revenue()["by_plan"] if r["currency"] == "INR"}
         self.assertGreaterEqual(rev["practice"]["collected"], 599900)
         self.assertEqual(rev["byok_scale"]["collected"] if "byok_scale" in rev else 0,
-                         sum(r["amount"] for r in billing_db.admin_orders("paid", "byok_scale", None)) or 0)
+                         sum(r["amount"] - (r.get("refunded_amount") or 0)        # collected = paid minus refunded
+                             for r in billing_db.admin_orders("paid", "byok_scale", None)) or 0)
         mine = [o for o in billing_db.admin_orders(None, None, self.cid)]
         self.assertEqual(sorted(o["status"] for o in billing_db.orders(self.cid)), ["created", "failed", "paid"])
         self.assertEqual(mine, [])  # admin search is by order/payment id, name or email — not clinician id

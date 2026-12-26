@@ -398,7 +398,7 @@ class TierCard extends StatelessWidget {
           ],
           if (plan.description.isNotEmpty) ...[const SizedBox(height: 6), Text(plan.description, style: AppText.small)],
           const SizedBox(height: 10),
-          for (final r in rows) _Row(label: r.label, value: plan.table[r.key]),
+          for (final r in rows) _Row(label: r.label, value: plan.tableFor(period)[r.key]),
           for (final f in plan.features)
             Padding(
               padding: const EdgeInsets.only(top: 6),

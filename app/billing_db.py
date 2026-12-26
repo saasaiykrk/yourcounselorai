@@ -19,7 +19,7 @@ from .db import _conn
 STALE_RESERVATION = timedelta(minutes=20)   # a report that never finished gives its credit back
 CREDIT_PLANS = ("per_report", "scale", "launch", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack", "reel_pack")
 # Which credits pay for which report. sub_30/sub_50 are retired plans: any grant still running keeps working.
-_PAYS = {"guided": ("scale", "launch", "scale_extra", "manual", "sub_30", "sub_50"), "direct": ("manual", "sub_30", "sub_50"),
+_PAYS = {"guided": ("scale", "launch", "byok_scale", "scale_extra", "manual", "sub_30", "sub_50"), "direct": ("manual", "sub_30", "sub_50"),
          "growth": ("growth_pack",), "reel": ("reel_pack",)}
 _TIERS_SQL = "('learn','practice','launch','byok_scale','scale')"
 
@@ -28,7 +28,7 @@ def _counts_credits(e: dict) -> bool:
     """Rows that hold credits (and so can run out). A plan's own row (Learn, Practice, ...) holds none:
     it is the access; Scale's reports are in its monthly allowance rows."""
     return e["plan"] in ("per_report", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack", "reel_pack") or (
-        e["plan"] in ("scale", "launch") and e.get("period") == "allowance")
+        e["plan"] in ("scale", "launch", "byok_scale") and e.get("period") == "allowance")
 
 
 def _now() -> datetime:
@@ -246,6 +246,11 @@ def _grant_tier(c, cid, plan, order, cfg, *, days=None, actor=None, note=None) -
             _insert_ent(c, cid, "scale", None, None, cfg["plans"]["scale"]["guided_per_month"], starts + step * i,
                         starts + step * (i + 1), None, "Scale: AI-Guided reports for this month", actor,
                         "allowance", parent=ent["id"])
+    if plan == "byok_scale" and period == "month" and cfg["plans"]["byok_scale"].get("month_reports"):
+        # Bought by the month: a few AI-Guided reports on the platform key too (owner, 26 December 2026).
+        _insert_ent(c, cid, "byok_scale", None, None, cfg["plans"]["byok_scale"]["month_reports"], starts,
+                    starts + timedelta(days=days), None, "BYOK Scale: AI-Guided reports for this month", actor,
+                    "allowance", parent=ent["id"])
     if plan == "launch":
         # Its reports and Complete reels last as long as the trial, and end with it (children of the plan row).
         p, ends = cfg["plans"]["launch"], starts + timedelta(days=days)
@@ -396,7 +401,7 @@ def plan_features(cid, cfg: dict) -> dict:
                              order by expires_at desc""", (str(cid),)).fetchall()
     feats: set[str] = set()
     for r in rows:
-        feats.update(billing.FEATURES[r["plan"]])
+        feats.update(billing.plan_features(r["plan"], r["period"]))
     return {"features": feats, "plans": [dict(r) for r in rows]}
 
 
@@ -583,6 +588,31 @@ def growth_daily_give_back(cid, request_key: str) -> None:
     """The generation failed: today's free script can be used again."""
     with _conn() as c, c.transaction():
         c.execute("delete from growth_daily_use where clinician_id=%s and request_key=%s", (str(cid), request_key))
+
+
+# --- AI Reel Studio's edit a day (monthly Scale and BYOK Scale; migration 032) ------------------
+def reel_daily_take(cid, request_key: str) -> bool:
+    """Takes today's free reel edit (India time) for this reel job. False if it was already taken today. True again
+    for the same job (a repeated Start)."""
+    with _conn() as c, c.transaction():
+        if c.execute(f"""select 1 from reel_daily_use where clinician_id=%s and day = {_INDIA_DAY} and request_key=%s""",
+                     (str(cid), request_key)).fetchone():
+            return True
+        return c.execute(f"""insert into reel_daily_use (clinician_id, day, request_key)
+                             values (%s, {_INDIA_DAY}, %s) on conflict do nothing returning day""",
+                         (str(cid), request_key)).fetchone() is not None
+
+
+def reel_daily_give_back(cid, request_key: str) -> None:
+    """The edit failed: today's free reel edit can be used again."""
+    with _conn() as c, c.transaction():
+        c.execute("delete from reel_daily_use where clinician_id=%s and request_key=%s", (str(cid), request_key))
+
+
+def reel_daily_used(cid) -> bool:
+    with _conn() as c:
+        return c.execute(f"select 1 from reel_daily_use where clinician_id=%s and day = {_INDIA_DAY}",
+                         (str(cid),)).fetchone() is not None
 
 
 def growth_daily_used(cid) -> bool:

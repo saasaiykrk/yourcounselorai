@@ -257,7 +257,7 @@ function planCard(id, p, form) {
     } else if (id === "scale") {
       const n = numberInput(p.guided_per_month, 1, 10000), ex = moneyInput(p.extra_price);
       body.push(el("div", { class: "form-grid" }, field("AI-Guided reports a month", n), field("Each extra report (₹)", ex)),
-        el("p", { class: "muted small", text: "A yearly plan gets this many every month (12 months). Unused reports don't carry over." }));
+        el("p", { class: "muted small", text: "A yearly plan gets this many every month (12 months). Unused reports don't carry over. Bought by the month, Scale also gets 1 AI reel edit a day (with its 1 free script a day)." }));
       more.guided_per_month = () => Number(n.value);
       more.extra_price = () => toPaise(ex.value);
     } else if (id === "launch") {
@@ -268,9 +268,12 @@ function planCard(id, p, form) {
       more.reels = () => Number(r.value);
     } else if (id === "byok_scale") {
       const instr = el("textarea", { maxlength: "1000", rows: "3" }); instr.value = p.instructions;
-      body.push(field("Instructions shown to clinicians", instr),
+      const mr = numberInput(p.month_reports ?? 2, 0, 10000);
+      body.push(field("AI-Guided reports a month, when bought monthly", mr, "Bought by the month, BYOK Scale gets these reports on the platform key and 1 AI reel edit a day, but no free script a day. Bought by the year it is unchanged (own key only, 1 free script a day). Changes apply to new purchases."),
+        field("Instructions shown to clinicians", instr),
         el("p", { class: "notice" }, icon("key"), el("span", { text: "Keys are checked with Anthropic, stored encrypted and never shown — not even here. A failed key never falls back to the platform key. Own-key reports use no credits." })));
       more.instructions = () => instr.value;
+      more.month_reports = () => Number(mr.value);
     }
     extra = () => ({ badge: badge.value.trim(), sell_month: sellM.box.checked, sell_year: sellY.box.checked,
                      price_month: toPaise(pm.value), was_month: toPaise(wm.value),

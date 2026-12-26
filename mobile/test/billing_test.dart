@@ -369,6 +369,35 @@ void main() {
       expect(find.text('AI-Guided report · ₹249'), findsOneWidget);
     });
 
+    testWidgets('monthly Scale shows what the month gives; yearly shows the yearly table', (tester) async {
+      // Owner, 26 Dec 2026: by the month Scale adds 1 AI reel edit a day; BYOK Scale gets 2 reports a month.
+      final monthly = BillingPlans(
+        enabled: true,
+        paymentsAvailable: true,
+        plans: [
+          const PlanOffer(
+            id: 'scale',
+            kind: 'tier',
+            name: 'Scale',
+            periods: ['month', 'year'],
+            priceMonth: 299900,
+            priceYear: 1999900,
+            table: {'growth': '1 free script a day · 50 for ₹1,000'},
+            monthTable: {'growth': '1 free script and 1 AI reel edit a day · 50 for ₹1,000'},
+          ),
+        ],
+        rows: const [PlanRow('growth', 'Growth Studio')],
+      );
+      final repo = FakeBilling(plansValue: monthly, statusValue: const BillingStatus(enabled: true));
+      await tester.pumpWidget(app(repo, '/pricing'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1 free script a day · 50 for ₹1,000'), findsOneWidget, reason: 'yearly first');
+      await tester.tap(find.text('Monthly'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1 free script and 1 AI reel edit a day · 50 for ₹1,000'), findsOneWidget);
+      expect(find.textContaining('1 free script a day · 50 for ₹1,000'), findsNothing);
+    });
+
     testWidgets('per video edit: the server price × any number typed, bought in one payment', (tester) async {
       final repo = FakeBilling(plansValue: plans, statusValue: const BillingStatus(enabled: true));
       await tester.pumpWidget(

@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -42,6 +43,8 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from . import billing, byok
+
+LOG = logging.getLogger(__name__)
 from .razorpay import Razorpay, RazorpayError, webhook_signature_ok
 
 
@@ -298,13 +301,27 @@ class BillingService:
         _, cfg = self.config()
         if not (self.store_on() and cfg["enabled"]):
             return {"pricing": False, "credits": 0, "offer": None}
-        return {"pricing": True, "credits": self.store.balance(c["id"])["reel"], "offer": self.reel_offer(c)}
+        daily = "reel_daily" in self.features(c["id"])         # monthly Scale and BYOK Scale: one edit a day
+        try:
+            used = daily and self.store.reel_daily_used(c["id"])
+        except Exception as e:                                 # migration 032 not run yet: no daily edit
+            LOG.warning("reel daily edit unavailable: %s", type(e).__name__)
+            daily, used = False, False
+        return {"pricing": True, "credits": self.store.balance(c["id"])["reel"], "offer": self.reel_offer(c),
+                "daily": daily, "daily_used": used}
 
     def reel_authorize(self, c: dict, request_key: str) -> str:
-        """Hold one reel credit for this job: "free" (plans off), "credit" (held), else 402 with the offer."""
+        """Pay for this job: "free" (plans off), "daily" (today's free edit on a monthly plan), "credit" (one held),
+        else 402 with the offer."""
         _, cfg = self.config()
         if not (self.store_on() and cfg["enabled"]):
             return "free"
+        if "reel_daily" in self.features(c["id"]):
+            try:
+                if self.store.reel_daily_take(c["id"], request_key):
+                    return "daily"
+            except Exception as e:                             # migration 032 not run yet: reel credits as before
+                LOG.warning("reel daily edit unavailable: %s", type(e).__name__)
         try:
             self.store.reserve(c["id"], "reel", request_key)
             return "credit"
@@ -318,6 +335,10 @@ class BillingService:
                                                                       if offer else "a small fee") + "."})
 
     def reel_settle(self, cid, request_key: str, funding: str, delivered: bool) -> None:
+        if funding == "daily":
+            if not delivered:
+                self.store.reel_daily_give_back(cid, request_key)
+            return
         if funding != "credit":
             return
         if delivered:
