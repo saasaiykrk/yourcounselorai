@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exceptions.dart';
@@ -15,9 +16,12 @@ import 'reels/reel_workspace.dart' show scriptGuideProvider;
 /// and language; make it; read and confirm "My take" (your own words); change the look or the booking line; open or
 /// share the PDF, drawn each time with your current Brand Kit and booking page.
 class FreeGuideCard extends ConsumerStatefulWidget {
-  const FreeGuideCard({super.key, required this.script});
+  const FreeGuideCard({super.key, required this.script, this.onScript});
 
   final GrowthScript script;
+
+  /// The script after its keyword was added here (own scripts), so the screen shows it.
+  final ValueChanged<GrowthScript>? onScript;
 
   @override
   ConsumerState<FreeGuideCard> createState() => _FreeGuideCardState();
@@ -33,6 +37,39 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
   bool _loading = true;
   bool _busy = false;
   String? _error;
+  final _keyword = TextEditingController();
+
+  @override
+  void dispose() {
+    _keyword.dispose();
+    super.dispose();
+  }
+
+  /// Owner, 26 Dec 2026: an approved own script can't be edited, so its keyword is added right here.
+  Future<void> _saveKeyword() async {
+    final k = _keyword.text.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z]{3,10}$').hasMatch(k)) {
+      setState(() => _error = 'The keyword is one word of 3 to 10 letters, e.g. CALM.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final s = await ref.read(growthRepositoryProvider).setOwnKeyword(widget.script.id, k);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      widget.onScript?.call(s);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = _message(e);
+        });
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -198,11 +235,37 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
             const LinearProgressIndicator()
           else if (g == null && widget.script.own && widget.script.keyword.isEmpty)
             // Owner, 26 Dec 2026: own scripts get guides too; the PDF says "you commented KEYWORD", so it needs one.
-            const Text(
-              'Add a comment keyword to this script to make a free guide for the people who comment it '
-              '(Edit, then Keyword).',
-              key: ValueKey('fg-keyword-first'),
-              style: AppText.small,
+            Column(
+              key: const ValueKey('fg-keyword-first'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'A free guide goes to people who comment a keyword under your reel. Add one word to make it:',
+                  style: AppText.small,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('fg-keyword'),
+                        controller: _keyword,
+                        enabled: !_busy,
+                        maxLength: 10,
+                        textCapitalization: TextCapitalization.characters,
+                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[A-Za-z]'))],
+                        decoration: const InputDecoration(labelText: 'Keyword, e.g. CALM', counterText: ''),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      key: const ValueKey('fg-keyword-save'),
+                      onPressed: _busy ? null : _saveKeyword,
+                      child: const Text('Add'),
+                    ),
+                  ],
+                ),
+              ],
             )
           else if (g == null) ...[
             Text(

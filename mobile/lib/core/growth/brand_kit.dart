@@ -236,6 +236,10 @@ abstract interface class GrowthRepository {
 
   Future<GrowthScript> approveScript(String id);
 
+  /// The comment keyword of the counsellor's own script, also after approval (until its free guide is made).
+  /// Free; the words don't change.
+  Future<GrowthScript> setOwnKeyword(String id, String keyword);
+
   /// Pastes the counsellor's own script, or saves changes to their own draft ([id]). Free; no AI. Throws
   /// IdentifiersDetected when it holds client details.
   Future<GrowthScript> saveOwnScript({
@@ -380,6 +384,10 @@ class ApiGrowthRepository implements GrowthRepository {
   @override
   Future<GrowthScript> approveScript(String id) async =>
       GrowthScript.fromJson(await _api.growth('POST', 'scripts/$id/approve'));
+
+  @override
+  Future<GrowthScript> setOwnKeyword(String id, String keyword) async =>
+      GrowthScript.fromJson(await _api.growth('PUT', 'scripts/$id/keyword', body: {'keyword': keyword}));
 
   @override
   Future<GrowthScript> saveOwnScript({
@@ -651,6 +659,17 @@ class PreviewGrowthRepository implements GrowthRepository {
 
   @override
   Future<GrowthHandout> agreeHandout(String id) async => _update(id, (h) => h.copyWith(responsibilityAgreed: true));
+
+  @override
+  Future<GrowthScript> setOwnKeyword(String id, String keyword) async {
+    final old = _scripts[id]!;
+    return _save({
+      ...previewScriptJson(id, old.topicId, status: old.status),
+      'script': {...old.script, 'keyword': keyword.toUpperCase(), 'keyword_chosen': true},
+      'own': old.own,
+      'keyword': keyword.toUpperCase(),
+    });
+  }
 
   @override
   Future<GrowthScript> approveScript(String id) async {

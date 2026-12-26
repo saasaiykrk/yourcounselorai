@@ -7,6 +7,7 @@ Growth Studio script endpoints (step 5; growth-studio-kit/phase-1/P1-04). Instal
   PUT  /v1/growth/scripts/{id}               save my edits (cleaner + guard again; no re-grading)
   POST /v1/growth/scripts/{id}/regenerate    new hooks, a new caption, or a whole new script
   POST /v1/growth/scripts/{id}/approve       approve (guard must pass; keyword unique) → ready to record
+  PUT  /v1/growth/scripts/{id}/keyword       my own script's comment keyword, also after approval (until its guide)
   POST /v1/growth/scripts/own                paste my own script, or save changes to my own draft (free)
   POST /v1/growth/scripts/own/suggest        AI writes the caption, pinned comment, DM reply and keyword (1 credit)
 
@@ -234,6 +235,30 @@ def install(app, store, ai, brand_kit_required, credits=None):
                                                 "score": gen.score, "guard": gen.guard,
                                                 "skill_version": gen.skill_version, "rules_version": gen.rules_version})
         return view(new)
+
+    class KeywordIn(BaseModel):
+        keyword: str
+
+    @app.put("/v1/growth/scripts/{sid}/keyword")
+    def growth_script_keyword(sid: str, body: KeywordIn, c: dict = Depends(brand_kit_required)):
+        """The comment keyword of my own script, also after approval (owner, 26 Dec 2026): a free guide needs one
+        ("you commented CALM"). Only the keyword changes, never the words. Not once its guide exists: the guide
+        carries the keyword."""
+        row = mine(c, sid)
+        if not scripts.is_own(row):
+            raise HTTPException(422, {"error": "invalid", "message": "An AI script's keyword comes with the script."})
+        k = body.keyword.strip().upper()
+        if not k or scripts.own_problems("x", "x", "", k, "", ""):
+            raise HTTPException(422, {"error": "invalid", "message": "The keyword is one word of 3 to 10 letters "
+                                                                     "(A to Z), e.g. CALM."})
+        if store.get_handout(c["id"], script_id=row["id"]):
+            raise HTTPException(409, {"error": "has_guide", "message": "This script already has its free guide, "
+                                                                       "which carries the keyword."})
+        if k != row["keyword"] and k in store.taken_keywords(c["id"]):
+            raise HTTPException(409, {"error": "keyword_taken",
+                                      "message": f"You already used the keyword {k}. Choose another one."})
+        new = {**row["script"], "keyword": k, "keyword_chosen": True}
+        return view(store.update_script(c["id"], row["id"], {"script": new, "keyword": k}))
 
     @app.post("/v1/growth/scripts/{sid}/approve")
     def growth_script_approve(sid: str, c: dict = Depends(brand_kit_required)):

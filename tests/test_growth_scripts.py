@@ -217,6 +217,37 @@ class ScriptApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/v1/growth/scripts/00000000-0000-0000-0000-000000000000/edit-plan")
                          .status_code, 404)
 
+    def test_my_own_scripts_keyword_can_be_added_after_approval_until_its_guide(self):
+        # Owner, 26 Dec 2026: a free guide needs a keyword; an approved script can't be edited, so only the keyword
+        # can be set, also after approval. The words never change.
+        b = self.own().json()
+        self.assertEqual(b["keyword"], "", "no keyword chosen: a hidden placeholder")
+        self.client.post(f"/v1/growth/scripts/{b['id']}/approve")
+        url = f"/v1/growth/scripts/{b['id']}/keyword"
+        for bad in ("", "AB", "TWO WORDS", "TOOLONGKEYWORD", "CALM1"):
+            r = self.client.put(url, json={"keyword": bad})
+            self.assertEqual((r.status_code, r.json()["detail"]["error"]), (422, "invalid"), bad)
+        r = self.client.put(url, json={"keyword": "calm"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["keyword"], r.json()["status"]), ("CALM", "approved"))
+        self.assertEqual([x["spoken"] for x in r.json()["script"]["beats"]], ["First line.", "Second part."])
+        self.assertEqual(self.client.put(url, json={"keyword": "CALM"}).status_code, 200, "the same again is fine")
+        other = self.own(keyword="SLEEP").json()
+        self.client.post(f"/v1/growth/scripts/{other['id']}/approve")
+        r = self.client.put(url, json={"keyword": "SLEEP"})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (409, "keyword_taken"))
+        self.store.save_handout("c1", {"script_id": b["id"], "keyword": "CALM", "language": "en", "handout": {},
+                                       "pages": 2})
+        r = self.client.put(url, json={"keyword": "REST"})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (409, "has_guide"), "the guide carries it")
+        self.assertEqual((self.model.calls, self.credits.held), ([], []), "no AI and no credit")
+
+    def test_an_ai_scripts_keyword_isnt_changed_this_way(self):
+        sid = self.store.create_script("c1", {"topic_id": "REL-001", "topic_version": 1, "hook_family": "retention",
+                                              "language": "en", "keyword": "LISTEN", "script": {"keyword": "LISTEN"}})
+        r = self.client.put(f"/v1/growth/scripts/{sid['id']}/keyword", json={"keyword": "CALM"})
+        self.assertEqual(r.status_code, 422)
+
     def test_pasting_needs_scale_byok_or_credits(self):
         self.credits.own = False
         r = self.own()

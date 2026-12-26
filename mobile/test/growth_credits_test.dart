@@ -77,21 +77,66 @@ void main() {
   });
 
   testWidgets('BYOK Scale: on its own key, no credits and nothing to buy', (tester) async {
-    await _card(tester, const GrowthCredits(pricing: true, ownKey: true, ownKeyLeft: 30, offer: _pack));
+    await _card(
+      tester,
+      const GrowthCredits(pricing: true, ownKey: true, ownKeyReady: true, ownKeyLeft: 30, offer: _pack),
+    );
     expect(find.text('On your own Gemini key: 30 more today, no credits used'), findsOneWidget);
     expect(find.byKey(const ValueKey('growth-left')), findsNothing);
     expect(find.byKey(const ValueKey('growth-buy')), findsNothing);
-    expect(const GrowthCredits(pricing: true, ownKey: true, ownKeyLeft: 30).canWrite, isTrue);
-    expect(const GrowthCredits(pricing: true, ownKey: true).canWrite, isFalse, reason: "today's 30 are used");
-    await _card(tester, const GrowthCredits(pricing: true, ownKey: true));
+    expect(find.byKey(const ValueKey('growth-add-key')), findsNothing);
+    expect(const GrowthCredits(pricing: true, ownKey: true, ownKeyReady: true, ownKeyLeft: 30).canWrite, isTrue);
+    expect(
+      const GrowthCredits(pricing: true, ownKey: true, ownKeyReady: true).canWrite,
+      isFalse,
+      reason: "today's 30 are used",
+    );
+    await _card(tester, const GrowthCredits(pricing: true, ownKey: true, ownKeyReady: true));
     expect(find.text("On your own Gemini key: today's limit reached"), findsOneWidget);
+  });
+
+  testWidgets('BYOK Scale without its key: nothing runs, add the key', (tester) async {
+    // Owner, 26 Dec 2026: BYOK gets no AI scripts or guides until its own Gemini key is connected.
+    const c = GrowthCredits(pricing: true, ownKey: true, ownKeyLeft: 30, credits: 5, offer: _pack);
+    expect(c.canWrite, isFalse, reason: 'no key: not even with credits left');
+    await _card(tester, c);
+    expect(find.textContaining('Add your own Gemini key to start'), findsOneWidget);
+    expect(find.byKey(const ValueKey('growth-add-key')), findsOneWidget);
+    expect(find.byKey(const ValueKey('growth-buy')), findsNothing);
+    expect(find.textContaining('Nothing runs until your key is added'), findsOneWidget);
+  });
+
+  testWidgets('small print: how credits are used, and that prices follow AI token costs', (tester) async {
+    await _card(tester, const GrowthCredits(pricing: true, daily: true, pdfDaily: true, credits: 2, offer: _pack));
+    final note = tester.widget<Text>(find.byKey(const ValueKey('growth-how'))).data!;
+    for (final part in [
+      '1 credit = 1 AI script with its free guide PDF, or 1 AI remake. Valid 12 months.',
+      'Your own script: free to paste and record',
+      '"Write these with AI" (caption, comment, reply): 1 credit',
+      "Free guide PDF for your own script, or a new version of a guide: today's extra guide PDF on Scale",
+      "AI reel edit (Reel Studio): today's free edit on Scale, else a reel credit",
+      'no credits used',
+      'credit prices may be reviewed or raised at any time',
+    ]) {
+      expect(note, contains(part));
+    }
+    final buy = tester.getBottomLeft(find.byKey(const ValueKey('growth-buy'))).dy;
+    expect(tester.getTopLeft(find.byKey(const ValueKey('growth-how'))).dy, greaterThan(buy), reason: 'below Buy');
+    expect(tester.widget<Text>(find.byKey(const ValueKey('growth-how'))).style!.fontSize, 11, reason: 'small');
+    await _card(tester, const GrowthCredits(pricing: true, ownKey: true, ownKeyReady: true, ownKeyLeft: 30));
+    final byok = tester.widget<Text>(find.byKey(const ValueKey('growth-how'))).data!;
+    expect(byok, contains('run on your own Gemini key: no credits, up to 30 a day'));
+    expect(byok, contains('credit prices may be reviewed or raised'));
+    await _card(tester, const GrowthCredits(pricing: true, locked: true, message: 'x'));
+    expect(find.byKey(const ValueKey('growth-how')), findsNothing, reason: 'Learn sees the plans instead');
   });
 
   test('the server status is read', () {
     final c = GrowthCredits.fromJson({
       'pricing': true, 'pdf_daily': true, 'pdf_daily_used': true, 'own_key': true, 'own_key_left': 12, //
+      'own_key_ready': true,
     });
-    expect((c.pdfDaily, c.pdfDailyUsed, c.ownKey, c.ownKeyLeft), (true, true, true, 12));
+    expect((c.pdfDaily, c.pdfDailyUsed, c.ownKey, c.ownKeyLeft, c.ownKeyReady), (true, true, true, 12, true));
   });
 
   testWidgets('Practice: no free script, can buy', (tester) async {

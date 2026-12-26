@@ -461,7 +461,7 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
           const SizedBox(height: 12),
           GuardBanner(result: s.guard, dismissed: _dismissed, onDismiss: (w) => setState(() => _dismissed.add(w.rule))),
           if (s.approved) ...[
-            FreeGuideCard(script: s),
+            FreeGuideCard(script: s, onScript: _set),
             const SizedBox(height: 4),
             // Owner, 25 Dec 2026: once approved, the words are done: they fold away (read-only), with only the
             // chosen hook, so the screen shows what is left to do.

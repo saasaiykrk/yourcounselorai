@@ -101,7 +101,9 @@ class _MakeReelCard extends StatelessWidget {
           enabled: ready,
           icon: Icons.auto_awesome_rounded,
           title: 'Do it with AI',
-          text: "Pick one of today's topics; AI writes the script in your voice. 1 credit, or your daily script on Scale.",
+          text:
+              "Pick one of today's topics; AI writes the script in your voice. 1 credit, your daily script on "
+              'Scale, or your own key on BYOK Scale.',
           onTap: () => context.push('/growth/topics'),
         ),
         const SizedBox(height: 8),

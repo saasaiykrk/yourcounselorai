@@ -107,6 +107,42 @@ void main() {
     expect(find.textContaining('main points of your own script'), findsOneWidget);
   });
 
+  testWidgets('an approved own script gets its keyword right on the guide card', (tester) async {
+    // Owner, 26 Dec 2026: an approved script can't be edited, so the keyword is added here; then the guide opens.
+    tester.view.physicalSize = const Size(430, 1600) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final repo = _Repo();
+    final draft = await repo.saveOwnScript(title: 'Sunday blues', text: 'One.\n\nTwo.');
+    var script = await repo.approveScript(draft.id);
+    expect(script.keyword, isEmpty);
+    Widget card() => ProviderScope(
+      overrides: [growthRepositoryProvider.overrideWithValue(repo)],
+      child: MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => SingleChildScrollView(
+              child: FreeGuideCard(script: script, onScript: (s) => setState(() => script = s)),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(card());
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('fg-keyword')), 'ab');
+    await tester.tap(find.byKey(const ValueKey('fg-keyword-save')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('3 to 10 letters'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('fg-keyword')), 'calm');
+    await tester.tap(find.byKey(const ValueKey('fg-keyword-save')));
+    await tester.pumpAndSettle();
+    expect((script.keyword, script.approved), ('CALM', true));
+    expect(find.byKey(const ValueKey('fg-keyword-first')), findsNothing);
+    expect(find.byKey(const ValueKey('fg-make')), findsOneWidget);
+    expect(find.textContaining('comment "CALM"'), findsOneWidget);
+  });
+
   testWidgets('choose, make, confirm My take, then open the PDF', (tester) async {
     final (repo, exported) = await _pump(tester);
     expect(find.byKey(const ValueKey('fg-make')), findsOneWidget, reason: 'one button, suggested settings');

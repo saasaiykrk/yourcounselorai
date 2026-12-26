@@ -157,6 +157,8 @@ class _OwnScriptScreenState extends ConsumerState<OwnScriptScreen> {
         const SizedBox(height: 16),
         _box('title', _title, 'Title', max: 120),
         _box('text', _text, 'Your script', lines: 8, max: OwnScriptScreen.maxText, hint: 'Paste or type it here'),
+        // Owner, 26 Dec 2026: the keyword stays in view; a free guide needs it.
+        _box('keyword', _keyword, 'Keyword people comment, e.g. CALM (needed for a free guide)', max: 10),
         // Owner, 25 Dec 2026: two boxes to start; the post's texts wait here, filled by hand or with AI.
         Material(
           type: MaterialType.transparency,
@@ -164,7 +166,7 @@ class _OwnScriptScreenState extends ConsumerState<OwnScriptScreen> {
             key: const ValueKey('own-post'),
             tilePadding: EdgeInsets.zero,
             maintainState: true,
-            initiallyExpanded: [_caption, _keyword, _pinned, _dm].any((c) => c.text.trim().isNotEmpty),
+            initiallyExpanded: [_caption, _pinned, _dm].any((c) => c.text.trim().isNotEmpty),
             title: const Text('Add caption and comment reply (optional)', style: AppText.label),
             expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -178,7 +180,6 @@ class _OwnScriptScreenState extends ConsumerState<OwnScriptScreen> {
               ),
               const SizedBox(height: 12),
               _box('caption', _caption, 'Caption', lines: 3, max: 2200),
-              _box('keyword', _keyword, 'Keyword people comment (e.g. CALM)', max: 10),
               _box('pinned', _pinned, 'Pinned comment', lines: 1, max: 500),
               _box('dm', _dm, 'Reply to people who comment the keyword', lines: 2, max: 1000),
             ],
