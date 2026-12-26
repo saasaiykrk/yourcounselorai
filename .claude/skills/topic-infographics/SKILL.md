@@ -1,6 +1,6 @@
 ---
 name: topic-infographics
-description: Turns any topic into a deep, concise poster-style infographic (one page, a set, or a whole book with a one-page summary) as print-ready PDF and share-ready PNGs. Confirms the points first, picks the best format or combination of formats, builds it, and has the content reviewed before delivery. Use whenever someone asks for an infographic, one-pager, cheat sheet, visual summary, "book in one page", explainer poster or carousel, worksheet, tracker, decision tree, timeline, mind map, product one-pager or yearly roadmap, asks which infographic format suits a topic, wants an infographic reviewed or fact-checked, wants a psychology or mental health days calendar or asks which awareness day is coming up, or says "make one like the Job Change page" or just gives a topic (Job Change, Sleep, Cash Flow, CBT) and wants it explained visually. Works for any subject and for English, Hindi or Marathi. Not for slide decks, ad creatives, or analysing or charting someone's own data.
+description: Turns any topic into a deep, concise poster-style infographic (one page, a set, or a whole book with a one-page summary) as print-ready PDF and share-ready PNGs, always in two looks, Clean and Handwritten (study notes). Confirms the points, picks the best format or combination, builds it and reviews the content. Use whenever someone asks for an infographic, one-pager, cheat sheet, visual summary, handwritten or study-notes style page, "book in one page", explainer poster or carousel, worksheet, tracker, decision tree, timeline, mind map, product one-pager or yearly roadmap, asks which infographic format suits a topic, wants one reviewed, wants a psychology or mental health days calendar or asks which awareness day is coming up, or says "make one like the Job Change page" or just gives a topic (Job Change, Sleep, Cash Flow, CBT) and wants it explained visually. Works for any subject and for English, Hindi or Marathi. Not for slide decks, ad creatives, or analysing or charting someone's own data.
 ---
 
 # Topic infographics
@@ -65,6 +65,20 @@ Read `references/depth.md`. Decide the page type, then fill its slots with real 
 
 Follow the chooser's plan; `references/components.md` has the tags. **Single format:** start from the picture that carries the idea: overlap → venn, loop → cycle, layers → rings, stages → drums or curve, two forces → matrix, two options → versus, hidden causes → iceberg, yes/no choices → tree, degrees → spectrum, a gap to cross → bridge. Then arrange the other blocks around it. **Combination:** a `mix` of 4 to 6 numbered panels with a different picture in each; start from `assets/examples/combination.html`. In a set, vary the shape from page to page, but keep the header, footer, colours and box labels the same.
 
+## Two formats, every time
+
+Always deliver both, without asking. The words "format" and "look" mean different things to you: the chooser picks the picture; these are the two looks every topic gets.
+
+| Look | What it is | Source |
+|---|---|---|
+| **Clean** | Crisp poster with thin soft lines | `NAME.html` |
+| **Handwritten** | Illustrated study notes: pen letters, highlighter headings, numbered sections, small drawings, sticky note, key takeaways | `NAME-handwritten.html` beside it |
+
+- For one page or a short set, write both files. Use the same facts and points, but lay the handwritten one out as a notebook page: 8 to 10 small sections. Copy `assets/examples/performance-anxiety-handwritten.html`; tags are under "Handwritten page" in `references/components.md`.
+- For a long set, a calendar or a quick job, leave the second file out. The script then turns the Clean page into handwriting by itself.
+- Locked by the owner, so don't change it: the EMS Pancakes pen letters, the background (the brand's `paper` colour, same as Clean) with pure white boxes, and the brand bars exactly as in Clean, in typed letters.
+- Make only one look when the person asks for only one (`--style clean` or `--style handwritten`).
+
 ## Build
 
 Write `pages.html` with one `<page>` per page, in a working folder outside this skill:
@@ -79,6 +93,7 @@ Write `pages.html` with one `<page>` per page, in a working folder outside this 
 python3 <skill>/scripts/build.py pages.html --out out --brand yourcounselor --size 4x5
 ```
 
+- One run makes both looks: `NAME.pdf`, `NAME-01.png` and `NAME-handwritten.pdf`, `NAME-handwritten-01.png`. The demo link is clickable in the PDF; a PNG cannot hold a link, so the address is printed on it.
 - The brand file prints the logo and tagline on top, and the name with the demo link at the bottom (`tagline`, `cta`, `cta_url` in `assets/brands/yourcounselor.json`). Don't repeat them inside the page.
 - `--icons "money save"` finds icon names (about 2,500 available).
 - `--book "Book title"` prints in the footer; `--first 12` sets the first page number; `--lang hi` for Hindi, `mr` for Marathi.
@@ -107,4 +122,4 @@ When a page doesn't fit, cut words before shrinking type. When it looks hollow, 
 
 ## Deliver
 
-Send the PDF, and the PNGs if they will post it. The `-share.html` file works offline and is only needed on request. In the reply give: what each page shows (briefly), the assumptions you made, and what the reviewer corrected, if it matters (one line). Keep cautions to one short line: only a fact you could not check, or a price or law that may have changed. Never write "reviewed by an expert": the reviewer is an AI. Keep `pages.html`: edits start from it.
+Send both looks, Clean and Handwritten, each as PDF and PNG. The `-share.html` file works offline and is only needed on request. In the reply give: what each page shows (briefly), the assumptions you made, and what the reviewer corrected, if it matters (one line). Keep cautions to one short line: only a fact you could not check, or a price or law that may have changed. Never write "reviewed by an expert": the reviewer is an AI. Keep `pages.html`: edits start from it.

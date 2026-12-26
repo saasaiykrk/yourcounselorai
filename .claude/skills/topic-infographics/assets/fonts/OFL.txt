@@ -1,3 +1,5 @@
+Kalam: Copyright (c) 2014 Indian Type Foundry (github.com/itfoundry/kalam)
+EMS Pancakes (assets/pen, pen strokes; six signs added): by Sheldon B. Michaels, converted by Windell H. Oskay (gitlab.com/oskay/svg-fonts), after Short Stack by James Grieshaber
 Poppins: Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
 Fraunces: Copyright 2020 The Fraunces Project Authors (github.com/undercasetype/Fraunces)
 Noto Serif Devanagari: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)

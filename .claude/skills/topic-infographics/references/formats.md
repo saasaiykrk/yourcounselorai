@@ -2,6 +2,8 @@
 
 Contents: How to choose · One format, or several · The 44 · Notes per format · Mixing
 
+Every format here is delivered in two looks, Clean and Handwritten (see SKILL.md). Choose the format for the content; never offer the look as a choice.
+
 ## How to choose
 Finish this sentence first: **"After this page the reader can ___."** The verb picks the row.
 

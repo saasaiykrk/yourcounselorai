@@ -97,6 +97,28 @@ Need another picture? Draw an inline `<svg>` with text at 14 px or more, or buil
 <!-- source -->          <p class="src">Source: …, checked December 2026</p>
 ```
 
+## Handwritten page
+For `NAME-handwritten.html`. Copy `assets/examples/performance-anxiety-handwritten.html`; it uses everything below. These blocks belong only in the handwritten file.
+
+| Tag | What it makes |
+|---|---|
+| `<page title="..." doodle="mic" say="“Line one.\|Line two.”">` | Drawing on the left, highlighted title (up to 28 letters), thought cloud on the right (2 lines, 16 letters each). Leave both out to get a normal title with `sub` |
+| `<div class="nb"><div>…</div><div>…</div></div>` | Two columns. Odd numbers go left, even right. 4 or 5 `<section>` in each |
+| `<section class="box k">` | Boxed section; add `k g y v` for the line colour. No class: no box |
+| `<h3><i class="n y">1</i><mark class="y">Title</mark></h3>` | Number circle and highlighter. Colours `y b k g v`; change it for each section |
+| `<mark class="g">words</mark>` | Highlighter on 1 to 3 key words, once or twice in a section |
+| `<div class="pair"><section class="box key">…</section><div class="sticky"><pin/>…</div></div>` | Key idea and a pinned sticky note (up to 6 words) |
+| `<table class="nt">` | Small table, coloured first column, up to 5 rows |
+| `<div class="flow"><div><b>5 min</b>Breathe</div><arrow/>…</div>` | 3 or 4 steps in a row |
+| `<div class="ticks"><p><tick/><span>…</span></p></div>` | Tick list |
+| `<div class="swap"><p><s>old</s><arrow/><mark class="g">new</mark></p></div>` | Change this sentence to that one (up to 24 letters each side) |
+| `<div class="take">` | Key Takeaways strip, after `nb`: 4 lines |
+| `<doodle name="bulb" size="44" style="..."/>` | Drawing. Names: `bulb target mic mountain brain heart person water book clock star chat laptop plant moon coins people warning` |
+
+Three drawings for these pages (they also work in Clean): `flowloop` (exactly 4 items, a loop), `hump` (exactly 3 items, with `x` and `y` axis names), `stairs` (3 to 5 items, easiest first). Keep a title to 12 letters and its text to 18.
+
+Pen letters cover English, numbers, ₹ and common signs. Hindi and Marathi use the Kalam handwriting font.
+
 ## Layout recipes (4x5)
 - **Talk or life topic:** hook → `g2 fill` (picture card | `col` with points and questions) → `g2` (where it helps | don't/say) → heading → `g4` uses → close.
 - **Problem or condition:** hook → `g2 fill` (cycle | signs) → `g3` (what keeps it going, helps, doesn't) → steps → close.

@@ -489,7 +489,73 @@ def large(f):
     return lambda d, w, h: f'<div class="lg">{f(d, w, h)}</div>' if w >= 850 and h >= 480 else f(d, w, h)
 
 
-SHAPES = {"venn": venn, "rings": rings, "wheel": wheel, "hub": hub, "cycle": lambda d, w, h: hub(d, w, h, True),
+PASTEL = ["#FFD9E3", "#FFF0B3", "#CFE8FF", "#DDD2FA", "#D5F2DA"]
+NAVY = "#1B2560"
+
+
+def tx(x, y, t, size, bold=False):
+    return f'<text x="{x:.0f}" y="{y:.0f}" text-anchor="middle" {FONT} font-size="{size}" font-weight="{800 if bold else 400}" fill="{NAVY}">{t or ""}</text>'
+
+
+def arrows():
+    return f'<defs><marker id="pa" markerWidth="9" markerHeight="9" refX="6" refY="4" orient="auto"><path class="keep" d="M1 1l5 3-5 3" fill="none" stroke="{NAVY}" stroke-width="1.5" stroke-linecap="round"/></marker></defs>'
+
+
+def line(path):
+    return f'<path d="{path}" fill="none" stroke="{NAVY}" stroke-width="2" stroke-linecap="round" marker-end="url(#pa)"/>'
+
+
+def flowloop(d, w, h):
+    """4 items: three boxes across, the fourth underneath, arrows back to the start."""
+    it, bw, g, bh, m = d["items"], (w - 58) / 3, 25, 48, 4
+    if len(it) != 4:
+        raise ValueError("flowloop needs exactly 4 items")
+    xs, y2 = [m + i * (bw + g) for i in range(3)] + [(w - bw) / 2], h - bh - 3
+    svg = arrows()
+    for i, t in enumerate(it):
+        x, y = xs[i], y2 if i == 3 else 3
+        svg += f'<rect x="{x:.1f}" y="{y:.1f}" width="{bw:.1f}" height="{bh}" rx="9" fill="{PASTEL[i]}" stroke="{NAVY}" stroke-width="1.7"/>' + tx(x + bw / 2, y + 20, t["title"], 15.5, True) + tx(x + bw / 2, y + 38, t.get("text"), 14)
+    a, b, my = xs[0] + bw / 2, xs[2] + bw / 2, y2 + bh / 2
+    svg += line(f"M{xs[0] + bw + 3} 27h{g - 9}") + line(f"M{xs[1] + bw + 3} 27h{g - 9}")
+    svg += line(f"M{b} {bh + 7}Q{b} {my} {xs[3] + bw + 8} {my}") + line(f"M{xs[3] - 5} {my}Q{a} {my} {a} {bh + 11}")
+    return wrap(w, h, svg, [])
+
+
+def hump(d, w, h):
+    """3 items: too little, just enough, too much. x and y name the axes."""
+    it, x0, base, x1, top = d["items"], 36, h - 26, w - 12, 18
+    if len(it) != 3:
+        raise ValueError("hump needs exactly 3 items")
+    span, mid = x1 - x0 - 8, (x0 + x1) / 2
+    c = f"M{x0 + 4} {base - 4}C{x0 + span * .29} {base - 8} {mid - span * .18} {top} {mid} {top}S{x1 - span * .29 - 4} {base - 8} {x1 - 8} {base - 5}"
+    svg = arrows() + f'<path class="keep" d="{c}L{x1 - 8} {base - 1}H{x0 + 4}Z" fill="#E4F6E6"/><path class="keep" d="{c}" fill="none" stroke="#2E9E5B" stroke-width="3" stroke-linecap="round"/>'
+    svg += line(f"M{x0} {base}V10") + line(f"M{x0} {base}H{x1}") + f'<circle cx="{mid}" cy="{top}" r="6" fill="#FFD84D" stroke="{NAVY}" stroke-width="1.7"/>'
+    q = lambda a, b, c, e, t=.31: (1 - t) ** 3 * a + 3 * t * (1 - t) ** 2 * b + 3 * t * t * (1 - t) * c + t ** 3 * e
+    lx, ly = q(x0 + 4, x0 + span * .29, mid - span * .18, mid), q(base - 4, base - 8, top, top)
+    for x, col in ((lx, "#8CC4FA"), (2 * mid - lx, "#F2788F")):
+        svg += f'<circle class="keep" cx="{x:.1f}" cy="{ly:.1f}" r="5" fill="{col}" stroke="{NAVY}" stroke-width="1.7"/>'
+    for t, x, y in zip(it, (x0 + span * .13, mid, x1 - span * .12), (h * .42, h * .46, h * .38)):
+        svg += tx(x, y, t["title"], 15, True) + tx(x, y + 18, t.get("text"), 14)
+    svg += tx(mid, h - 7, d.get("x"), 14) + f'<text transform="translate(22 {(base + 10) / 2:.0f}) rotate(-90)" text-anchor="middle" {FONT} font-size="14" fill="{NAVY}">{d.get("y", "")}</text>'
+    return wrap(w, h, svg, [])
+
+
+def stairs(d, w, h):
+    """3 to 5 items, easiest first."""
+    it = d["items"]
+    n, low = len(it), 46
+    sw, rise = (w - 4) / n, (h - 38 - low) / max(1, n - 1)
+    svg = ""
+    for i, t in enumerate(it):
+        x, y = 2 + i * sw, h - 3 - low - i * rise
+        svg += f'<path d="M{x:.1f} {h - 3}V{y + 4:.1f}q0-4 4-4H{x + sw - 4:.1f}q4 0 4 4V{h - 3}Z" fill="{["#CFE8FF", "#D5F2DA", "#FFF0B3", "#FFD9E3", "#DDD2FA"][i % 5]}" stroke="{NAVY}" stroke-width="1.7" stroke-linejoin="round"/>'
+        svg += tx(x + sw / 2, y + 20, f'{i + 1}. {t["title"]}', 15, True) + tx(x + sw / 2, y + 38, t.get("text"), 13.6)
+    fx, fy = w - 28, h - 3 - low - (n - 1) * rise
+    svg += f'<path class="keep" d="M{fx} {fy}V{fy - 33}l-22 7 22 8" fill="#F0525B" stroke="{NAVY}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'
+    return wrap(w, h, svg, [])
+
+
+SHAPES = {"flowloop": flowloop, "hump": hump, "stairs": stairs, "venn": venn, "rings": rings, "wheel": wheel, "hub": hub, "cycle": lambda d, w, h: hub(d, w, h, True),
           "pyramid": pyramid, "matrix": matrix, "curve": curve, "iceberg": large(iceberg), "labelled": labelled,
           "spectrum": spectrum, "timeline": large(timeline), "tree": tree, "funnel": funnel, "bridge": large(bridge),
           "fishbone": large(fishbone), "mindmap": large(mindmap), "chart": chart, "map": tilemap, "periodic": periodic, "tracker": tracker}

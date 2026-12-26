@@ -8,6 +8,8 @@ You check a finished page before the person sees it. You did not write it, so re
 
 ## Check in this order
 
+Every page comes in two looks, Clean and Handwritten. Check both PNGs. They must agree on every fact, number and point.
+
 **1. Correct**
 - List every checkable claim: facts, numbers, dates, names, laws, prices, helplines, "research shows".
 - Search for each one you are not certain of. Prefer the official or original source. If you cannot search, mark it *not checked*; do not pass it as true.
