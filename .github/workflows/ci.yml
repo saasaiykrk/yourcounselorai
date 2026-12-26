@@ -133,10 +133,13 @@ jobs:
         if: steps.changed.outputs.run == 'true'
         env: { REEL_REAL_WHISPER: "1", REEL_E2E: "1", E2E_OUT: e2e-out }
         run: python -m unittest discover -s video/tests -t . -v
+      # Kept only when a test failed, for 3 days (private repository: 500 MB of artifact storage, 26 Dec 2026; the
+      # sample videos filled it and blocked the APK upload). A failed upload doesn't hide the test result.
       - name: End-to-end outputs (reel with and without music, cover, free guide PDF, report)
-        if: always() && steps.changed.outputs.run == 'true'
+        if: failure() && steps.changed.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v4
-        with: { name: studio-e2e, path: e2e-out, if-no-files-found: ignore, retention-days: 7 }
+        with: { name: studio-e2e, path: e2e-out, if-no-files-found: ignore, retention-days: 3 }
 
   mobile:
     # Manual only: the mobile app is built and released by the app owner, not by CI/CD.
