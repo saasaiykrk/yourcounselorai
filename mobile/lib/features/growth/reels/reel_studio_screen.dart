@@ -28,6 +28,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/surfaces.dart';
 import 'reel_buy.dart';
+import '../share_message.dart';
 
 class ReelStudioScreen extends ConsumerStatefulWidget {
   const ReelStudioScreen({
@@ -1401,12 +1402,15 @@ class _ResultState extends State<_Result> {
       await launchUrl(Uri.parse(url), webOnlyWindowName: '_blank');
       return;
     }
+    if (!mounted) return;
+    final message = await askShareMessage(context, initial: widget.job.postCaption, what: 'reel');
+    if (message == null || !mounted) return;
     setState(() => _saving = key);
     try {
       final dir = await getTemporaryDirectory();
       final path = '${dir.path}/$name';
       await Dio().download(url, path);
-      await SharePlus.instance.share(ShareParams(files: [XFile(path)], text: widget.job.postCaption));
+      await SharePlus.instance.share(ShareParams(files: [XFile(path)], text: message));
     } on Object {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Couldn't save the reel. Try again.")));

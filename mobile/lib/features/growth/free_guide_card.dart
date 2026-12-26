@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exceptions.dart';
+import '../../core/growth/reels.dart' show guideShareMessage;
 import '../../core/growth/scripts.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
@@ -10,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
 import 'growth_credits_card.dart';
 import 'guide_pdf.dart';
+import 'share_message.dart';
 import 'reels/reel_workspace.dart' show scriptGuideProvider;
 
 /// The free guide for an approved script (2 pages, server: app/growth/handouts_api.py). Choose a type, look, angle
@@ -138,6 +140,21 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
     if (!g.responsibilityAgreed && !await confirmResponsibility(context, g)) return;
     if (!mounted) return;
     await _run(() => openGuidePdf(context, ref, g, agreed: true));
+  }
+
+  /// Owner, 26 Dec 2026: the PDF goes with a message (the script's keyword reply), changeable for this share.
+  Future<void> _share() async {
+    final g = _guide!;
+    if (!g.responsibilityAgreed && !await confirmResponsibility(context, g)) return;
+    if (!mounted) return;
+    final booking = ref.read(brandKitProvider).value?.text('booking_url') ?? '';
+    final message = await askShareMessage(
+      context,
+      initial: guideShareMessage(widget.script, bookingUrl: booking),
+      what: 'free guide',
+    );
+    if (message == null || !mounted) return;
+    await _run(() => shareGuidePdf(context, ref, g, message: message, agreed: true));
   }
 
   Future<void> _edit({
@@ -417,10 +434,17 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
             ],
             const SizedBox(height: 10),
             FilledButton.icon(
+              key: const ValueKey('fg-share'),
+              icon: const Icon(Icons.ios_share_rounded, size: 18),
+              onPressed: _busy ? null : _share,
+              label: const Text('Share PDF with a message'),
+            ),
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
               key: const ValueKey('fg-open'),
               icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
               onPressed: _busy ? null : _open,
-              label: const Text('Open or share PDF'),
+              label: const Text('Open PDF'),
             ),
             const SizedBox(height: 8),
             Material(

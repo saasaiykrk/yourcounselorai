@@ -240,6 +240,15 @@ abstract interface class GrowthRepository {
   /// Free; the words don't change.
   Future<GrowthScript> setOwnKeyword(String id, String keyword);
 
+  /// The caption, pinned comment and keyword reply of the counsellor's own script, also after approval. Free; the
+  /// spoken words don't change. Throws IdentifiersDetected when they hold client details.
+  Future<GrowthScript> setOwnPostTexts(
+    String id, {
+    String caption = '',
+    String pinnedComment = '',
+    String dmReply = '',
+  });
+
   /// Pastes the counsellor's own script, or saves changes to their own draft ([id]). Free; no AI. Throws
   /// IdentifiersDetected when it holds client details.
   Future<GrowthScript> saveOwnScript({
@@ -384,6 +393,20 @@ class ApiGrowthRepository implements GrowthRepository {
   @override
   Future<GrowthScript> approveScript(String id) async =>
       GrowthScript.fromJson(await _api.growth('POST', 'scripts/$id/approve'));
+
+  @override
+  Future<GrowthScript> setOwnPostTexts(
+    String id, {
+    String caption = '',
+    String pinnedComment = '',
+    String dmReply = '',
+  }) async => GrowthScript.fromJson(
+    await _api.growth(
+      'PUT',
+      'scripts/$id/post-texts',
+      body: {'caption': caption, 'pinned_comment': pinnedComment, 'dm_reply': dmReply},
+    ),
+  );
 
   @override
   Future<GrowthScript> setOwnKeyword(String id, String keyword) async =>
@@ -659,6 +682,28 @@ class PreviewGrowthRepository implements GrowthRepository {
 
   @override
   Future<GrowthHandout> agreeHandout(String id) async => _update(id, (h) => h.copyWith(responsibilityAgreed: true));
+
+  @override
+  Future<GrowthScript> setOwnPostTexts(
+    String id, {
+    String caption = '',
+    String pinnedComment = '',
+    String dmReply = '',
+  }) async {
+    final old = _scripts[id]!;
+    final lines = caption.trim().split('\n');
+    return _save({
+      ...previewScriptJson(id, old.topicId, status: old.status),
+      'script': {
+        ...old.script,
+        'caption': {'first_line': lines.first.trim(), 'body': lines.skip(1).join('\n').trim(), 'hashtags': <String>[]},
+        'pinned_comment': pinnedComment.trim(),
+        'dm_reply': dmReply.trim(),
+      },
+      'own': old.own,
+      'keyword': old.keyword,
+    });
+  }
 
   @override
   Future<GrowthScript> setOwnKeyword(String id, String keyword) async {

@@ -12,6 +12,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/surfaces.dart';
 import '../guide_pdf.dart';
+import '../share_message.dart';
 import '../growth_credits_card.dart';
 import 'reel_access.dart';
 import 'reel_review_screen.dart';
@@ -98,10 +99,11 @@ class ReelWorkspaceCard extends ConsumerWidget {
         return;
       }
       if (!await ownFeaturesOpen(context, ref)) return;
+      if (!context.mounted) return;
+      final message = await askShareMessage(context, initial: shareCaption(script), what: 'video');
+      if (message == null) return;
       try {
-        final r = await ref
-            .read(reelSharerProvider)
-            .shareVideo(video.path, text: shareCaption(script), subject: script.title);
+        final r = await ref.read(reelSharerProvider).shareVideo(video.path, text: message, subject: script.title);
         if (r == ShareOutcome.unavailable) {
           messenger.showSnackBar(
             const SnackBar(content: Text("This phone couldn't open the share menu. Your video stays saved.")),

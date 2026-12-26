@@ -13,6 +13,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
 import 'growth_credits_card.dart';
 import 'free_guide_card.dart';
+import 'post_texts_card.dart';
 import 'guard_banner.dart';
 import 'own_script_screen.dart';
 import 'reels/reel_workspace.dart';
@@ -462,6 +463,7 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
           GuardBanner(result: s.guard, dismissed: _dismissed, onDismiss: (w) => setState(() => _dismissed.add(w.rule))),
           if (s.approved) ...[
             FreeGuideCard(script: s, onScript: _set),
+            if (s.own) ...[const SizedBox(height: 4), PostTextsCard(script: s, onScript: _set)],
             const SizedBox(height: 4),
             // Owner, 25 Dec 2026: once approved, the words are done: they fold away (read-only), with only the
             // chosen hook, so the screen shows what is left to do.

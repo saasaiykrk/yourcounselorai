@@ -242,6 +242,31 @@ class ScriptApiTests(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()["detail"]["error"]), (409, "has_guide"), "the guide carries it")
         self.assertEqual((self.model.calls, self.credits.held), ([], []), "no AI and no credit")
 
+    def test_my_own_scripts_post_texts_can_be_written_after_approval(self):
+        # Owner, 26 Dec 2026: the caption, pinned comment and keyword reply go with the shared video and guide;
+        # an own script approved without them gets them later. Free, and the spoken words never change.
+        b = self.own().json()
+        self.client.post(f"/v1/growth/scripts/{b['id']}/approve")
+        url = f"/v1/growth/scripts/{b['id']}/post-texts"
+        r = self.client.put(url, json={"caption": "Can't sleep before exams?\nComment CALM for my guide.",
+                                       "pinned_comment": "Comment CALM.", "dm_reply": "Thank you! Here's the guide."})
+        self.assertEqual(r.status_code, 200, r.text)
+        s = r.json()["script"]
+        self.assertEqual((s["caption"]["first_line"], s["caption"]["body"]),
+                         ("Can't sleep before exams?", "Comment CALM for my guide."))
+        self.assertEqual((s["pinned_comment"], s["dm_reply"]), ("Comment CALM.", "Thank you! Here's the guide."))
+        self.assertEqual(r.json()["status"], "approved")
+        self.assertEqual([x["spoken"] for x in s["beats"]], ["First line.", "Second part."], "the words stay")
+        self.assertEqual((self.model.calls, self.credits.held), ([], []), "no AI and no credit")
+        r = self.client.put(url, json={"caption": "Guaranteed cure in 7 days."})
+        self.assertEqual(r.status_code, 200, "own words: the Ethics Guard only warns")
+        self.assertTrue(r.json()["guard"]["warnings"])
+        r = self.client.put(url, json={"dm_reply": "x" * 2000})
+        self.assertEqual(r.status_code, 422)
+        r = self.client.put(url, json={"dm_reply": "Call Ravi Kumar on 9876543210 for his session notes"})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (422, "identifiers_detected"))
+        self.assertNotIn("9876543210", r.text, "identifier values are never returned")
+
     def test_an_ai_scripts_keyword_isnt_changed_this_way(self):
         sid = self.store.create_script("c1", {"topic_id": "REL-001", "topic_version": 1, "hook_family": "retention",
                                               "language": "en", "keyword": "LISTEN", "script": {"keyword": "LISTEN"}})

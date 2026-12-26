@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:your_counselor/core/api/api_exceptions.dart';
 import 'package:your_counselor/core/growth/brand_kit.dart';
@@ -13,6 +14,7 @@ import 'package:your_counselor/core/growth/topics.dart';
 import 'package:your_counselor/core/providers.dart';
 import 'package:your_counselor/features/consult/report_pdf.dart';
 import 'package:your_counselor/features/growth/free_guide_card.dart';
+import 'package:your_counselor/features/growth/guide_pdf.dart';
 
 class _Repo extends PreviewGrowthRepository {
   bool refuse = false;
@@ -42,7 +44,7 @@ class _Repo extends PreviewGrowthRepository {
   }
 }
 
-Future<(_Repo, List<String>)> _pump(WidgetTester tester) async {
+Future<(_Repo, List<String>)> _pump(WidgetTester tester, {List<Override> extra = const []}) async {
   tester.view.physicalSize = const Size(430, 2600) * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -54,6 +56,7 @@ Future<(_Repo, List<String>)> _pump(WidgetTester tester) async {
       overrides: [
         growthRepositoryProvider.overrideWithValue(repo),
         reportPdfExporterProvider.overrideWithValue((Uint8List bytes, String name) async => exported.add(name)),
+        ...extra,
       ],
       child: MaterialApp(
         home: Scaffold(
@@ -165,7 +168,7 @@ void main() {
     expect(find.textContaining('What-to-say cards · Hinglish · 2 pages'), findsOneWidget);
     expect(find.text('My take (in your words; edit it if you like)'), findsOneWidget);
     expect(
-      tester.widget<FilledButton>(find.byKey(const ValueKey('fg-open'))).onPressed,
+      tester.widget<OutlinedButton>(find.byKey(const ValueKey('fg-open'))).onPressed,
       isNotNull,
       reason: 'no My take step: the PDF is ready at once',
     );
@@ -196,6 +199,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('guide-agree-dialog')), findsNothing);
     expect(exported, ['LISTEN-free-guide.pdf', 'LISTEN-free-guide.pdf']);
+  });
+
+  testWidgets('share the PDF with a message: the keyword reply, changeable for this share', (tester) async {
+    final sent = <(String, String)>[];
+    await _pump(
+      tester,
+      extra: [guideFileSharerProvider.overrideWithValue((bytes, name, message) async => sent.add((name, message)))],
+    );
+    await tester.tap(find.byKey(const ValueKey('fg-make')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('fg-share')));
+    await tester.tap(find.byKey(const ValueKey('fg-share')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('guide-agree')));
+    await tester.pumpAndSettle();
+    final box = tester.widget<TextField>(find.byKey(const ValueKey('share-message')));
+    expect(box.controller!.text, isNotEmpty, reason: "the script's keyword reply, or a thank-you");
+    await tester.enterText(find.byKey(const ValueKey('share-message')), 'Thank you for replying. Please find the PDF.');
+    await tester.tap(find.byKey(const ValueKey('share-message-go')));
+    await tester.pumpAndSettle();
+    expect(sent, [('LISTEN-free-guide.pdf', 'Thank you for replying. Please find the PDF.')]);
   });
 
   testWidgets('look and booking line change without a new guide; client details refused', (tester) async {

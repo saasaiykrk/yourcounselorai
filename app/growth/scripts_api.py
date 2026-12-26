@@ -8,6 +8,7 @@ Growth Studio script endpoints (step 5; growth-studio-kit/phase-1/P1-04). Instal
   POST /v1/growth/scripts/{id}/regenerate    new hooks, a new caption, or a whole new script
   POST /v1/growth/scripts/{id}/approve       approve (guard must pass; keyword unique) → ready to record
   PUT  /v1/growth/scripts/{id}/keyword       my own script's comment keyword, also after approval (until its guide)
+  PUT  /v1/growth/scripts/{id}/post-texts    my own script's caption, pinned comment and keyword reply (any time)
   POST /v1/growth/scripts/own                paste my own script, or save changes to my own draft (free)
   POST /v1/growth/scripts/own/suggest        AI writes the caption, pinned comment, DM reply and keyword (1 credit)
 
@@ -259,6 +260,28 @@ def install(app, store, ai, brand_kit_required, credits=None):
                                       "message": f"You already used the keyword {k}. Choose another one."})
         new = {**row["script"], "keyword": k, "keyword_chosen": True}
         return view(store.update_script(c["id"], row["id"], {"script": new, "keyword": k}))
+
+    class PostTextsIn(BaseModel):
+        caption: str = ""
+        pinned_comment: str = ""
+        dm_reply: str = ""
+
+    @app.put("/v1/growth/scripts/{sid}/post-texts")
+    def growth_script_post_texts(sid: str, body: PostTextsIn, c: dict = Depends(brand_kit_required)):
+        """My own script's post texts (caption, pinned comment, keyword reply), also after approval (owner,
+        26 Dec 2026): they go with the shared video and guide. Free; the spoken words never change. The Ethics
+        Guard only warns; the cleaner refuses client details."""
+        row = mine(c, sid)
+        if not scripts.is_own(row):
+            raise HTTPException(422, {"error": "invalid", "message": "An AI script's texts are changed in the script."})
+        problems = scripts.own_problems("x", "x", body.caption, "", body.pinned_comment, body.dm_reply)
+        if problems:
+            raise HTTPException(422, {"error": "invalid", "message": problems[0], "problems": problems})
+        no_identifiers(body.caption, body.pinned_comment, body.dm_reply)
+        first, _, rest = body.caption.strip().partition("\n")
+        new = {**row["script"], "caption": {"first_line": first.strip(), "body": rest.strip(), "hashtags": []},
+               "pinned_comment": body.pinned_comment.strip(), "dm_reply": body.dm_reply.strip()}
+        return view(store.update_script(c["id"], row["id"], {"script": new, "guard": own_guard(c, new)}))
 
     @app.post("/v1/growth/scripts/{sid}/approve")
     def growth_script_approve(sid: str, c: dict = Depends(brand_kit_required)):
