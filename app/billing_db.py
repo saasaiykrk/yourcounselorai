@@ -615,6 +615,51 @@ def reel_daily_used(cid) -> bool:
                          (str(cid),)).fetchone() is not None
 
 
+# --- Growth Studio's free-guide PDF a day (Scale; migration 033) ------------------------------
+def guide_daily_take(cid, request_key: str) -> bool:
+    """Takes today's free-guide PDF (India time) for this request. False if it was already taken today."""
+    with _conn() as c, c.transaction():
+        return c.execute(f"""insert into guide_daily_use (clinician_id, day, request_key)
+                             values (%s, {_INDIA_DAY}, %s) on conflict do nothing returning day""",
+                         (str(cid), request_key)).fetchone() is not None
+
+
+def guide_daily_give_back(cid, request_key: str) -> None:
+    with _conn() as c, c.transaction():
+        c.execute("delete from guide_daily_use where clinician_id=%s and request_key=%s", (str(cid), request_key))
+
+
+def guide_daily_used(cid) -> bool:
+    with _conn() as c:
+        return c.execute(f"select 1 from guide_daily_use where clinician_id=%s and day = {_INDIA_DAY}",
+                         (str(cid),)).fetchone() is not None
+
+
+# --- BYOK Scale's own-key scripts and guides: a quiet cap a day (migration 033) ---------------
+def byok_day_take(cid, request_key: str, cap: int) -> bool:
+    """Counts one own-key AI script or guide today (India time). False once `cap` were made today."""
+    with _conn() as c, c.transaction():
+        c.execute("select pg_advisory_xact_lock(hashtext('byok_day:' || %s))", (str(cid),))
+        n = c.execute(f"select count(*) as n from byok_day_use where clinician_id=%s and day = {_INDIA_DAY}",
+                      (str(cid),)).fetchone()["n"]
+        if n >= cap:
+            return False
+        c.execute(f"""insert into byok_day_use (clinician_id, day, request_key) values (%s, {_INDIA_DAY}, %s)
+                      on conflict do nothing""", (str(cid), request_key))
+        return True
+
+
+def byok_day_give_back(cid, request_key: str) -> None:
+    with _conn() as c, c.transaction():
+        c.execute("delete from byok_day_use where clinician_id=%s and request_key=%s", (str(cid), request_key))
+
+
+def byok_day_count(cid) -> int:
+    with _conn() as c:
+        return c.execute(f"select count(*) as n from byok_day_use where clinician_id=%s and day = {_INDIA_DAY}",
+                         (str(cid),)).fetchone()["n"]
+
+
 def growth_daily_used(cid) -> bool:
     with _conn() as c:
         return c.execute(f"select 1 from growth_daily_use where clinician_id=%s and day = {_INDIA_DAY}",

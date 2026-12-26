@@ -78,7 +78,7 @@ jobs:
         run: |
           psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -q \
             -c "create schema auth; create table auth.users (id uuid primary key, email text);" \
-            -f db/schema.sql -f db/migrations/006_billing.sql -f db/migrations/007_booking.sql -f db/migrations/008_ai_settings.sql -f db/migrations/009_turn_request_id.sql -f db/migrations/010_print_pass.sql -f db/migrations/011_account_deletion.sql -f db/migrations/012_plan_tiers.sql -f db/migrations/013_appointment_tags.sql -f db/migrations/014_booking_profile.sql -f db/migrations/015_external_purchases.sql -f db/migrations/016_proven_email.sql -f db/migrations/017_clinician_mobile.sql -f db/migrations/018_auto_approve.sql -f db/migrations/019_signup_leads.sql -f db/migrations/020_google_calendar.sql -f db/migrations/021_growth_brand_kit.sql -f db/migrations/022_growth_guard_log.sql -f db/migrations/023_growth_ai_calls.sql -f db/migrations/024_growth_topics.sql -f db/migrations/025_growth_scripts.sql -f db/migrations/026_growth_handouts.sql -f db/migrations/027_growth_credits.sql -f db/migrations/028_reel_jobs.sql -f db/migrations/029_reel_credits.sql -f db/migrations/031_launch_trial.sql -f db/migrations/032_reel_daily.sql
+            -f db/schema.sql -f db/migrations/006_billing.sql -f db/migrations/007_booking.sql -f db/migrations/008_ai_settings.sql -f db/migrations/009_turn_request_id.sql -f db/migrations/010_print_pass.sql -f db/migrations/011_account_deletion.sql -f db/migrations/012_plan_tiers.sql -f db/migrations/013_appointment_tags.sql -f db/migrations/014_booking_profile.sql -f db/migrations/015_external_purchases.sql -f db/migrations/016_proven_email.sql -f db/migrations/017_clinician_mobile.sql -f db/migrations/018_auto_approve.sql -f db/migrations/019_signup_leads.sql -f db/migrations/020_google_calendar.sql -f db/migrations/021_growth_brand_kit.sql -f db/migrations/022_growth_guard_log.sql -f db/migrations/023_growth_ai_calls.sql -f db/migrations/024_growth_topics.sql -f db/migrations/025_growth_scripts.sql -f db/migrations/026_growth_handouts.sql -f db/migrations/027_growth_credits.sql -f db/migrations/028_reel_jobs.sql -f db/migrations/029_reel_credits.sql -f db/migrations/031_launch_trial.sql -f db/migrations/032_reel_daily.sql -f db/migrations/033_growth_daily_pack.sql
           # A hang stops after 15 minutes and prints every thread's stack (faulthandler on SIGABRT), so the log shows where.
           timeout -s ABRT 900 python -X faulthandler -m unittest tests.test_billing_db tests.test_billing_api tests.test_booking_api tests.test_ai_settings tests.test_turn_request_db tests.test_growth_brand tests.test_growth_guard tests.test_growth_core tests.test_growth_topics tests.test_growth_scripts tests.test_growth_handouts -v
       # The app's port of the cleaner must match app/deid.py (a CLAUDE.md safety file). This is a
@@ -102,17 +102,44 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      # Owner, 26 Dec 2026 (private repository, limited Actions minutes): these 10-40 minute tests run only when the
+      # video engine or code it uses changed. The list is generous on purpose; when unsure (a new branch, a manual
+      # run, a diff that can't be read) they run. Skipped steps leave the job green, so deploys are unaffected.
+      - name: Did video-related code change?
+        id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then RANGE="origin/$BASE_REF...HEAD";
+          elif [ "$EVENT" = "push" ] && [ -n "$BEFORE" ] && ! echo "$BEFORE" | grep -qE '^0+$'; then RANGE="$BEFORE..HEAD";
+          else echo "run=true" >> "$GITHUB_OUTPUT"; echo "Manual run or new branch: running"; exit 0; fi
+          if ! FILES=$(git diff --name-only "$RANGE"); then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if echo "$FILES" | grep -qE '^(video/|app/growth/|app/billing|app/main\.py|app/db\.py|app/deid\.py|app/byok\.py|app/gemini_client\.py|app/ai_settings\.py|app/ai_models\.py|app/config\.py|app/secrets\.py|requirements\.txt|db/|\.github/workflows/ci\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "Video-related files changed: running the video tests"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "No video-related files changed: video tests skipped"
+          fi
       - uses: actions/setup-python@v5
+        if: steps.changed.outputs.run == 'true'
         with: { python-version: "3.11" }
-      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg espeak-ng libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
-      - run: pip install -r requirements.txt -r video/requirements.txt
+      - if: steps.changed.outputs.run == 'true'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg espeak-ng libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
+      - if: steps.changed.outputs.run == 'true'
+        run: pip install -r requirements.txt -r video/requirements.txt
       - name: Engine, jobs and API tests incl. real transcription and the end-to-end studio test
+        if: steps.changed.outputs.run == 'true'
         env: { REEL_REAL_WHISPER: "1", REEL_E2E: "1", E2E_OUT: e2e-out }
         run: python -m unittest discover -s video/tests -t . -v
+      # Kept only when a test failed, for 3 days (private repository: 500 MB of artifact storage, 26 Dec 2026; the
+      # sample videos filled it and blocked the APK upload). A failed upload doesn't hide the test result.
       - name: End-to-end outputs (reel with and without music, cover, free guide PDF, report)
-        if: always()
+        if: failure() && steps.changed.outputs.run == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@v4
-        with: { name: studio-e2e, path: e2e-out, if-no-files-found: ignore, retention-days: 7 }
+        with: { name: studio-e2e, path: e2e-out, if-no-files-found: ignore, retention-days: 3 }
 
   mobile:
     # Manual only: the mobile app is built and released by the app owner, not by CI/CD.

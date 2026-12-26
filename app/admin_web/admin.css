@@ -464,3 +464,5 @@ button.social-stat { cursor: pointer; } button.social-stat:hover { border-color:
   .social-actions .btn { flex: 1 1 auto; }
   .social-month h2 { min-width: 0; font-size: 16px; }
 }
+.card-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.card-head h2 { margin: 0; }

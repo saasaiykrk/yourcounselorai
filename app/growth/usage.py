@@ -104,3 +104,23 @@ def summary(calls: list[dict], scripts: list[dict], guides: list[dict], people: 
                        for c in sorted(calls, key=lambda c: c["created_at"], reverse=True)][:50],
             "prices": {"inr_per_usd": INR_PER_USD, "per_million_usd": PRICES,
                        "note": "Estimated from tokens and published prices; your Google or Anthropic bill is exact."}}
+
+
+def activity(rows: list[dict], people: dict[str, dict], days: int) -> dict:
+    """The admin's list of every script, guide and video edit, newest first: who, what and when. No text: the rows
+    carry no script, guide or caption content, only kind, AI or own, language, status and the time."""
+    def when(t):
+        return t.isoformat() if hasattr(t, "isoformat") else str(t)
+    out = []
+    for r in rows:
+        cid = str(r["clinician_id"])
+        who = people.get(cid) or {}
+        item = {"kind": r["kind"], "id": str(r["id"]), "at": when(r["at"]), "clinician_id": cid,
+                "name": who.get("name") or "", "email": who.get("email") or ""}
+        for k in ("own", "language", "status", "guide", "pages", "mode"):
+            if k in r:
+                item[k] = r[k]
+        out.append(item)
+    counts = {k: sum(1 for i in out if i["kind"] == k) for k in ("script", "guide", "video")}
+    counts["own_scripts"] = sum(1 for i in out if i["kind"] == "script" and i.get("own"))
+    return {"days": days, "counts": counts, "rows": out}

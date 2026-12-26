@@ -560,11 +560,11 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual(self.balance()["reel"], 7)
 
     # --- Growth Studio credits (P1-14) --------------------------------------------------------------
-    def grow(self):
+    def grow(self, kind="script"):
         """One Growth generation through the billing service: the Funding, or the HTTPException it raised."""
         c = {**db.get_clinician(self.cid), "id": self.cid}
         try:
-            return main.BILLING.growth_authorize(c, "growth-" + uuid.uuid4().hex)
+            return main.BILLING.growth_authorize(c, "growth-" + uuid.uuid4().hex, kind)
         except main.HTTPException as e:
             return e
 
@@ -699,22 +699,93 @@ class BillingApiTests(unittest.TestCase):
             self.assertEqual((main.BILLING.reel_status(c)["daily"]), False)
             self.assertEqual(self.reel()[0], "credit")
 
-    def test_yearly_scale_stays_as_it_was(self):
+    # --- The daily pack (owner, 26 December 2026): monthly and yearly alike -------------------------------
+    def test_yearly_scale_gets_the_daily_pack_too(self):
         self.configure({"enabled": True})
         self.paid(self.buy("scale", period="year"))
-        self.assertEqual(self.grow().kind, "daily")
-        e, _ = self.reel()
-        self.assertEqual(e.status_code, 402, "no daily reel edit on yearly Scale")
+        self.assertEqual(self.grow().kind, "daily", "1 script")
+        self.assertEqual(self.grow("guide").kind, "daily_guide", "1 more guide PDF")
+        self.assertEqual(self.reel()[0], "daily", "1 AI reel edit")
 
-    def test_monthly_byok_scale_gives_two_reports_and_a_reel_edit_a_day_but_no_free_script(self):
+    def test_scale_daily_pdf_then_credits_and_it_resets_at_midnight(self):
+        self.configure({"enabled": True})
+        self.paid(self.buy("scale", period="month"))
+        st = self.growth_status()
+        self.assertEqual((st["pdf_daily"], st["pdf_daily_used"], st["own_key"]), (True, False, False))
+        f = self.grow("guide")
+        self.assertEqual(f.kind, "daily_guide")
+        self.settle(f, True)
+        self.assertTrue(self.growth_status()["pdf_daily_used"])
+        e = self.grow("guide")
+        self.assertEqual(e.status_code, 402, "one a day; then Growth credits")
+        self.assertIn("used today's free guide PDF", e.detail["message"])
+        self.assertEqual(self.grow().kind, "daily", "the script of the day is separate from the PDF")
+        billing_db.admin_grant(self.cid, "growth_pack", self.admin_id, "test", main.BILLING.config()[1], 1, None)
+        self.assertEqual(self.grow("guide").kind, "credit")
+        _sql_exec("update guide_daily_use set day = day - 1 where clinician_id=%s", self.cid)
+        self.assertEqual(self.grow("guide").kind, "daily_guide", "a new one tomorrow (India time), no carry-over")
+
+    def test_a_failed_daily_pdf_can_be_used_again_the_same_day(self):
+        self.configure({"enabled": True})
+        self.paid(self.buy("scale", period="year"))
+        f = self.grow("guide")
+        self.settle(f, False)
+        self.assertFalse(self.growth_status()["pdf_daily_used"])
+        self.assertEqual(self.grow("guide").kind, "daily_guide")
+
+    def test_before_migration_033_the_daily_pdf_falls_back_to_credits(self):
+        self.configure({"enabled": True})
+        self.paid(self.buy("scale", period="year"))
+        billing_db.admin_grant(self.cid, "growth_pack", self.admin_id, "test", main.BILLING.config()[1], 1, None)
+
+        def missing(*_a):
+            raise RuntimeError("relation guide_daily_use does not exist")
+        with mock.patch.object(billing_db, "guide_daily_take", missing), \
+                mock.patch.object(billing_db, "guide_daily_used", missing):
+            self.assertFalse(main.BILLING.growth_status({"id": self.cid})["pdf_daily"])
+            self.assertEqual(self.grow("guide").kind, "credit")
+
+    def test_monthly_byok_scale_gives_two_reports_a_reel_edit_a_day_and_own_key_growth(self):
         self.configure({"enabled": True})
         self.paid(self.buy("byok_scale", period="month"))
         self.assertEqual(self.balance()["guided"], 2)
         self.assertEqual(self.guided_report().json()["reply"]["status"], "delivered", "a report from the 2")
         self.assertEqual(self.balance()["guided"], 1)
-        e = self.grow()
-        self.assertEqual((e.status_code, e.detail["plan"]), (402, "growth_pack"), "no free script")
+        self.assertEqual(self.grow().kind, "own_key", "scripts on their own key, no credit")
+        self.assertEqual(self.grow("guide").kind, "own_key")
         self.assertEqual(self.reel()[0], "daily")
+
+    def test_yearly_byok_scale_runs_growth_on_its_own_key_and_has_a_reel_edit_a_day(self):
+        self.configure({"enabled": True})
+        self.paid(self.buy("byok_scale", period="year"))
+        self.assertEqual(self.balance()["guided"], 0)
+        self.assertEqual(self.grow().kind, "own_key")
+        self.assertEqual(self.reel()[0], "daily")
+
+    def test_byok_scale_has_a_quiet_cap_of_30_a_day(self):
+        from app import billing
+        self.configure({"enabled": True})
+        billing_db.admin_grant(self.cid, "byok_scale", self.admin_id, "test", main.BILLING.config()[1], None, 30)
+        st = self.growth_status()
+        self.assertEqual((st["own_key"], st["own_key_left"], st["locked"]), (True, billing.BYOK_DAILY_CAP, False))
+        failed = self.grow()
+        self.settle(failed, False)
+        self.assertEqual(self.growth_status()["own_key_left"], billing.BYOK_DAILY_CAP, "a failed one is not counted")
+        for _ in range(billing.BYOK_DAILY_CAP):
+            self.settle(self.grow(), True)
+        e = self.grow("guide")
+        self.assertEqual((e.status_code, e.detail["error"]), (429, "daily_cap"))
+        self.assertEqual(self.balance()["growth"], 0, "never a credit")
+        self.assertEqual(self.growth_status()["own_key_left"], 0)
+        _sql_exec("update byok_day_use set day = day - 1 where clinician_id=%s", self.cid)
+        self.assertEqual(self.grow().kind, "own_key", "it starts again at midnight, India time")
+
+    def test_byok_and_scale_together_use_the_scale_daily_pack_on_our_key(self):
+        self.configure({"enabled": True})
+        billing_db.admin_grant(self.cid, "byok_scale", self.admin_id, "test", main.BILLING.config()[1], None, 30)
+        billing_db.admin_grant(self.cid, "scale", self.admin_id, "test", main.BILLING.config()[1], None, 30)
+        self.assertEqual(self.grow().kind, "daily")
+        self.assertIsNone(main.BILLING.growth_own_model(self.cid))
 
     def test_own_scripts_stay_open_on_monthly_byok_scale_after_its_reports_are_used(self):
         self.configure({"enabled": True})
@@ -724,13 +795,6 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual(self.balance()["any"], 0, "both monthly reports used")
         self.assertTrue(main.BILLING.growth_status({"id": self.cid})["own"],
                         "pasting their own script uses no AI, so it stays open (owner, 26 Dec 2026)")
-
-    def test_yearly_byok_scale_keeps_the_free_script_and_has_no_reports(self):
-        self.configure({"enabled": True})
-        self.paid(self.buy("byok_scale", period="year"))
-        self.assertEqual(self.balance()["guided"], 0)
-        self.assertEqual(self.grow().kind, "daily")
-        self.assertEqual(self.reel()[0].status_code, 402)
 
     def test_a_refunded_monthly_byok_scale_ends_its_reports(self):
         self.configure({"enabled": True})
@@ -743,9 +807,9 @@ class BillingApiTests(unittest.TestCase):
 
     def test_a_failed_free_script_can_be_used_again_the_same_day(self):
         self.configure({"enabled": True})
-        billing_db.admin_grant(self.cid, "byok_scale", self.admin_id, "test", main.BILLING.config()[1], None, 30)
+        billing_db.admin_grant(self.cid, "scale", self.admin_id, "test", main.BILLING.config()[1], None, 30)
         f = self.grow()
-        self.assertEqual(f.kind, "daily", "BYOK Scale gets the free script a day too")
+        self.assertEqual(f.kind, "daily")
         self.settle(f, False)
         self.assertFalse(self.growth_status()["daily_used"])
         self.assertEqual(self.grow().kind, "daily")

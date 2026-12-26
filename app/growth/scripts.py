@@ -13,7 +13,7 @@ import re
 from . import core, crisis, languages
 
 LENGTHS = (30, 50)                # seconds (kit: 30-50)
-DAILY_LIMIT = 20                  # generations per counsellor per day, until plan limits (P1-14)
+DAILY_LIMIT = 30                  # new AI scripts per counsellor per day (BYOK Scale's cap is the same 30)
 _EDITABLE_TEXT = ("title", "label", "retention_notes", "guide_name", "pinned_comment", "dm_reply", "filming_notes",
                   "end_card")
 

@@ -17,6 +17,7 @@ class GrowthScript {
     this.scores = const {},
     this.estimatedSeconds = 0,
     this.own = false,
+    this.createdAt,
   });
 
   factory GrowthScript.fromJson(Map<String, dynamic> j) {
@@ -35,6 +36,7 @@ class GrowthScript {
       scores: {for (final e in (score['scores'] as Map? ?? const {}).entries) '${e.key}': (e.value as num).toInt()},
       estimatedSeconds: (j['estimated_seconds'] as num?)?.toInt() ?? 0,
       own: j['own'] == true,
+      createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
     );
   }
 
@@ -55,6 +57,9 @@ class GrowthScript {
 
   /// The counsellor's own script, pasted (no topic, no free guide; the Ethics Guard only warns).
   final bool own;
+
+  /// When it was written, in the phone's time zone (null if the server sent none).
+  final DateTime? createdAt;
 
   bool get approved => status == 'approved';
 
@@ -353,3 +358,35 @@ class OwnPostSuggestion {
 
 /// The paragraphs of a pasted script (each one a teleprompter part), joined back for editing.
 String ownScriptText(GrowthScript s) => [for (final b in s.beats) '${b['spoken'] ?? ''}'.trim()].join('\n\n');
+
+/// My scripts filter (owner, 26 Dec 2026): calendar periods in the phone's time zone. The week starts on Monday.
+enum ScriptPeriod { today, week, month, all }
+
+const scriptPeriodLabels = {
+  ScriptPeriod.today: 'Today',
+  ScriptPeriod.week: 'This week',
+  ScriptPeriod.month: 'This month',
+  ScriptPeriod.all: 'All',
+};
+
+bool inScriptPeriod(DateTime? created, ScriptPeriod period, DateTime now) {
+  if (period == ScriptPeriod.all) return true;
+  if (created == null) return false;
+  final today = DateTime(now.year, now.month, now.day);
+  final start = switch (period) {
+    ScriptPeriod.today => today,
+    ScriptPeriod.week => today.subtract(Duration(days: today.weekday - DateTime.monday)),
+    ScriptPeriod.month => DateTime(now.year, now.month),
+    ScriptPeriod.all => today,
+  };
+  return !created.isBefore(start);
+}
+
+/// "26 Dec 2026, 3:05 pm" (the year only when it isn't this year: "26 Dec, 3:05 pm").
+String scriptWhen(DateTime? d, {DateTime? now}) {
+  if (d == null) return '';
+  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+  final year = d.year == (now ?? DateTime.now()).year ? '' : ' ${d.year}';
+  return '${d.day} ${m[d.month - 1]}$year, $h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'am' : 'pm'}';
+}

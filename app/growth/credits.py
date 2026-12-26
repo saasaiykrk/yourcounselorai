@@ -2,7 +2,8 @@
 What an AI generation in Growth Studio costs (P1-14): the rules live in app/billing.py and BillingService; this is
 the small seam the Growth routes call, so they stay testable without billing.
 
-  * Counted: a new script (its first free guide included), a script remake, a guide remake. One each.
+  * Counted: a new script (its first free guide included), a script remake, a guide remake, a guide for one of the
+    counsellor's own scripts. One each ("script" or "guide": Scale's daily pack has one of each a day).
   * Free: editing by hand, approving, changing a guide's look, booking line or "My take", the PDF.
   * A generation that fails (AI error, every draft blocked) gives its credit, or today's free script, back.
 """
@@ -19,7 +20,7 @@ class Free:
         return {"pricing": False, "locked": False, "daily": False, "daily_used": False, "credits": 0,
                 "offer": None, "message": None, "own": True}
 
-    def authorize(self, c: dict, request_key: str):
+    def authorize(self, c: dict, request_key: str, kind: str = "script"):
         return None
 
     def settle(self, c: dict, funding, delivered: bool) -> None:
@@ -35,8 +36,8 @@ class Billed:
     def status(self, c: dict) -> dict:
         return self.svc.growth_status(c)
 
-    def authorize(self, c: dict, request_key: str):
-        return self.svc.growth_authorize(c, request_key)
+    def authorize(self, c: dict, request_key: str, kind: str = "script"):
+        return self.svc.growth_authorize(c, request_key, kind)
 
     def settle(self, c: dict, funding, delivered: bool) -> None:
         if funding is not None:
@@ -44,10 +45,10 @@ class Billed:
 
 
 @contextmanager
-def charged(credits, c: dict):
-    """Holds one Growth credit (or today's free script) for the body; spent if it finishes, given back if it
-    raises. Raises the 402 before any AI call when there is nothing to pay with."""
-    funding = credits.authorize(c, "growth-" + uuid.uuid4().hex)
+def charged(credits, c: dict, kind: str = "script"):
+    """Holds one Growth credit (or today's free script or guide PDF) for the body; spent if it finishes, given back
+    if it raises. Raises the 402 before any AI call when there is nothing to pay with."""
+    funding = credits.authorize(c, "growth-" + uuid.uuid4().hex, kind)
     try:
         yield funding
     except BaseException:

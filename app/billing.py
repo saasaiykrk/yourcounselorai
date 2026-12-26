@@ -54,20 +54,24 @@ TEXT_LIMITS = {"name": 60, "description": 400, "feature": 120, "instructions": 1
 FEATURES = {
     "learn": ("library", "reel_packs"),
     "practice": ("library", "pdf", "booking", "appointments", "growth_packs", "reel_packs"),
-    "byok_scale": ("library", "pdf", "booking", "appointments", "guided_own_key", "growth_packs", "growth_daily",
-                   "reel_packs"),
+    # Daily pack (owner, 26 December 2026), monthly and yearly, India time, no carry-over:
+    # Scale: 1 AI script ("growth_daily"), 1 more free-guide PDF ("pdf_daily": one of their own scripts or a remake)
+    # and 1 AI reel edit ("reel_daily"). BYOK Scale: scripts and free guides on their own Gemini key with no credits,
+    # up to BYOK_DAILY_CAP a day ("byok_growth"), and 1 AI reel edit a day.
+    "byok_scale": ("library", "pdf", "booking", "appointments", "guided_own_key", "growth_packs", "byok_growth",
+                   "reel_daily", "reel_packs"),
     "scale": ("library", "pdf", "booking", "appointments", "guided_included", "growth_packs", "growth_daily",
-              "reel_packs"),
+              "pdf_daily", "reel_daily", "reel_packs"),
     # Launch Trial: Practice for one month, plus a few AI-Guided reports and Complete reels (owner, Dec 2026).
     "launch": ("library", "pdf", "booking", "appointments", "guided_included", "growth_packs", "reel_packs"),
 }
-# Bought by the month, Scale and BYOK Scale unlock something different (owner, 26 December 2026):
-# Scale: + one AI reel edit a day. BYOK Scale: + its monthly AI-Guided reports and one AI reel edit a day, no free
-# script. "reel_daily" = one AI Reel Studio edit a day, India time, no carry-over (db: reel_daily_use).
+# Bought by the month (owner, 26 December 2026), BYOK Scale also gets its monthly AI-Guided reports on our key.
+# "reel_daily" = one AI Reel Studio edit a day, India time, no carry-over (db: reel_daily_use).
 MONTH_FEATURES = {
-    "scale": FEATURES["scale"] + ("reel_daily",),
-    "byok_scale": tuple(f for f in FEATURES["byok_scale"] if f != "growth_daily") + ("guided_included", "reel_daily"),
+    "scale": FEATURES["scale"],
+    "byok_scale": FEATURES["byok_scale"] + ("guided_included",),
 }
+BYOK_DAILY_CAP = 30           # own-key scripts and free guides a day on BYOK Scale: a quiet safety cap (db: byok_day_use)
 ALL_FEATURES = frozenset(f for fs in (*FEATURES.values(), *MONTH_FEATURES.values()) for f in fs)
 
 
@@ -381,6 +385,10 @@ def feature_text(cfg: dict, plan: str, key: str, period: str | None = None) -> s
     if key == "growth":
         g = cfg["plans"]["growth_pack"]
         pack = f"{g['credits']} for {money(g['price'], cfg['currency'])}" if g["enabled"] else None
+        if "byok_growth" in have:
+            return "Scripts and free guides on your own Gemini key · 1 AI reel edit a day"
+        if "growth_daily" in have and "pdf_daily" in have and "reel_daily" in have:
+            return "Every day: 1 script, 1 extra guide PDF, 1 AI reel edit" + (f" · {pack}" if pack else "")
         if "growth_daily" in have and "reel_daily" in have:
             return "1 free script and 1 AI reel edit a day" + (f" · {pack}" if pack else "")
         if "growth_daily" in have:

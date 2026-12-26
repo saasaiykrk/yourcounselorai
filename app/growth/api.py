@@ -13,6 +13,7 @@ Growth Studio endpoints (step P1-01: Brand Kit). Installed from app/main.py.
   GET    /v1/growth/topics/{id}               one topic with its 4 points
   POST   /v1/growth/topics/{id}/confirm       the counsellor confirms the 4 points (owner's decision; a sensitive
                                               topic needs sensitive_ack)
+  GET    /v1/admin/growth/activity            every script, guide and video edit (who and when; no text)
   GET    /v1/admin/growth/topics              counts per specialty and the hidden topics
   PUT    /v1/admin/growth/topics/{id}/hidden  hide or show a topic for everyone
 
@@ -299,6 +300,13 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
         from . import usage
         days = max(1, min(days, 90))
         return usage.summary(*store.usage_rows(days), days=days)
+
+    @app.get("/v1/admin/growth/activity")
+    def admin_growth_activity(days: int = 7, a: dict = Depends(admin)):
+        """Every script, free guide and video edit: counsellor, kind, AI or own, language, date and time. No text."""
+        from . import usage
+        days = max(1, min(days, 90))
+        return usage.activity(*store.activity_rows(days), days=days)
 
     @app.get("/v1/admin/growth-settings")
     def growth_settings(a: dict = Depends(admin)):

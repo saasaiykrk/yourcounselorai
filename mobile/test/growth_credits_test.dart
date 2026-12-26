@@ -69,6 +69,31 @@ void main() {
     expect(find.text('Growth credits: 0 left'), findsOneWidget);
   });
 
+  testWidgets('Scale daily pack: the extra guide PDF of the day', (tester) async {
+    await _card(tester, const GrowthCredits(pricing: true, daily: true, pdfDaily: true, offer: _pack));
+    expect(find.textContaining("Today's extra guide PDF: ready"), findsOneWidget);
+    await _card(tester, const GrowthCredits(pricing: true, daily: true, pdfDaily: true, pdfDailyUsed: true));
+    expect(find.text("Today's extra guide PDF: used"), findsOneWidget);
+  });
+
+  testWidgets('BYOK Scale: on its own key, no credits and nothing to buy', (tester) async {
+    await _card(tester, const GrowthCredits(pricing: true, ownKey: true, ownKeyLeft: 30, offer: _pack));
+    expect(find.text('On your own Gemini key: 30 more today, no credits used'), findsOneWidget);
+    expect(find.byKey(const ValueKey('growth-left')), findsNothing);
+    expect(find.byKey(const ValueKey('growth-buy')), findsNothing);
+    expect(const GrowthCredits(pricing: true, ownKey: true, ownKeyLeft: 30).canWrite, isTrue);
+    expect(const GrowthCredits(pricing: true, ownKey: true).canWrite, isFalse, reason: "today's 30 are used");
+    await _card(tester, const GrowthCredits(pricing: true, ownKey: true));
+    expect(find.text("On your own Gemini key: today's limit reached"), findsOneWidget);
+  });
+
+  test('the server status is read', () {
+    final c = GrowthCredits.fromJson({
+      'pricing': true, 'pdf_daily': true, 'pdf_daily_used': true, 'own_key': true, 'own_key_left': 12, //
+    });
+    expect((c.pdfDaily, c.pdfDailyUsed, c.ownKey, c.ownKeyLeft), (true, true, true, 12));
+  });
+
   testWidgets('Practice: no free script, can buy', (tester) async {
     await _card(tester, const GrowthCredits(pricing: true, credits: 3, offer: _pack));
     expect(find.byKey(const ValueKey('growth-daily')), findsNothing);

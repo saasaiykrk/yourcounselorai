@@ -11,8 +11,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
 
-/// Growth Studio's credits on its home screen: today's free script (Scale, BYOK Scale), credits left, the pack
-/// to buy; on Learn, what Growth Studio needs. Hidden while plans are off (everything is free then).
+/// Growth Studio's credits on its home screen: Scale's daily pack (free script, extra guide PDF), BYOK Scale's own
+/// key, credits left, the pack to buy; on Learn, what Growth Studio needs. Hidden while plans are off.
 class GrowthCreditsCard extends ConsumerWidget {
   const GrowthCreditsCard({super.key});
 
@@ -39,13 +39,29 @@ class GrowthCreditsCard extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 8),
+            if (credits.ownKey)
+              _Line(
+                key: const ValueKey('growth-own-key'),
+                done: credits.ownKeyLeft == 0,
+                text: credits.ownKeyLeft == 0
+                    ? "On your own Gemini key: today's limit reached"
+                    : 'On your own Gemini key: ${credits.ownKeyLeft} more today, no credits used',
+              ),
             if (credits.daily)
               _Line(
                 key: const ValueKey('growth-daily'),
                 done: credits.dailyUsed,
                 text: credits.dailyUsed ? "Today's free script: used" : "Today's free script: ready",
               ),
-            if (!credits.locked)
+            if (credits.pdfDaily)
+              _Line(
+                key: const ValueKey('growth-pdf-daily'),
+                done: credits.pdfDailyUsed,
+                text: credits.pdfDailyUsed
+                    ? "Today's extra guide PDF: used"
+                    : "Today's extra guide PDF: ready (for your own script or a remake)",
+              ),
+            if (!credits.locked && !credits.ownKey)
               _Line(
                 key: const ValueKey('growth-left'),
                 done: credits.credits == 0,
@@ -59,13 +75,13 @@ class GrowthCreditsCard extends ConsumerWidget {
                 onPressed: () => context.push('/pricing'),
                 child: const Text('See plans'),
               )
-            else if (offer != null)
+            else if (offer != null && !credits.ownKey)
               OutlinedButton(
                 key: const ValueKey('growth-buy'),
                 onPressed: () => buyGrowthCredits(context, ref),
                 child: Text('Buy ${offer.credits} credits · ${formatMoney(offer.price, offer.currency)}'),
               ),
-            if (!credits.locked && offer != null) ...[
+            if (!credits.locked && offer != null && !credits.ownKey) ...[
               const SizedBox(height: 6),
               Text(
                 'One credit = one new script with its free guide, or one AI remake. Valid ${offer.validity}. '

@@ -74,6 +74,39 @@ Future<void> _pick(WidgetTester tester, String key, String item) async {
 }
 
 void main() {
+  testWidgets('my own script: a guide needs its comment keyword first', (tester) async {
+    tester.view.physicalSize = const Size(430, 1600) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final repo = _Repo();
+    Future<void> show(String keyword) async {
+      final s = GrowthScript.fromJson({
+        ...previewScriptJson('own-$keyword', 'OWN-000', status: 'approved'),
+        'own': true,
+        'keyword': keyword,
+      });
+      await tester.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          overrides: [growthRepositoryProvider.overrideWithValue(repo)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(child: FreeGuideCard(script: s)),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await show('');
+    expect(find.byKey(const ValueKey('fg-keyword-first')), findsOneWidget);
+    expect(find.byKey(const ValueKey('fg-make')), findsNothing);
+    await show('SUNDAY');
+    expect(find.byKey(const ValueKey('fg-make')), findsOneWidget, reason: 'own scripts get free guides too');
+    expect(find.textContaining('main points of your own script'), findsOneWidget);
+  });
+
   testWidgets('choose, make, confirm My take, then open the PDF', (tester) async {
     final (repo, exported) = await _pump(tester);
     expect(find.byKey(const ValueKey('fg-make')), findsOneWidget, reason: 'one button, suggested settings');

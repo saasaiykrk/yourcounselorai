@@ -58,7 +58,7 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
 
   String _message(Object e) => switch (e) {
     IdentifiersDetected() => 'That looks like client details (a name, number or similar). Remove them.',
-    _ when isGrowthPayment(e) => 'No free script or Growth credits left for a remake. Nothing was charged.',
+    _ when isGrowthPayment(e) => 'No free guide PDF or Growth credits left for this. Nothing was charged.',
     BillingRefused(:final message) => message,
     NetworkProblem() => "Couldn't reach YourCounselor. Check your connection and try again.",
     _ => 'Something went wrong. Please try again.',
@@ -196,10 +196,22 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
           const SizedBox(height: 6),
           if (_loading)
             const LinearProgressIndicator()
+          else if (g == null && widget.script.own && widget.script.keyword.isEmpty)
+            // Owner, 26 Dec 2026: own scripts get guides too; the PDF says "you commented KEYWORD", so it needs one.
+            const Text(
+              'Add a comment keyword to this script to make a free guide for the people who comment it '
+              '(Edit, then Keyword).',
+              key: ValueKey('fg-keyword-first'),
+              style: AppText.small,
+            )
           else if (g == null) ...[
             Text(
-              'A 2-page guide for people who comment "${widget.script.keyword}": built on your Reel\'s 4 points, '
-              'with a tool they can use, your own words and your booking box. Takes about a minute.',
+              widget.script.own
+                  ? 'A 2-page guide for people who comment "${widget.script.keyword}": built on the main points of '
+                        'your own script, with a tool they can use, your own words and your booking box. Takes about '
+                        'a minute.'
+                  : 'A 2-page guide for people who comment "${widget.script.keyword}": built on your Reel\'s 4 '
+                        'points, with a tool they can use, your own words and your booking box. Takes about a minute.',
               style: AppText.small,
             ),
             // Owner, 25 Dec 2026: one button with the suggested settings; the choices wait under "Change style".

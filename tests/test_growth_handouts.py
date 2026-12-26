@@ -290,6 +290,21 @@ def api_score(n=9):
             "average": float(n), "pass": True, "weakest": [], "ethics_issues": [], "fix_instructions": []}
 
 
+class OwnScriptGuideTests(unittest.TestCase):
+    def test_the_guide_for_my_own_script_needs_4_short_points_and_my_keyword(self):
+        own = {"keyword": "SUNDAY", "points": []}
+        ok = {"keyword": "SUNDAY", "points": [{"title": t} for t in ("Notice it", "Name it", "Plan one thing", "Talk")]}
+        self.assertEqual(handouts.extra_problems(ok, own), [])
+        self.assertTrue(handouts.extra_problems({**ok, "points": ok["points"][:3]}, own))
+        self.assertTrue(handouts.extra_problems({**ok, "points": [*ok["points"][:3], {"title": ""}]}, own))
+        self.assertTrue(handouts.extra_problems({**ok, "points": [*ok["points"][:3], {"title": "x" * 49}]}, own))
+        self.assertTrue(handouts.extra_problems({**ok, "keyword": "OTHER"}, own))
+        t = handouts.OwnTopic({"title": "Sunday night dread"})
+        self.assertTrue(t.sensitive)
+        self.assertEqual((t.view()["own_script"], t.view()["points"]), (True, []))
+        self.assertEqual(handouts.default_type(t), "cheat_sheet")
+
+
 @unittest.skipUnless(HAVE_ENGINE and all(importlib.util.find_spec(m) for m in ("fastapi", "httpx")),
                      "app dependencies missing")
 class HandoutApiTests(unittest.TestCase):
@@ -323,8 +338,8 @@ class HandoutApiTests(unittest.TestCase):
             self.store.update_script("c1", row["id"], {"status": "approved"})
         return row["id"]
 
-    def make(self, sid, t="self_check", **body):
-        self.model.answers = [copy.deepcopy(EXAMPLES[t]), api_score(9)]
+    def make(self, sid, t="self_check", keyword="BURNOUT", **body):
+        self.model.answers = [{**copy.deepcopy(EXAMPLES[t]), "keyword": keyword}, api_score(9)]
         r = self.client.post("/v1/growth/handouts", json={"script_id": sid, **body})
         self.assertEqual(r.status_code, 200, r.text)
         return r.json()
@@ -433,6 +448,53 @@ class HandoutApiTests(unittest.TestCase):
         self.assertEqual(r.status_code, 402)
         r = self.client.post("/v1/growth/handouts", json={"script_id": sid})
         self.assertEqual(r.status_code, 200, "opening the existing guide never costs")
+
+    # --- Own scripts get free guides too (owner, 26 Dec 2026: "1 PDF, from the AI or own script") -------------
+    def add_own(self, keyword_chosen=True):
+        from app.growth import scripts
+        s = scripts.own_script(title="Sunday night dread", keyword="SUNDAY", keyword_chosen=keyword_chosen,
+                               text="Do Sunday evenings feel heavy?\n\nNotice it.\n\nPlan one small thing.\n\n"
+                                    "Talk to someone.", language="en")
+        row = self.store.create_script("c1", {"topic_id": "OWN-000", "topic_version": 0, "hook_family": "own",
+                                              "language": "en", "keyword": "SUNDAY", "script": s, "score": None,
+                                              "guard": None, "skill_version": "own", "rules_version": "1"})
+        self.store.update_script("c1", row["id"], {"status": "approved"})
+        return row["id"]
+
+    def test_a_guide_from_my_own_script_is_one_guide_charge_and_treated_as_sensitive(self):
+        sid = self.add_own()
+        g = self.make(sid, t="cheat_sheet", keyword="SUNDAY", guide_type="cheat_sheet")
+        self.assertEqual(self.credits.kinds, ["guide"], "Scale's free PDF of the day, else one credit")
+        sent = self.model.calls[0]
+        self.assertTrue(sent["topic"]["own_script"])
+        self.assertEqual(sent["topic"]["points"], [], "the guide finds its 4 points in my words")
+        self.assertIn("crisis_line", sent, "counted as sensitive: nobody checked the topic")
+        self.assertEqual((g["keyword"], len(g["handout"]["points"])), ("SUNDAY", 4))
+        self.make(sid, t="cheat_sheet", keyword="SUNDAY", remake=True)
+        self.assertEqual(self.credits.kinds, ["guide", "guide"])
+        from unittest import mock
+        seen, real = [], guide_render.render
+
+        def spy(h, brand, **kw):
+            seen.append(kw)
+            return real(h, brand, **kw)
+        self.client.put(f"/v1/growth/handouts/{g['id']}/agree")
+        with mock.patch.object(guide_render, "render", spy):
+            self.client.get(f"/v1/growth/handouts/{g['id']}/pdf")
+        self.assertTrue(seen and seen[0]["sensitive"], "the PDF is drawn as a sensitive topic too")
+
+    def test_my_own_script_needs_a_comment_keyword_first(self):
+        sid = self.add_own(keyword_chosen=False)
+        r = self.client.post("/v1/growth/handouts", json={"script_id": sid})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (409, "keyword_first"))
+        self.assertEqual(self.model.calls, [], "no AI call")
+
+    def test_an_ai_scripts_first_guide_stays_free_and_a_remake_is_a_guide_charge(self):
+        sid = self.add_script()
+        self.make(sid)
+        self.assertEqual(getattr(self.credits, "kinds", []), [])
+        self.make(sid, remake=True)
+        self.assertEqual(self.credits.kinds, ["guide"])
 
     def test_options(self):
         o = self.client.get("/v1/growth/handouts/options").json()
