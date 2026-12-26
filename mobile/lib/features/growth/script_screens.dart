@@ -693,12 +693,20 @@ class _Pill extends StatelessWidget {
   );
 }
 
-/// Growth Studio → My scripts.
-class ScriptsListScreen extends ConsumerWidget {
+/// Growth Studio → My scripts. Filter chips (Today, This week, This month, All) and the date and time on each.
+class ScriptsListScreen extends ConsumerStatefulWidget {
   const ScriptsListScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+  ConsumerState<ScriptsListScreen> createState() => _ScriptsListScreenState();
+}
+
+class _ScriptsListScreenState extends ConsumerState<ScriptsListScreen> {
+  late final Future<List<GrowthScript>> _scripts = ref.read(growthRepositoryProvider).scripts();
+  ScriptPeriod _period = ScriptPeriod.all;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('My scripts')),
     floatingActionButton: FloatingActionButton.extended(
       key: const ValueKey('scripts-paste'),
@@ -707,12 +715,12 @@ class ScriptsListScreen extends ConsumerWidget {
       onPressed: () => context.push('/growth/scripts/own'),
     ),
     body: FutureBuilder<List<GrowthScript>>(
-      future: ref.read(growthRepositoryProvider).scripts(),
+      future: _scripts,
       builder: (context, snap) {
         if (snap.hasError) return Center(child: Text(_errorText(snap.error!), style: AppText.smallMuted));
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-        final list = snap.data!;
-        if (list.isEmpty) {
+        final all = snap.data!;
+        if (all.isEmpty) {
           return const Center(
             child: Padding(
               padding: EdgeInsets.all(24),
@@ -723,9 +731,37 @@ class ScriptsListScreen extends ConsumerWidget {
             ),
           );
         }
+        final now = DateTime.now();
+        final list = [
+          for (final s in all)
+            if (inScriptPeriod(s.createdAt, _period, now)) s,
+        ];
         return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
           children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final p in ScriptPeriod.values)
+                  ChoiceChip(
+                    key: ValueKey('scripts-period-${p.name}'),
+                    label: Text(scriptPeriodLabels[p]!),
+                    selected: _period == p,
+                    onSelected: (_) => setState(() => _period = p),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (list.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Text(
+                  'No scripts ${scriptPeriodLabels[_period]!.toLowerCase()}. Choose All to see every script.',
+                  key: const ValueKey('scripts-none-in-period'),
+                  style: AppText.bodyMuted,
+                ),
+              ),
             for (final s in list)
               ListTile(
                 key: ValueKey('script-${s.id}'),
@@ -733,6 +769,7 @@ class ScriptsListScreen extends ConsumerWidget {
                 title: Text(s.title, style: AppText.label),
                 subtitle: Text(
                   [
+                    if (s.createdAt != null) scriptWhen(s.createdAt, now: now),
                     s.approved ? 'Approved' : 'Draft',
                     if (s.own) 'My own',
                     if (s.keyword.isNotEmpty) s.keyword,

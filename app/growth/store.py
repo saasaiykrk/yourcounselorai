@@ -12,6 +12,9 @@ from datetime import datetime, timedelta, timezone
 IMAGES = ("photo", "logo")
 
 
+ACTIVITY_LIMIT = 500        # rows in the admin's activity list (newest first)
+
+
 class MemoryStore:
     def __init__(self):
         self._lock = threading.Lock()
@@ -72,6 +75,21 @@ class MemoryStore:
                       for r in self._handouts.values()]
         return calls, scripts, guides, {}
 
+    def activity_rows(self, days: int, limit: int = ACTIVITY_LIMIT) -> tuple[list[dict], dict]:
+        """For the admin's list of every script, guide and video: who, what and when; never any text."""
+        since = datetime.now(timezone.utc) - timedelta(days=days)
+        with self._lock:
+            guides = {h["script_id"] for h in self._handouts.values()}
+            rows = [{"kind": "script", "id": r["id"], "clinician_id": r["clinician_id"], "at": r["created_at"],
+                     "own": r["topic_id"] == "OWN-000", "language": r["language"], "status": r["status"],
+                     "guide": r["id"] in guides}
+                    for r in self._scripts.values() if r["created_at"] >= since]
+            rows += [{"kind": "guide", "id": h["id"], "clinician_id": h["clinician_id"],
+                      "at": h.get("created_at") or h["updated_at"], "language": h["language"],
+                      "pages": h.get("pages", 0)}
+                     for h in self._handouts.values() if (h.get("created_at") or h["updated_at"]) >= since]
+        return sorted(rows, key=lambda r: r["at"], reverse=True)[:limit], {}
+
     # topics (migration 024)
     def confirmations(self, cid) -> dict[str, int]:
         with self._lock:
@@ -131,7 +149,7 @@ class MemoryStore:
             row = self._scripts.get(str(sid))
             return dict(row) if row and row["clinician_id"] == str(cid) else None
 
-    def list_scripts(self, cid, limit: int = 50) -> list[dict]:
+    def list_scripts(self, cid, limit: int = 200) -> list[dict]:
         with self._lock:
             rows = [dict(r) for r in self._scripts.values() if r["clinician_id"] == str(cid)]
         return sorted(rows, key=lambda r: r["created_at"], reverse=True)[:limit]
@@ -325,7 +343,7 @@ class DbStore:
             return c.execute("select * from growth_scripts where id=%s and clinician_id=%s",
                              (str(sid), str(cid))).fetchone()
 
-    def list_scripts(self, cid, limit: int = 50) -> list[dict]:
+    def list_scripts(self, cid, limit: int = 200) -> list[dict]:
         with self._conn() as c:
             return c.execute("""select * from growth_scripts where clinician_id=%s
                                 order by created_at desc limit %s""", (str(cid), limit)).fetchall()
@@ -417,6 +435,30 @@ class DbStore:
             for cid in free:
                 people.setdefault(cid, {})["free_today_used"] = True
         return ([dict(r) for r in calls], [dict(r) for r in scripts], [dict(r) for r in guides], people)
+
+    def activity_rows(self, days: int, limit: int = ACTIVITY_LIMIT) -> tuple[list[dict], dict]:
+        """For the admin's list of every script, guide and video (migrations 025, 026, 028): who, what and when.
+        Never any script, guide or caption text, and no file names."""
+        with self._conn() as c:
+            rows = c.execute("""
+                select * from (
+                  select 'script' as kind, s.id, s.clinician_id, s.created_at as at, s.topic_id = 'OWN-000' as own,
+                         s.language, s.status, h.id is not null as guide, null::int as pages, null::text as mode
+                    from growth_scripts s left join growth_handouts h on h.script_id = s.id
+                   where s.created_at > now() - make_interval(days => %(d)s)
+                  union all
+                  select 'guide', h.id, h.clinician_id, h.created_at, null, h.language, null, null, h.pages, null
+                    from growth_handouts h where h.created_at > now() - make_interval(days => %(d)s)
+                  union all
+                  select 'video', j.id, j.clinician_id, j.created_at, null, null, j.status, null, null, j.mode
+                    from reel_jobs j where j.created_at > now() - make_interval(days => %(d)s)
+                      and j.status <> 'awaiting_upload'
+                ) a order by at desc limit %(n)s""", {"d": days, "n": limit}).fetchall()
+            ids = list({str(r["clinician_id"]) for r in rows})
+            people = {str(r["id"]): {"name": r["full_name"], "email": r["email"]} for r in c.execute(
+                """select k.id, k.full_name, u.email from clinicians k left join auth.users u on u.id = k.id
+                   where k.id = any(%s::uuid[])""", (ids,)).fetchall()} if ids else {}
+        return [{k: v for k, v in dict(r).items() if v is not None} for r in rows], people
 
     def log_ai_call(self, e: dict) -> None:
         """Prompt, versions, model, tokens and time only (migration 023); never text."""

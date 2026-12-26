@@ -33,6 +33,7 @@ async function loadGrowthUsage() {
         c.credits_left ? `${c.credits_left} (till ${new Date(c.credits_expire).toLocaleDateString("en-IN")})` : "0",
         el("button", { type: "button", class: "btn ghost small", text: "Add credits",
           onclick: () => addGrowthCredits(c) })])), "No one has used Growth Studio yet."),
+    el("div", { class: "card", id: "growth-activity" }),
     growthSection("Day by day", table(["Day", "Scripts", "Guides", "AI calls", "Est. cost"],
       d.daily.filter((r) => r.ai_calls || r.scripts || r.guides).reverse()
         .map((r) => [r.day, r.scripts, r.guides, r.ai_calls, growthRupees(r.cost_inr)])), "No activity in the last 30 days."),
@@ -46,6 +47,39 @@ async function loadGrowthUsage() {
     el("p", { class: "muted small", text: "Full server logs: Google Cloud Logging (yourcounselor-beta). " +
       "This page never shows script or guide text." }),
     el("p", { class: "muted small", text: d.prices.note || "Costs are estimates from token counts." }));
+  loadGrowthActivity(7);
+}
+
+// Every script, free guide and video edit (owner, 26 Dec 2026): who, what and when. Never any text.
+const GROWTH_KIND = { script: "Script", guide: "Free guide PDF", video: "Video edit" };
+
+function growthActivityRow(r) {
+  const what = r.kind === "script" ? (r.own ? "Own script" : "AI script") : GROWTH_KIND[r.kind] || r.kind;
+  const detail = r.kind === "script" ? [r.status === "approved" ? "Approved" : "Draft", r.guide ? "PDF made" : ""]
+    : r.kind === "guide" ? [r.pages ? `${r.pages} pages` : ""]
+    : [r.mode === "full" ? "Full video" : "Edited", r.status || ""];
+  return [when(r.at), r.name || "—", r.email || "—", what, (r.language || "").toUpperCase() || "—",
+    detail.filter(Boolean).join(" · ") || "—"];
+}
+
+async function loadGrowthActivity(days) {
+  const box = $("growth-activity");
+  if (!box) return;
+  const pick = el("select", { "aria-label": "Period" },
+    ...[[1, "Last 24 hours"], [7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"]].map(([v, t]) =>
+      el("option", { value: String(v), text: t, ...(v === days ? { selected: "selected" } : {}) })));
+  pick.addEventListener("change", () => loadGrowthActivity(Number(pick.value)));
+  const head = el("div", { class: "card-head" }, el("h2", { text: "Every script, guide and video" }), pick);
+  put(box, head, el("p", { class: "muted", text: "Loading…" }));
+  let d;
+  try { d = await api("GET", "/v1/admin/growth/activity?days=" + days); }
+  catch (e) { if (e.message !== "signed-out") put(box, head, empty("Couldn't load the list. Try Refresh.", "warn")); return; }
+  const c = d.counts;
+  put(box, head,
+    el("p", { class: "muted small", text: `${c.script} scripts (${c.script - c.own_scripts} AI, ${c.own_scripts} own) · ` +
+      `${c.guide} free guide PDFs · ${c.video} video edits. Newest first, up to 500. No script or guide text.` }),
+    d.rows.length ? table(["When", "Counsellor", "Email", "What", "Language", "Details"], d.rows.map(growthActivityRow))
+      : empty("Nothing made in this period."));
 }
 
 function addGrowthCredits(c) {
