@@ -62,7 +62,8 @@ class FakeCredits:
     def status(self, c):
         return {"pricing": True, "credits": 7, "own": self.own}
 
-    def authorize(self, c, key):
+    def authorize(self, c, key, kind="script"):
+        self.kinds = [*getattr(self, "kinds", []), kind]
         if self.refuse:
             from fastapi import HTTPException
             raise HTTPException(402, {"error": "payment_required", "plan": "growth_pack"})

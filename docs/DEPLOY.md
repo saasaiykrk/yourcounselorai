@@ -188,10 +188,10 @@ How it is protected:
 1. **Database (before deploying this release):** Supabase → SQL Editor → run `db/migrations/032_reel_daily.sql`
    (safe to run again). Without it, a monthly Scale or BYOK Scale counsellor can't start an AI reel edit.
 2. **What the monthly plans give** (owner, 26 December 2026; `app/billing.py` → `MONTH_FEATURES`):
-   - Scale, ₹2,999 a month: 10 AI-Guided reports a month, 1 free script a day and 1 AI reel edit a day.
+   - Scale, ₹2,999 a month: 10 AI-Guided reports a month and the daily pack (1 script, 1 extra guide PDF, 1 AI
+     reel edit a day; the same bought by the year, from 26 Dec 2026, migration 033).
    - BYOK Scale, ₹1,999 a month: 2 AI-Guided reports a month (admin: Pricing → BYOK Scale), 1 AI reel edit a day,
-     own AI key; no free script a day.
-   - Bought by the year (or given by an admin), both are unchanged.
+     scripts and guides on its own Gemini key (up to 30 a day; the same bought by the year).
    The daily script and reel edit follow India time and don't carry over; a failed edit can be used again that day.
 3. **Sell them by the month:** web admin → Pricing → Scale and BYOK Scale → tick **Sell monthly**, then save.
 
@@ -384,7 +384,11 @@ ledger hold Growth credits, and adds `growth_daily_use` (one free script a day).
 While plans are **off** (/admin → Pricing Plans), Growth Studio stays free for everyone, as before. With plans **on**:
 - **Learn:** no Growth Studio; the app says it is part of Scale and offers the plans.
 - **Practice:** buys Growth packs.
-- **Scale and BYOK Scale:** 1 free script a day (India time; an unused one doesn't carry over), then Growth packs.
+- **Daily pack (26 Dec 2026, monthly and yearly; India time, no carry-over):** Scale gets 1 script, 1 extra guide
+  PDF (own script or a remake; a script's first guide stays part of it) and 1 AI reel edit a day, then Growth packs.
+  BYOK Scale writes scripts and guides on its own Gemini key, no credits, up to 30 a day, plus 1 AI reel edit a day.
+  Migration `033_growth_daily_pack.sql` adds `guide_daily_use` and `byok_day_use`; until it runs, the daily PDF
+  falls back to credits and the 30-a-day cap isn't counted.
 - **Growth pack** (/admin → Pricing Plans → "Growth Studio credits"): default 50 credits for ₹1,000, valid 365 days.
   One credit = one new script (its first free guide included), one script remake or one guide remake. Editing,
   approving, the look, the booking line, My take and the PDF are free. A failed generation gives its credit (or the

@@ -50,7 +50,8 @@ from .razorpay import Razorpay, RazorpayError, webhook_signature_ok
 
 @dataclass
 class Funding:
-    kind: str                        # free · credit · byok · daily (Growth Studio's free script a day)
+    kind: str                        # free · credit · byok · daily (today's free script) · daily_guide (today's
+                                     # free-guide PDF) · own_key (BYOK Scale's own-key Growth AI, no credit)
     report_type: str
     request_key: str
     reserved: bool = False           # a credit is held for this request
@@ -285,8 +286,7 @@ class BillingService:
         from .growth.core import GrowthOwnKeyError
         if self.vault is None or not (self.store_on() and self.enabled()):
             return None
-        f = self.features(cid)
-        if "guided_own_key" not in f or "guided_included" in f:     # Scale (also) bought: our AI is paid for
+        if not self.growth_on_own_key(self.features(cid)):
             return None
         cred = self.store.byok_get(cid)
         if not cred:
@@ -298,6 +298,12 @@ class BillingService:
         if key is None:
             raise GrowthOwnKeyError("not_configured", byok.ByokError("not_configured").message)
         return self.model_factory(key)
+
+    @staticmethod
+    def growth_on_own_key(f) -> bool:
+        """BYOK Scale (monthly or yearly) runs Growth AI on the counsellor's own key; if they also have Scale, its
+        daily pack is on our key."""
+        return "byok_growth" in f and "growth_daily" not in f
 
     def growth_own_error(self, cid, exc: Exception):
         """The counsellor's key failed during Growth work: the reason to show; a bad key is marked so."""
@@ -376,25 +382,45 @@ class BillingService:
         else:
             self.store.release(cid, request_key, "reel not delivered")
 
+    def _guide_daily_used(self, cid) -> bool | None:
+        """Today's free-guide PDF taken? None if migration 033 hasn't run yet (no daily PDF until it has)."""
+        try:
+            return self.store.guide_daily_used(cid)
+        except Exception as e:
+            LOG.warning("daily guide PDF unavailable: %s", type(e).__name__)
+            return None
+
     def growth_status(self, c: dict) -> dict:
-        """What the Growth Studio screen shows: today's free script, credits left, the pack on sale."""
+        """What the Growth Studio screen shows: today's pack (script, guide PDF), credits left, the pack on sale."""
         _, cfg = self.config()
         if not (self.store_on() and cfg["enabled"]):
             return {"pricing": False, "locked": False, "daily": False, "daily_used": False, "credits": 0,
-                    "offer": None, "message": None, "own": True}
+                    "offer": None, "message": None, "own": True, "pdf_daily": False, "pdf_daily_used": False,
+                    "own_key": False, "own_key_left": 0}
         f = self.features(c["id"])
         daily = "growth_daily" in f
+        own_key = self.growth_on_own_key(f)
         bal = self.store.balance(c["id"])
         credits = bal["growth"]
         # Own scripts and raw video downloads (owner, 24 Dec 2026): Scale / BYOK Scale, or any credits left.
-        # Monthly BYOK Scale has no free script but is still BYOK Scale (owner, 26 Dec 2026): pasting your own
-        # script uses no AI, so it stays open after the monthly reports are used.
-        own = daily or bool(f & {"reel_daily", "guided_own_key"}) or any(v > 0 for v in bal.values())
+        own = daily or own_key or bool(f & {"reel_daily", "guided_own_key"}) or any(v > 0 for v in bal.values())
         offer = self.growth_offer(c)
-        locked = not (daily or "growth_packs" in f or credits)
+        locked = not (daily or own_key or "growth_packs" in f or credits)
         used = daily and self.store.growth_daily_used(c["id"])
+        pdf_used = self._guide_daily_used(c["id"]) if "pdf_daily" in f else None
+        pdf_daily = pdf_used is not None
+        left = 0
+        if own_key:
+            try:
+                left = max(0, billing.BYOK_DAILY_CAP - self.store.byok_day_count(c["id"]))
+            except Exception as e:
+                LOG.warning("own-key daily count unavailable: %s", type(e).__name__)
+                left = billing.BYOK_DAILY_CAP
         if locked:
             message = GROWTH_LOCKED
+        elif own_key:
+            message = (f"Scripts and free guides run on your own Gemini key, no credits used ({left} more today)."
+                       if left else BYOK_CAP_REACHED)
         elif daily and not used:
             message = "Today's free script is ready to use."
         elif credits:
@@ -402,17 +428,35 @@ class BillingService:
         else:
             message = ("You've used today's free script. " if daily else "") + GROWTH_BUY
         return {"pricing": True, "locked": locked, "daily": daily, "daily_used": used, "credits": credits,
-                "offer": offer, "message": message, "own": own}
+                "offer": offer, "message": message, "own": own, "pdf_daily": pdf_daily,
+                "pdf_daily_used": bool(pdf_used), "own_key": own_key, "own_key_left": left}
 
-    def growth_authorize(self, c: dict, request_key: str) -> Funding:
-        """Before an AI script, remake or guide remake: today's free script (Scale, BYOK Scale), else one Growth
-        credit, else 402 with the pack on sale (or the plans, on Learn)."""
+    def growth_authorize(self, c: dict, request_key: str, kind: str = "script") -> Funding:
+        """Before an AI script or remake (kind "script"), or a free-guide PDF that isn't a script's first (kind
+        "guide": a remake, or one of their own scripts). BYOK Scale: on their own key, no credit, up to the daily
+        cap. Scale: today's free script or today's free guide PDF. Then one Growth credit, else 402 with the pack on
+        sale (or the plans, on Learn)."""
         _, cfg = self.config()
         if not (self.store_on() and cfg["enabled"]):
             return Funding("free", "growth", request_key)
         f = self.features(c["id"])
-        if "growth_daily" in f and self.store.growth_daily_take(c["id"], request_key):
+        if self.growth_on_own_key(f):
+            try:
+                ok = self.store.byok_day_take(c["id"], request_key, billing.BYOK_DAILY_CAP)
+            except Exception as e:                             # migration 033 not run yet: no cap to count
+                LOG.warning("own-key daily cap unavailable: %s", type(e).__name__)
+                return Funding("own_key", "growth", request_key)
+            if not ok:
+                raise HTTPException(429, {"error": "daily_cap", "message": BYOK_CAP_REACHED})
+            return Funding("own_key", "growth", request_key, reserved=False)
+        if kind == "script" and "growth_daily" in f and self.store.growth_daily_take(c["id"], request_key):
             return Funding("daily", "growth", request_key)
+        if kind == "guide" and "pdf_daily" in f:
+            try:
+                if self.store.guide_daily_take(c["id"], request_key):
+                    return Funding("daily_guide", "growth", request_key)
+            except Exception as e:                             # migration 033 not run yet: credits as before
+                LOG.warning("daily guide PDF unavailable: %s", type(e).__name__)
         try:
             self.store.reserve(c["id"], "growth", request_key)
             return Funding("credit", "growth", request_key, reserved=True)
@@ -425,13 +469,23 @@ class BillingService:
         offer = self.growth_offer(c)
         if offer is None:
             raise HTTPException(402, plan_required("growth"))
-        used = "You've used today's free script. " if "growth_daily" in f else ""
+        if kind == "guide":
+            used = "You've used today's free guide PDF. " if "pdf_daily" in f else ""
+        else:
+            used = "You've used today's free script. " if "growth_daily" in f else ""
         raise HTTPException(402, {"error": "payment_required", "report_type": "growth", "message": used + GROWTH_BUY,
                                   **offer})
 
     def growth_settle(self, c: dict, f: Funding, delivered: bool) -> None:
         if f.kind == "daily" and not delivered:
             self.store.growth_daily_give_back(c["id"], f.request_key)
+        elif f.kind == "daily_guide" and not delivered:
+            self.store.guide_daily_give_back(c["id"], f.request_key)
+        elif f.kind == "own_key" and not delivered:
+            try:
+                self.store.byok_day_give_back(c["id"], f.request_key)
+            except Exception as e:
+                LOG.warning("own-key daily cap unavailable: %s", type(e).__name__)
         elif f.reserved:
             if delivered:
                 self.store.consume(c["id"], f.request_key)
@@ -480,6 +534,8 @@ PLAN_MESSAGES = {
 }
 GROWTH_LOCKED = PLAN_MESSAGES["growth"]
 GROWTH_BUY = "Buy Growth credits to write more."
+BYOK_CAP_REACHED = ("That's today's limit on your own key (30 scripts and guides). It starts again at midnight, India "
+                    "time.")
 
 
 def plan_required(feature: str, offer: dict | None = None) -> dict:

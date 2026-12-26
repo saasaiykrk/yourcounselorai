@@ -36,7 +36,8 @@ def view(row: dict, brand: dict | None = None) -> dict:
 
 
 def install(app, store, ai, brand_kit_required, credits=None):
-    """`credits`: a script's first guide is part of that script (free); a remake costs one Growth credit."""
+    """`credits`: an AI script's first guide is part of that script (free); a remake, or a guide for one of the
+    counsellor's own scripts, is one "guide" charge (Scale's daily PDF, else a Growth credit)."""
     from fastapi import Depends, HTTPException
     from fastapi.responses import Response
     from pydantic import BaseModel
@@ -76,6 +77,8 @@ def install(app, store, ai, brand_kit_required, credits=None):
 
     def topic_of(c, row):
         script = store.get_script(c["id"], row["script_id"])
+        if script and script["topic_id"] == "OWN-000":
+            return handouts.OwnTopic(script["script"])      # checked as sensitive, like when it was made
         return topic_bank.bank().get(script["topic_id"]) if script else None
 
     def keep(row):
@@ -113,19 +116,25 @@ def install(app, store, ai, brand_kit_required, credits=None):
             raise HTTPException(404, {"error": "not_found", "message": "No such script."})
         if script["status"] != "approved":
             raise HTTPException(409, {"error": "script_not_approved", "message": "Approve the script first."})
-        if script["topic_id"] == "OWN-000":
-            raise HTTPException(409, {"error": "own_script", "message": "A free guide is made from a topic. Your own "
-                                                                      "pasted scripts don't have one."})
+        own = script["topic_id"] == "OWN-000"
+        # Own scripts get guides too (owner, 26 Dec 2026). The PDF says "you commented KEYWORD", so it needs one.
+        if own and not script["script"].get("keyword_chosen"):
+            raise HTTPException(409, {"error": "keyword_first", "message": "Add a comment keyword to your script first "
+                                                                         "(Edit, then Keyword). The guide is sent to "
+                                                                         "people who comment it."})
         existing = store.get_handout(c["id"], script_id=script["id"])
         if existing and not body.remake:
             return view(existing, c["brand_kit"])
-        topic = topic_bank.bank().get(script["topic_id"])
-        if topic is None:
-            raise HTTPException(409, {"error": "topic_gone", "message": "That topic is no longer available."})
-        # The guide is built on the script's 4 points (the counsellor's own wording when they edited them).
-        titles = tuple(str(p.get("title", "")) for p in script["script"].get("points") or [])
-        if len(titles) == 4 and all(titles):
-            topic = dataclasses.replace(topic, points=titles)
+        if own:
+            topic = handouts.OwnTopic(script["script"])
+        else:
+            topic = topic_bank.bank().get(script["topic_id"])
+            if topic is None:
+                raise HTTPException(409, {"error": "topic_gone", "message": "That topic is no longer available."})
+            # The guide is built on the script's 4 points (the counsellor's own wording when they edited them).
+            titles = tuple(str(p.get("title", "")) for p in script["script"].get("points") or [])
+            if len(titles) == 4 and all(titles):
+                topic = dataclasses.replace(topic, points=titles)
         old = ((existing or {}).get("handout") or {}).get("format") or {}
         gtype = body.guide_type or old.get("type") or handouts.default_type(topic)
         look = body.look or old.get("look") or "clean"
@@ -161,8 +170,9 @@ def install(app, store, ai, brand_kit_required, credits=None):
         def with_format(g):
             return {**g, "format": {"type": gtype, "look": look, "angle": angle}, "take_confirmed": False}
 
-        # The first guide of a script is part of that script; a remake is one Growth credit.
-        with charged(credits, c) if existing else contextlib.nullcontext():
+        # The first guide of an AI script is part of that script. A remake, or a guide for the counsellor's own
+        # script, is a "guide": Scale's free guide PDF of the day, else one Growth credit (BYOK Scale: their own key).
+        with charged(credits, c, "guide") if existing or own else contextlib.nullcontext():
             gen = make()
             _, pages = render(c, with_format(gen.output), language, topic.sensitive)
             fix = handouts.page_fix(pages)

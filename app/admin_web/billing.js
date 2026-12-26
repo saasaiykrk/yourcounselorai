@@ -14,7 +14,7 @@ const UNLOCKS = { learn: "Full practice library",
                   practice: "Library · PDF downloads with your name · booking page · appointments",
                   launch: "Everything in Practice for one month · the AI-Guided reports and Complete reels below · once per account",
                   byok_scale: "Everything in Practice · unlimited AI-Guided Case Taking with their own AI key",
-                  scale: "Everything in Practice · AI-Guided reports every month · extra ones at the price below · Growth Studio: 1 free script a day" };
+                  scale: "Everything in Practice · AI-Guided reports every month · extra ones at the price below · Growth Studio: every day 1 script, 1 extra guide PDF and 1 AI reel edit" };
 const PERIOD = { month: "monthly", year: "yearly", trial: "free months", admin: "given by admin", allowance: "this month's reports" };
 const STATE = { active: ["Active", "ok"], scheduled: ["Starts later", "grey"], exhausted: ["Used up", "check"],
                 expired: ["Expired", "grey"], cancelled: ["Cancelled", "crisis"], none: ["No plan", "grey"] };
@@ -238,7 +238,7 @@ function planCard(id, p, form) {
     const price = moneyInput(p.price), credits = numberInput(p.credits, 1, 10000), days = numberInput(p.days, 1, 400);
     body.push(el("div", { class: "form-grid" }, field("Price (₹)", price), field("Credits in a pack", credits),
       field("Valid for (days)", days)),
-      el("p", { class: "muted small", text: "Bought from Growth Studio in the app, on Practice, BYOK Scale and Scale (Learn has no Growth Studio). One credit = one new reel script with its free guide, or one AI remake; a failed one is given back. Scale and BYOK Scale also get 1 free script a day (India time, no carry-over). While plans are off, Growth Studio is free for everyone." }));
+      el("p", { class: "muted small", text: "Bought from Growth Studio in the app, on Practice, BYOK Scale and Scale (Learn has no Growth Studio). One credit = one new reel script with its free guide, or one AI remake; a failed one is given back. Daily pack (India time, no carry-over): Scale gets 1 script, 1 extra guide PDF (own script or a remake) and 1 AI reel edit a day; BYOK Scale writes scripts and guides on its own Gemini key (no credits, up to 30 a day) and gets 1 AI reel edit a day. While plans are off, Growth Studio is free for everyone." }));
     extra = () => ({ price: toPaise(price.value), credits: Number(credits.value), days: Number(days.value) });
   } else {
     const badge = el("input", { maxlength: "30", placeholder: "e.g. Launch offer (empty for none)" }); badge.value = p.badge;
@@ -257,7 +257,7 @@ function planCard(id, p, form) {
     } else if (id === "scale") {
       const n = numberInput(p.guided_per_month, 1, 10000), ex = moneyInput(p.extra_price);
       body.push(el("div", { class: "form-grid" }, field("AI-Guided reports a month", n), field("Each extra report (₹)", ex)),
-        el("p", { class: "muted small", text: "A yearly plan gets this many every month (12 months). Unused reports don't carry over. Bought by the month, Scale also gets 1 AI reel edit a day (with its 1 free script a day)." }));
+        el("p", { class: "muted small", text: "A yearly plan gets this many every month (12 months). Unused reports don't carry over. Monthly or yearly, Scale also gets its daily pack (1 script, 1 extra guide PDF, 1 AI reel edit)." }));
       more.guided_per_month = () => Number(n.value);
       more.extra_price = () => toPaise(ex.value);
     } else if (id === "launch") {
@@ -269,7 +269,7 @@ function planCard(id, p, form) {
     } else if (id === "byok_scale") {
       const instr = el("textarea", { maxlength: "1000", rows: "3" }); instr.value = p.instructions;
       const mr = numberInput(p.month_reports ?? 2, 0, 10000);
-      body.push(field("AI-Guided reports a month, when bought monthly", mr, "Bought by the month, BYOK Scale gets these reports on the platform key and 1 AI reel edit a day, but no free script a day. Bought by the year it is unchanged (own key only, 1 free script a day). Changes apply to new purchases."),
+      body.push(field("AI-Guided reports a month, when bought monthly", mr, "Bought by the month, BYOK Scale gets these reports on the platform key. Monthly or yearly, its scripts and guides run on its own Gemini key (up to 30 a day) and it gets 1 AI reel edit a day. Changes apply to new purchases."),
         field("Instructions shown to clinicians", instr),
         el("p", { class: "notice" }, icon("key"), el("span", { text: "Keys are checked with Anthropic, stored encrypted and never shown — not even here. A failed key never falls back to the platform key. Own-key reports use no credits." })));
       more.instructions = () => instr.value;

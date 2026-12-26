@@ -1,5 +1,6 @@
 /// Growth Studio credits as the server sends them (GET /v1/growth/credits; app/billing_api.py growth_status).
-/// Scale and BYOK Scale get one free script a day (India time); more come from a Growth pack. Learn is locked.
+/// Scale's daily pack: 1 script and 1 extra guide PDF a day (India time); BYOK Scale writes on its own Gemini key.
+/// More come from a Growth pack. Learn is locked.
 library;
 
 int _int(Object? v) => (v as num?)?.toInt() ?? 0;
@@ -42,6 +43,10 @@ class GrowthCredits {
     this.offer,
     this.message,
     this.own = true,
+    this.pdfDaily = false,
+    this.pdfDailyUsed = false,
+    this.ownKey = false,
+    this.ownKeyLeft = 0,
   });
 
   factory GrowthCredits.fromJson(Map<String, dynamic> j) => GrowthCredits(
@@ -53,6 +58,10 @@ class GrowthCredits {
     offer: j['offer'] is Map ? GrowthPackOffer.fromJson((j['offer'] as Map).cast<String, dynamic>()) : null,
     message: j['message'] as String?,
     own: j['own'] != false,
+    pdfDaily: j['pdf_daily'] == true,
+    pdfDailyUsed: j['pdf_daily_used'] == true,
+    ownKey: j['own_key'] == true,
+    ownKeyLeft: _int(j['own_key_left']),
   );
 
   /// Plans are switched on (otherwise Growth Studio is free and nothing is shown).
@@ -61,7 +70,7 @@ class GrowthCredits {
   /// Learn (or no plan): Growth Studio is in Scale; Practice can buy credits.
   final bool locked;
 
-  /// Scale / BYOK Scale: one free script a day.
+  /// Scale: one free script a day.
   final bool daily;
   final bool dailyUsed;
   final int credits;
@@ -72,8 +81,16 @@ class GrowthCredits {
   /// Scale, or any credits left.
   final bool own;
 
+  /// Scale's daily pack (owner, 26 Dec 2026): one more free-guide PDF a day (own script or a remake).
+  final bool pdfDaily;
+  final bool pdfDailyUsed;
+
+  /// BYOK Scale: scripts and guides run on the counsellor's own Gemini key, no credits, up to 30 a day.
+  final bool ownKey;
+  final int ownKeyLeft;
+
   /// Something can be written right now without paying.
-  bool get canWrite => !pricing || (daily && !dailyUsed) || credits > 0;
+  bool get canWrite => !pricing || (ownKey && ownKeyLeft > 0) || (daily && !dailyUsed) || credits > 0;
 }
 
 /// Why own scripts and raw video downloads are closed (server: app/growth/scripts_api.OWN_LOCKED).

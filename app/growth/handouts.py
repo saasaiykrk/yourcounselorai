@@ -17,6 +17,22 @@ RESPONSIBILITY = ("Please read this guide before you share it. It was written wi
 MESSAGE_MAX = 220
 
 
+class OwnTopic:
+    """Stands in for a topic when the guide is made from the counsellor's own pasted script (owner, 26 Dec 2026).
+    There is no topic-bank entry, so the guide engine takes the 4 points from the script's own words, and the topic
+    counts as sensitive (safe-messaging, the crisis line in the guide's help section), since nobody checked it."""
+    id = "OWN-000"
+    tool_type = ""
+    sensitive = True
+    points: tuple = ()
+
+    def __init__(self, script: dict):
+        self.title = str(script.get("title") or "")[:120]
+
+    def view(self) -> dict:
+        return {"id": self.id, "own_script": True, "title": self.title, "points": [], "sensitive": True}
+
+
 def default_type(topic) -> str:
     return guide_render.TYPE_FOR_TOOL.get(getattr(topic, "tool_type", ""), "cheat_sheet")
 
@@ -64,8 +80,18 @@ def _norm(title) -> str:
 
 def extra_problems(g: dict, script: dict, same_language: bool = True) -> list[str]:
     """The guide continues the reel: the same keyword and the same 4 point titles, in order (P1-06). A guide in
-    another language than its script carries the same 4 points translated, so only their number is checked."""
+    another language than its script carries the same 4 points translated, so only their number is checked. The
+    counsellor's own script has no points: the guide finds 4 in its words."""
     out = []
+    if not script.get("points"):
+        from .topics import POINT_MAX
+        got = [str((p or {}).get("title") or "").strip() for p in g.get("points") or []]
+        if len(got) != 4 or not all(got) or any(len(t) > POINT_MAX for t in got):
+            out.append(f"points must be 4 short titles (at most {POINT_MAX} characters each) taken from the script's "
+                       "own words, in the order the script says them.")
+        if g.get("keyword") != script.get("keyword"):
+            out.append(f"keyword must be {script.get('keyword')}.")
+        return out
     titles = " | ".join(p.get("title", "") for p in script.get("points") or [])
     if not same_language:
         if len(g.get("points") or []) != len(script.get("points") or []):

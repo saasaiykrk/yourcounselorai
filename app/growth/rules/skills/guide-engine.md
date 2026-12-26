@@ -1,6 +1,6 @@
 ---
 skill: guide-engine
-version: 3.0.1
+version: 3.1.0
 status: owner-approved (Fabeminds), 13 December 2026; counsellors approve every piece of their content
 ---
 
@@ -15,6 +15,15 @@ codes, the crisis line and the disclaimer. **Respect every maxLength: the layout
 ## Inputs
 `brand` (name, qualification, city, tone, must_say, never_say), `topic`, `script` (approved), `guide_type`, `angle`,
 `language`, `crisis_line` (if sensitive), `previous_output` + `fix_instructions` (retries).
+
+## The counsellor's own script (`topic.own_script` is true)
+The counsellor pasted their own words, so there is no topic from the bank and the script has no points. Then:
+- `points[4]`: find the 4 main ideas the script says, in its order, each as a short title (at most 48 characters) in
+  the guide's language; `line` stays one short practical sentence.
+- Use only ideas the script says. Don't add a technique, claim, number or source the script doesn't support; leave
+  `source` empty unless you are certain. If the script is short, keep the guide simple rather than filling it.
+- Treat the topic as sensitive: safe-messaging, and mention in `get_help` that in a crisis they should call the line
+  below.
 
 ## The 2-page arc (every type)
 - **Page 1, "this is me":** `hook` (the reader's own thought, a question or a line they'd say), `title`, `subtitle`,

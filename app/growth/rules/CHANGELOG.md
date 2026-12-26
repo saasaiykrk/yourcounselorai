@@ -1,5 +1,13 @@
 # growth-studio — change log
 
+## guide-engine 3.1 — 26 December 2026
+**Approved by:** the owner (Fabeminds): free guides from the counsellor's own scripts too, in Scale's daily pack
+("1 PDF, from the AI or own script").
+**Changed:** when `topic.own_script` is true, the guide finds its 4 points in the script's own words and uses only
+ideas the script says (no new claims, numbers or sources). Plain code checks there are 4 short point titles and the
+script's keyword; the Ethics Guard checks every field as for any guide, and the topic counts as sensitive. The
+counsellor must have chosen a comment keyword, confirms "My take" and agrees before the PDF opens, as for every guide.
+
 ## Crisis lines outside India — 25 December 2026
 Owner's decision: new `crisis-other-countries.md` (UK, USA, Canada, Australia, Singapore, Germany, France, UAE,
 Saudi Arabia, Qatar; Bahrain, Kuwait and Oman with the emergency number only). Growth content uses the counsellor's
