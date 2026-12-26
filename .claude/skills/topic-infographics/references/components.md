@@ -6,6 +6,8 @@ Contents: Page frame · Colours · Icons · Shapes · Blocks · Layout recipes �
 
 `new-formats.html` holds one full page for each of 17 more formats (order listed in `formats.md`).
 
+`more-formats.html`: 1 product page · 2 which one first · 3 awareness day · 4 mind map right · 5 bubbles · 6 top down.
+
 Also: `burnout.html` (problem page with a cycle) and `cash-flow-hindi.html` (Hindi, outside psychology, `--lang hi`).
 
 ## Page frame
@@ -42,7 +44,7 @@ JSON inside a tag. `w`/`h` in px: a half-width card holds up to 440, full width 
 | `funnel` | drop-off | `stages` widest first: `num`, `title`, `text` | 490×500 and up |
 | `bridge` | from, gap, to | `from`, `gap`, `to`: `title`, `items`; `planks` 2–4: `title`, `text` | 946×480 and up |
 | `fishbone` | causes | `effect`; `causes` 4 or 6: `title`, `items` (2) | 904×440 and up |
-| `mindmap` | a subject | `center`, `branches` 4–8: `title`, `items` | 904×560 and up |
+| `mindmap` | a subject | `center`, `branches` 4–8: `title`, `items`; `style`: sides, `right`, `bubble`, `down` | 904×560 and up; right needs 45 px a line |
 | `chart` | real numbers | `kind` bar, line or split; `data` [["Label",12],...]; `unit`, `mark` (index to stress), `label_w` | bar 900×(50 per bar); line 436×230; split 900×100 |
 | `map` | places | `preset` "india" or `tiles` [["CODE",col,row],...]; `groups`: `title`, `text`, `codes`; `legend_w` | 900×545 |
 | `periodic` | many short items | `groups` names; `cells` [["Sy","Name",group number],...]; `cols` | 946×640 and up |
@@ -79,6 +81,14 @@ Need another picture? Draw an inline `<svg>` with text at 14 px or more, or buil
 <!-- what to say -->     <div class="says fill"><div class="say p"><small>The moment</small><p>“The words”</p><em>Tip</em></div>…</div>
 <!-- big numbers -->     <div class="nums fill"><div class="card p"><b class="n">1 in 7</b><p>what it means</p><p class="src">Source, year</p></div>…</div>
 <!-- case story -->      <div class="story fill"><div class="card k big"><small>BEFORE</small><h3>..</h3>…</div><i></i><div class="card y big">…</div><i></i><div class="card g big">…</div></div>
+<!-- section tab -->     <div class="card k tabbed"><span class="tab">THE PROBLEM</span>…</div>   (k, g or p)
+<!-- icon row -->        <div class="irow"><div><icon name="clock" size="38"></icon><b>Title</b><p>line</p></div>…3–5</div>
+<!-- feature tiles -->   <div class="tiles"><div><icon name="mail" size="32"></icon>Name</div>…5 or 10</div>
+<!-- drawn screen -->    <div class="app"><aside><b>Name</b><span class="on">Menu</span>…</aside><div><div class="kpis"><div>Label<b>14</b></div>…4</div>…a chart shape, w 640…</div></div>
+<!-- call to action -->  <div class="cta"><div><b>One line.</b></div><span>address</span></div>
+<!-- which first -->     <div class="first fill"><div class="rank"><div style="--c:#B3261E"><icon name="shield-alert" size="38"></icon><div><small>NOW</small><b>Item</b><p>detail</p></div><i>Tag</i></div>…4</div><div class="mid"><icon name="arrow-right" size="46"></icon></div><div class="answer"><span class="tag1">START HERE</span><h3>..</h3><ul>…</ul><div class="act"><b>What to do today</b><br>…</div></div></div>
+<!-- 12 months -->       <div class="months fill"><div class="mon"><h3>January<small>theme</small></h3><p class="top"><b>12</b><span>main item</span></p><p><b>24</b><span>item</span></p></div>…12</div>
+<!-- awareness day -->   <div class="day"><div class="date"><b>10</b>OCTOBER</div><div><small>NAME OF THE DAY</small>“One question”</div></div>
 <!-- source -->          <p class="src">Source: …, checked December 2026</p>
 ```
 

@@ -315,8 +315,72 @@ def fishbone(d, w, h):
     return wrap(w, h, svg, ls)
 
 
+def map_right(d, w, h):
+    """Reads left to right: centre, branches, then one line per item."""
+    B, cw, bx, bw, ix = d["branches"], w * .2, w * .28, w * .24, w * .59
+    n = sum(max(1, len(b.get("items", []))) for b in B)
+    gap = 14
+    rh = (h - gap * (len(B) - 1)) / n
+    y, cy, svg, ls = 0, h / 2, "", []
+    for i, b in enumerate(B):
+        it, c = b.get("items", []) or [""], SOLID[i % 8]
+        by = y + rh * len(it) / 2
+        svg += f'<path d="M{cw - 8} {cy}C{cw + 34} {cy} {bx - 40} {by} {bx} {by}" fill="none" stroke="{c}" stroke-width="5"/><rect x="{bx}" y="{by - 27}" width="{bw}" height="54" rx="14" fill="{c}"/>'
+        ls.append(lab(bx + bw / 2, by, "", f'<span style="font-weight:600">{b["title"]}</span>', bw - 18, "on"))
+        for t in it:
+            if t:
+                iy = y + rh / 2
+                svg += f'<path d="M{bx + bw} {by}C{bx + bw + 34} {by} {ix - 36} {iy} {ix} {iy}" fill="none" stroke="{c}" stroke-width="2.5"/><rect x="{ix}" y="{iy - min(rh, 46) / 2 + 2}" width="{w - ix}" height="{min(rh, 46) - 4}" rx="9" fill="{TINT[(i + 1) % 8]}" opacity=".6"/>'
+                ls.append(lab(ix + 12, iy, "", t, w - ix - 20, "left"))
+            y += rh
+        y += gap
+    svg += f'<rect x="0" y="{cy - 62}" width="{cw}" height="124" rx="22" style="fill:var(--dark)"/>'
+    ls.append(lab(cw / 2, cy, d["center"], "", cw - 20, "on core"))
+    return wrap(w, h, svg, ls)
+
+
+def map_bubble(d, w, h):
+    """A big idea with 4-8 bubbles around it."""
+    B, cx, cy = d["branches"], w / 2, h / 2
+    n = len(B)
+    r = d.get("r", min(h * .165, w * .135))
+    r0, svg, ls = r * 1.05, "", []
+    for i, b in enumerate(B):
+        a = math.radians(360 * i / n - 90)
+        x, y = cx + (w / 2 - r - 6) * math.cos(a), cy + (h / 2 - r - 4) * math.sin(a)
+        svg += f'<path d="M{cx} {cy}L{x} {y}" stroke="{SOLID[i % 8]}" stroke-width="4" opacity=".5"/><circle cx="{x}" cy="{y}" r="{r}" fill="{TINT[i % 8]}" stroke="{SOLID[i % 8]}" stroke-width="4"/>'
+        ls.append(lab(x, y, b["title"], bullets(b.get("items")), r * 1.62))
+    svg += f'<circle cx="{cx}" cy="{cy}" r="{r0}" style="fill:var(--dark)"/>'
+    ls.append(lab(cx, cy, d["center"], "", r0 * 1.6, "on core"))
+    return wrap(w, h, svg, ls)
+
+
+def map_down(d, w, h):
+    """Top to bottom: one root, 2-5 branches, each with a stack of items."""
+    B, svg, ls = d["branches"], "", []
+    n, cx, top, by = len(B), w / 2, 66, 108
+    cw, rows = w / n, max(len(b.get("items", [])) for b in B)
+    y0 = by + 74
+    rh = (h - y0) / rows
+    for i, b in enumerate(B):
+        x, c, bw = cw * (i + .5), SOLID[i % 8], cw - 16
+        svg += f'<path d="M{cx} {top}V{(top + by) / 2}H{x}V{by}" fill="none" style="stroke:var(--soft)" stroke-width="4"/>'
+        for k, t in enumerate(b.get("items", [])):
+            y = y0 + rh * k
+            svg += f'<path d="M{x} {y - 12}V{y + 6}" stroke="{c}" stroke-width="3"/><rect x="{x - bw / 2}" y="{y + 6}" width="{bw}" height="{rh - 16}" rx="10" fill="{TINT[(i + 1) % 8]}" opacity=".65"/>'
+            ls.append(lab(x, y + rh / 2 - 2, "", t, bw - 20))
+        svg += f'<rect x="{x - bw / 2}" y="{by}" width="{bw}" height="62" rx="14" fill="{c}"/>'
+        ls.append(lab(x, by + 31, "", f'<span style="font-weight:600">{b["title"]}</span>', bw - 14, "on"))
+    svg = f'<rect x="{cx - 190}" y="0" width="380" height="{top}" rx="18" style="fill:var(--dark)"/>' + svg
+    ls.append(lab(cx, top / 2, d["center"], "", 360, "on core"))
+    return wrap(w, h, svg, ls)
+
+
 def mindmap(d, w, h):
-    """center, branches: [{title, items}]; the first half goes right, the rest left."""
+    """center, branches: [{title, items}]; style: sides (default), right, bubble, down."""
+    st = d.get("style", "sides")
+    if st != "sides":
+        return {"right": map_right, "bubble": map_bubble, "down": map_down}[st](d, w, h)
     B, cx, cy, svg, ls = d["branches"], w / 2, h / 2, "", []
     half = (len(B) + 1) // 2
     pw, r = d.get("node_w", w * .19), min(w * .085, h * .14)

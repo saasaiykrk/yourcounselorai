@@ -36,7 +36,7 @@ Write this out before designing. Not every page uses every slot, but use at leas
 
 If a topic fits two types, choose by what the reader will do with it.
 
-These are the common nine. `formats.md` lists all 40 formats, with what each needs. Worksheets and trackers are fine at 70–160 words, and picture-led pages (iceberg, labelled picture, mind map, big numbers) at 110–200.
+These are the common nine. `formats.md` lists all 44 formats, with what each needs. Worksheets and trackers are fine at 70–160 words, and picture-led pages (iceberg, labelled picture, mind map, big numbers) at 110–200.
 
 ## Writing
 - Short everyday words, one idea a line. Most bullets 3–9 words. Start actions with a verb.

@@ -1,0 +1,663 @@
+{
+"_about": "Days for psychology and mental health content. Dates checked by web search in December 2026. date: MM-DD, or a rule, or {year: MM-DD} when the organiser announces it each year. level 1 = main days, 2 = more days.",
+"focus": [
+"Fresh starts",
+"Speak up",
+"Sleep and mood",
+"Acceptance",
+"Families",
+"Play, stress, help",
+"Brain and friends",
+"Young people",
+"Hope",
+"Mental health month",
+"Kindness",
+"Rest and rights"
+],
+"days": [
+{
+"date": "01-01",
+"length": 1,
+"name": "New Year",
+"where": "moment",
+"level": 2,
+"angle": "Kind goals, not harsh promises",
+"format": "worksheet",
+"note": "A good moment to post, not an official awareness day"
+},
+{
+"date": "01-12",
+"length": 1,
+"name": "National Youth Day",
+"where": "india",
+"level": 2,
+"angle": "What young people carry silently",
+"format": "talk page",
+"note": "Government of India; Swami Vivekananda's birthday"
+},
+{
+"date": "01-24",
+"length": 1,
+"name": "National Girl Child Day",
+"where": "india",
+"level": 2,
+"angle": "Raising girls who speak up",
+"format": "don't / do",
+"note": "Government of India. Also the UN International Day of Education"
+},
+{
+"date": {
+"2027": "02-01"
+},
+"length": 7,
+"name": "Children's Mental Health Week",
+"where": "uk",
+"level": 2,
+"angle": "Feelings words for children",
+"format": "periodic table",
+"note": "Place2Be, UK. 2027 theme: Step into Our World"
+},
+{
+"date": {
+"nth": [
+2,
+1,
+2
+]
+},
+"length": 1,
+"name": "Safer Internet Day",
+"where": "world",
+"level": 2,
+"angle": "Screens, sleep and self-worth",
+"format": "checklist",
+"note": "Second Tuesday of February"
+},
+{
+"date": {
+"2027": "02-22"
+},
+"length": 7,
+"name": "Eating Disorders Awareness Week",
+"where": "uk",
+"level": 2,
+"angle": "What not to say about food and bodies",
+"format": "don't / do",
+"note": "Beat, UK"
+},
+{
+"date": {
+"2027": "02-25"
+},
+"length": 1,
+"name": "Time to Talk Day",
+"where": "uk",
+"level": 2,
+"angle": "How to start the conversation",
+"format": "what-to-say cards",
+"note": "Mind, UK. Moved to 25 February in 2027; many calendars still show 4 February"
+},
+{
+"date": "03-01",
+"length": 1,
+"name": "Self-Injury Awareness Day",
+"where": "world",
+"level": 2,
+"angle": "How to respond without panic",
+"format": "what-to-say cards",
+"note": "Sensitive: follow the safe posting rules"
+},
+{
+"date": "03-08",
+"length": 1,
+"name": "International Women's Day",
+"where": "world",
+"level": 1,
+"angle": "The mental load nobody sees",
+"format": "iceberg",
+"note": "UN"
+},
+{
+"date": {
+"2027": "03-15"
+},
+"length": 5,
+"name": "Neurodiversity Celebration Week",
+"where": "world",
+"level": 2,
+"angle": "Different minds, different needs",
+"format": "profile cards",
+"note": "Sources give 15 to 19 or 15 to 21 March 2027: check with the organiser"
+},
+{
+"date": {
+"friday_before": "03-20"
+},
+"length": 1,
+"name": "World Sleep Day",
+"where": "world",
+"level": 1,
+"angle": "Fix the night by changing the day",
+"format": "timeline",
+"note": "World Sleep Society; the Friday before the March equinox"
+},
+{
+"date": "03-20",
+"length": 1,
+"name": "International Day of Happiness",
+"where": "world",
+"level": 1,
+"angle": "Happiness is not feeling good all day",
+"format": "myth / fact",
+"note": "UN"
+},
+{
+"date": "03-21",
+"length": 1,
+"name": "World Down Syndrome Day",
+"where": "world",
+"level": 2,
+"angle": "Supporting parents and siblings",
+"format": "talk page",
+"note": "UN"
+},
+{
+"date": "03-30",
+"length": 1,
+"name": "World Bipolar Day",
+"where": "world",
+"level": 1,
+"angle": "More than mood swings",
+"format": "myth / fact",
+"note": "International Society for Bipolar Disorders and partners"
+},
+{
+"date": "04-02",
+"length": 1,
+"name": "World Autism Awareness Day",
+"where": "world",
+"level": 1,
+"angle": "What helps, and what to stop saying",
+"format": "don't / do",
+"note": "UN"
+},
+{
+"date": "04-07",
+"length": 1,
+"name": "World Health Day",
+"where": "world",
+"level": 2,
+"angle": "No health without mental health",
+"format": "venn",
+"note": "WHO"
+},
+{
+"date": "04-28",
+"length": 1,
+"name": "World Day for Safety and Health at Work",
+"where": "world",
+"level": 2,
+"angle": "Stress is a safety issue too",
+"format": "spectrum",
+"note": "ILO and UN"
+},
+{
+"date": {
+"nth": [
+5,
+2,
+1
+]
+},
+"length": 1,
+"name": "World Maternal Mental Health Day",
+"where": "world",
+"level": 1,
+"angle": "Baby blues or depression?",
+"format": "spectrum",
+"note": "First Wednesday of May"
+},
+{
+"date": {
+"2027": "05-10"
+},
+"length": 7,
+"name": "Mental Health Awareness Week",
+"where": "uk",
+"level": 2,
+"angle": "One small habit a day",
+"format": "tracker",
+"note": "UK, 10 to 16 May 2027. All of May is Mental Health Month in the US"
+},
+{
+"date": "05-15",
+"length": 1,
+"name": "International Day of Families",
+"where": "world",
+"level": 1,
+"angle": "The patterns we inherit",
+"format": "loop",
+"note": "UN"
+},
+{
+"date": "05-24",
+"length": 1,
+"name": "World Schizophrenia Awareness Day",
+"where": "world",
+"level": 1,
+"angle": "What families need to know",
+"format": "myth / fact",
+"note": "Widely observed on 24 May"
+},
+{
+"date": "05-31",
+"length": 1,
+"name": "World No-Tobacco Day",
+"where": "world",
+"level": 2,
+"angle": "What the habit is doing for you",
+"format": "loop",
+"note": "WHO"
+},
+{
+"date": "06-01",
+"length": 1,
+"name": "Global Day of Parents",
+"where": "world",
+"level": 2,
+"angle": "Good enough parenting",
+"format": "don't / do",
+"note": "UN"
+},
+{
+"date": "06-02",
+"length": 1,
+"name": "World Eating Disorders Action Day",
+"where": "world",
+"level": 2,
+"angle": "Early signs people miss",
+"format": "iceberg",
+"note": "Observed every 2 June"
+},
+{
+"date": "06-11",
+"length": 1,
+"name": "International Day of Play",
+"where": "world",
+"level": 2,
+"angle": "Why play is serious work",
+"format": "card grid",
+"note": "UN"
+},
+{
+"date": "06-15",
+"length": 1,
+"name": "World Elder Abuse Awareness Day",
+"where": "world",
+"level": 2,
+"angle": "Signs, and how to ask",
+"format": "checklist",
+"note": "UN"
+},
+{
+"date": "06-21",
+"length": 1,
+"name": "International Day of Yoga",
+"where": "world",
+"level": 1,
+"angle": "What yoga can and cannot do for stress",
+"format": "myth / fact",
+"note": "UN"
+},
+{
+"date": "06-26",
+"length": 1,
+"name": "International Day against Drug Abuse",
+"where": "world",
+"level": 1,
+"angle": "Help, not shame",
+"format": "decision tree",
+"note": "UN; full name adds: and Illicit Trafficking"
+},
+{
+"date": "06-27",
+"length": 1,
+"name": "PTSD Awareness Day",
+"where": "world",
+"level": 1,
+"angle": "What trauma does to the body",
+"format": "labelled picture",
+"note": "Began in the US, now used widely"
+},
+{
+"date": "07-12",
+"length": 1,
+"name": "International Day of Hope",
+"where": "world",
+"level": 2,
+"angle": "Hope as a skill: goals, paths, will",
+"format": "bridge",
+"note": "UN, since 2025"
+},
+{
+"date": "07-14",
+"length": 1,
+"name": "Psychologist Appreciation Day",
+"where": "india",
+"level": 2,
+"angle": "What a psychologist really does",
+"format": "mind map",
+"note": "Informal: observed by psychologists in Kerala, not an official day"
+},
+{
+"date": {
+"2027": "07-18"
+},
+"length": 1,
+"name": "Indian Psychology Day",
+"where": "india",
+"level": 2,
+"angle": "Ideas about mind from Indian traditions",
+"format": "card grid",
+"note": "NAoP and NIMHANS, first held in 2026, on Guru Purnima: confirm the date"
+},
+{
+"date": "07-22",
+"length": 1,
+"name": "World Brain Day",
+"where": "world",
+"level": 2,
+"angle": "Brain and mind, in plain words",
+"format": "labelled picture",
+"note": "World Federation of Neurology"
+},
+{
+"date": "07-24",
+"length": 1,
+"name": "International Self-Care Day",
+"where": "world",
+"level": 1,
+"angle": "Self-care that costs nothing",
+"format": "tracker",
+"note": "Observed every 24 July"
+},
+{
+"date": "07-30",
+"length": 1,
+"name": "International Day of Friendship",
+"where": "world",
+"level": 1,
+"angle": "Making friends as an adult",
+"format": "rising road",
+"note": "UN"
+},
+{
+"date": "08-12",
+"length": 1,
+"name": "International Youth Day",
+"where": "world",
+"level": 2,
+"angle": "Pressure, comparison and choice",
+"format": "venn",
+"note": "UN"
+},
+{
+"date": "08-17",
+"length": 1,
+"name": "National Counselling Psychology Day",
+"where": "india",
+"level": 2,
+"angle": "Counselling or clinical: who does what?",
+"format": "mind map",
+"note": "Proposed by the Bhartiya Counselling Psychology Association; not a government day"
+},
+{
+"date": "09-05",
+"length": 1,
+"name": "Teachers' Day",
+"where": "india",
+"level": 2,
+"angle": "Teacher burnout, and small repairs",
+"format": "loop",
+"note": "India; Dr Radhakrishnan's birthday"
+},
+{
+"date": "09-10",
+"length": 1,
+"name": "World Suicide Prevention Day",
+"where": "world",
+"level": 1,
+"angle": "How to ask, listen and connect",
+"format": "what-to-say cards",
+"note": "IASP with WHO. Sensitive: follow the safe posting rules"
+},
+{
+"date": "09-21",
+"length": 1,
+"name": "World Alzheimer's Day",
+"where": "world",
+"level": 1,
+"angle": "Caring for the carer",
+"format": "decision tree",
+"note": "Alzheimer's Disease International; all of September is World Alzheimer's Month"
+},
+{
+"date": "10-01",
+"length": 1,
+"name": "International Day of Older Persons",
+"where": "world",
+"level": 2,
+"angle": "Loneliness after retirement",
+"format": "talk page",
+"note": "UN"
+},
+{
+"date": "10-05",
+"length": 1,
+"name": "World Teachers' Day",
+"where": "world",
+"level": 2,
+"angle": "Spotting a struggling student",
+"format": "checklist",
+"note": "UNESCO"
+},
+{
+"date": "10-08",
+"length": 1,
+"name": "World Dyslexia Awareness Day",
+"where": "world",
+"level": 2,
+"angle": "Bright child, hard reading",
+"format": "myth / fact",
+"note": "October is also ADHD Awareness Month"
+},
+{
+"date": "10-10",
+"length": 1,
+"name": "World Mental Health Day",
+"where": "world",
+"level": 1,
+"angle": "Your biggest post of the year",
+"format": "any: plan a series",
+"note": "WHO and WFMH. Look up the year's theme first"
+},
+{
+"date": "10-11",
+"length": 1,
+"name": "International Day of the Girl Child",
+"where": "world",
+"level": 2,
+"angle": "Confidence before 14",
+"format": "bridge",
+"note": "UN"
+},
+{
+"date": {
+"2027": "10-11"
+},
+"length": 7,
+"name": "OCD Awareness Week",
+"where": "world",
+"level": 2,
+"angle": "OCD is not about being neat",
+"format": "loop",
+"note": "International OCD Foundation; one calendar says 10 to 16 October 2027"
+},
+{
+"date": "10-15",
+"length": 1,
+"name": "World Students' Day",
+"where": "india",
+"level": 2,
+"angle": "Exam stress that helps, and that harms",
+"format": "spectrum",
+"note": "India; Dr Kalam's birthday. Not a UN day, though often said to be"
+},
+{
+"date": {
+"nth": [
+11,
+0,
+1
+]
+},
+"length": 5,
+"name": "International Stress Awareness Week",
+"where": "world",
+"level": 1,
+"angle": "Where your stress is stored",
+"format": "labelled picture",
+"note": "ISMA. Stress Awareness Day is the Wednesday"
+},
+{
+"date": "11-13",
+"length": 1,
+"name": "World Kindness Day",
+"where": "world",
+"level": 1,
+"angle": "Being kind without burning out",
+"format": "venn",
+"note": "World Kindness Movement"
+},
+{
+"date": "11-14",
+"length": 1,
+"name": "Children's Day",
+"where": "india",
+"level": 1,
+"angle": "What children wish you would ask",
+"format": "what-to-say cards",
+"note": "India"
+},
+{
+"date": "11-19",
+"length": 1,
+"name": "International Men's Day",
+"where": "world",
+"level": 1,
+"angle": "What men are taught not to say",
+"format": "iceberg",
+"note": "Observed in many countries"
+},
+{
+"date": "11-20",
+"length": 1,
+"name": "World Children's Day",
+"where": "world",
+"level": 2,
+"angle": "Listening to a child in 5 minutes",
+"format": "checklist",
+"note": "UN and UNICEF"
+},
+{
+"date": {
+"nth": [
+11,
+3,
+4
+],
+"shift": -5
+},
+"length": 1,
+"name": "International Survivors of Suicide Loss Day",
+"where": "world",
+"level": 2,
+"angle": "What to say to someone grieving",
+"format": "don't / do",
+"note": "Saturday before US Thanksgiving. Sensitive: follow the safe posting rules"
+},
+{
+"date": "11-25",
+"length": 1,
+"name": "Day to End Violence against Women",
+"where": "world",
+"level": 1,
+"angle": "Is it a fight, or is it abuse?",
+"format": "spectrum",
+"note": "UN; full name: International Day for the Elimination of Violence against Women. Add Women Helpline 181 (India)"
+},
+{
+"date": "12-03",
+"length": 1,
+"name": "International Day of Persons with Disabilities",
+"where": "world",
+"level": 2,
+"angle": "Include, don't pity",
+"format": "don't / do",
+"note": "UN"
+},
+{
+"date": "12-10",
+"length": 1,
+"name": "Human Rights Day",
+"where": "world",
+"level": 2,
+"angle": "Rights of a person with mental illness",
+"format": "checklist",
+"note": "UN. In India see the Mental Healthcare Act 2017"
+},
+{
+"date": "12-21",
+"length": 1,
+"name": "World Meditation Day",
+"where": "world",
+"level": 1,
+"angle": "Two minutes that anyone can do",
+"format": "timeline",
+"note": "UN, since 2024"
+}
+],
+"ideas": [
+[
+"Exam pressure: 3 things parents can say",
+"Winter mood and morning light"
+],
+[
+"Is my child online too much?",
+"Love without losing yourself"
+],
+[],
+[
+"Results season: “marks are not you”",
+"Changing jobs with a clear head"
+],
+[],
+[],
+[],
+[
+"Leaving home for college",
+"Comparison on social media",
+"Sibling fights"
+],
+[
+"Festival stress and family",
+"Signs of burnout"
+],
+[],
+[],
+[
+"What this year taught me",
+"Alone in the holidays"
+]
+]
+}

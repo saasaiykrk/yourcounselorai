@@ -46,10 +46,11 @@
     if (gap > 70 && gap / b.height > .34) add(notes, `empty space (${Math.round(gap)}px) under ${say(c)}`); });
   const last = kids.length ? Math.max(...kids.map(k => k.getBoundingClientRect().bottom)) : P.top;
   if (foot - last > 60) add(notes, `${Math.round(foot - last)}px empty above the footer; put class "fill" on the main block or add content`);
+  [...main.children].forEach(e => { const b = e.getBoundingClientRect().bottom; if (b > foot - 4) add(problems, `box touches the footer (${Math.round(b - foot + 4)}px too low): ` + say(e)); });
   const words = main.innerText.trim().split(/\s+/).length;
-  if (words > 380) add(notes, 'over 380 words; cut or split into two pages');
-  const form = page.querySelector('.write, .tracker, .scale');
+  if (words > (page.querySelector('.months') ? 460 : 380)) add(notes, 'over 380 words; cut or split into two pages');
+  const form = page.querySelector('.write, .tracker, .scale, .months');
   if (words < (form ? 70 : 110)) add(notes, 'under 110 words; probably too thin, see references/depth.md');
-  if (!page.querySelector('main svg, main .ptable, main .tracker, main .write, main .says, main .nums, main .story')) add(notes, 'no picture or icon on this page');
+  if (!page.querySelector('main svg, main .ptable, main .tracker, main .write, main .says, main .nums, main .story, main .months')) add(notes, 'no picture or icon on this page');
   return { words, problems, notes };
 })

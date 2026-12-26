@@ -1,6 +1,6 @@
 ---
 name: topic-infographics
-description: Turns any topic into a deep, concise poster-style infographic (one page, a set, or a whole book with a one-page summary) as print-ready PDF and share-ready PNGs. Asks only for what is missing, plans the content, picks the right picture for the idea, builds it and checks the layout. Use whenever someone asks for an infographic, a one-pager, a cheat sheet, a visual summary, a "book in one page", a poster that explains something, a carousel-style explainer, a worksheet, tracker, decision tree, timeline, mind map or iceberg page, asks which infographic formats exist, or says "make one like the Job Change page" or just gives a topic (Job Change, Sleep, Cash Flow, CBT) and wants it explained visually. Works for any subject and for English, Hindi or Marathi. Not for slide decks, ad creatives, or analysing or charting someone's own data.
+description: Turns any topic into a deep, concise poster-style infographic (one page, a set, or a whole book with a one-page summary) as print-ready PDF and share-ready PNGs. Asks only for what is missing, plans the content, picks the right picture for the idea, builds it and checks the layout. Use whenever someone asks for an infographic, a one-pager, a cheat sheet, a visual summary, a "book in one page", a poster that explains something, a carousel-style explainer, a worksheet, tracker, decision tree, timeline, mind map or iceberg page, product one-pager or yearly roadmap, asks which infographic formats exist, wants a psychology or mental health days calendar or asks which awareness day is coming up and what to post, or says "make one like the Job Change page" or just gives a topic (Job Change, Sleep, Cash Flow, CBT) and wants it explained visually. Works for any subject and for English, Hindi or Marathi. Not for slide decks, ad creatives, or analysing or charting someone's own data.
 ---
 
 # Topic infographics
@@ -9,6 +9,7 @@ One page that a busy person can read in two minutes and use the same day. The be
 
 ## Steps
 
+0. **Check the days ahead.** For anyone working in psychology or wellbeing, run `python3 <skill>/scripts/days.py` first. If a mental health day falls in the next 7 days, open your reply with it and offer a page (`references/days.md` has the wording, the sensitive-day rules and the year calendar).
 1. **Ask** what is missing (below).
 2. **Research** what you are not sure of.
 3. **Fill the content sheet** (`references/depth.md`), before any design.
@@ -27,7 +28,7 @@ The topic alone is never enough to know the reader, and the reader decides every
 | **Whose name, logo and colours?** | It is printed on every page | `yourcounselor` for their own work, else `neutral` |
 | **Anything that must be in it?** | Their own method, offer, link, numbers, language, country | "Nothing extra", English, their country |
 
-Also offer the **2 or 3 formats that suit the topic best**, one line each, your pick first (`references/formats.md` has all 40 and how to choose). "Go" means your pick.
+Also offer the **2 or 3 formats that suit the topic best**, one line each, your pick first (`references/formats.md` has all 44 and how to choose). "Go" means your pick.
 
 Then add **at most one question that belongs to this topic**, only if its answer would change the page (a health topic: "for the public or for professionals?"; a price topic: "which city?"). Never ask about fonts, layout or size: those are your calls. Default size is 4:5 (`4x5`), good for phones and print; use `a4` if they mention printing or a book.
 

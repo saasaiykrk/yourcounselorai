@@ -1,6 +1,6 @@
-# Formats: 40 ways to fill one page
+# Formats: 44 ways to fill one page
 
-Contents: How to choose · Offer the person a choice · The 40 · Notes per format · Mixing
+Contents: How to choose · Offer the person a choice · The 44 · Notes per format · Mixing
 
 ## How to choose
 Finish this sentence first: **"After this page the reader can ___."** The verb picks the row.
@@ -14,6 +14,9 @@ Finish this sentence first: **"After this page the reader can ___."** The verb p
 | **find one item fast** | card grid, periodic table, mind map, wheel, checklist, toolkit, profile cards |
 | **do it right there** | worksheet, what-to-say cards, tracker, checklist |
 | **believe it** | big numbers, chart page, map, case story |
+| **say yes to something** | product page |
+| **plan a year** | 12-month roadmap |
+| **know what comes first** | which one first, matrix |
 | **see the whole subject** | book on one page, mind map, framework collection |
 
 ## Offer the person a choice
@@ -23,8 +26,8 @@ When the person gave only a topic, include this in the one intake message: the *
 
 Skip the choice when they named a format, asked you to just make it, or the page belongs to a set whose list is agreed. For a set, give neighbouring pages different formats. If someone asks "what formats are there?", show the table below, or send the built examples.
 
-## The 40
-**EX** = `assets/examples/`: PB `practice-book.html`, NF `new-formats.html`, BO `burnout.html`; the number is the page.
+## The 44
+**EX** = `assets/examples/`: PB `practice-book.html`, NF `new-formats.html`, MF `more-formats.html`, BO `burnout.html`; the number is the page.
 
 | # | Format | Use when | Build with | Example |
 |---|---|---|---|---|
@@ -73,8 +76,13 @@ Skip the choice when they named a format, asked you to just make it, or the page
 | 37 | Map | Place changes the answer | `map` | NF 15 |
 | | **Whole story** | | | |
 | 38 | Book on one page | A summary of a set | `master` | PB 1 |
-| 39 | Mind map | A subject at a glance | `mindmap` | NF 16 |
+| 39 | Mind map, 4 styles | A subject at a glance | `mindmap` with `style` | NF 16, MF 4–6 |
 | 40 | Case story | Before, turning point, after | `story` | NF 17 |
+| | **Offer, plan, prioritise** | | | |
+| 41 | Product page | An app, course or service on one page | `tabbed`, `irow`, `tiles`, `app`, `cta` | MF 1 |
+| 42 | 12-month roadmap | A year of themes, posts or training | `months` | `days.py --page 2027` |
+| 43 | Which one first? | Many items, one must lead | `first`: `rank` + `answer` | MF 2 |
+| 44 | Awareness day page | A date worth posting on | `day` | MF 3 |
 
 ## Notes per format
 What makes each of the newer ones work, and what goes wrong.
@@ -95,6 +103,11 @@ What makes each of the newer ones work, and what goes wrong.
 - **Chart page:** 1–3 charts, each with its conclusion as the heading. One series a chart, bars from zero. Real data, or "example" printed on the page. For the person's own data analysis, use a charting tool instead.
 - **Map:** the built-in `india` tiles show rough position, not borders; keep that line on the page. Don't use a map if a list would say the same.
 - **Mind map:** 4–8 branches, 1–3 short items each. The centre is a question or the subject.
+- **Mind map styles:** `sides` (default) for 6–8 short branches; `right` when each branch has 2–4 full lines; `bubble` for 4–8 equal ideas with a few words each; `down` for 2–5 kinds of something, side by side.
+- **Product page:** problem in the buyer's words → one solution → proof → what it does *not* do → one action. List only features that exist today. A drawn screen says it is a drawing, with example numbers. No invented ratings, users or results.
+- **12-month roadmap:** one theme and 3–6 lines a month. Fill quiet months with ideas, not filler.
+- **Which one first?:** 4 items, ranked by a rule the reader can reuse. The dark panel answers why, then what to do today. Print the rule under it.
+- **Awareness day page:** see `days.md` first.
 - **Case story:** always invented, and labelled fictional twice (hook and note). Never adapt a real client. "After" is better, not perfect, and never a promise.
 
 ## Mixing
