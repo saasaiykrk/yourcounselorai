@@ -100,13 +100,13 @@ class StudioEndToEnd(unittest.TestCase):
         jobs, storage = MemoryJobs(), LocalStorage(work / "bucket")
 
         class Billing:
-            credits, settled = 1, []
+            credits, settled = 10, []
 
             def reel_status(self, c):
                 return {"pricing": True, "credits": self.credits, "offer": None}
 
-            def reel_authorize(self, c, key):
-                self.credits -= 1
+            def reel_authorize(self, c, key, credits=2):       # 2 credits a minute of the video
+                self.credits -= credits
                 return "credit"
 
             def reel_settle(self, cid, key, funding, delivered):
