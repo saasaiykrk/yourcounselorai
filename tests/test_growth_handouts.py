@@ -393,6 +393,7 @@ class HandoutApiTests(unittest.TestCase):
         g = self.make(sid)                              # checklist topic → self-check by default
         self.assertEqual(g["format"], {"type": "self_check", "look": "clean", "angle": "howto"})
         self.assertEqual((g["pages"], g["take_confirmed"], g["keyword"]), (2, False, "BURNOUT"))
+        self.assertTrue(g["updated_at"], "the app waits for a new version by it when its connection drops")
         self.assertEqual(self.model.calls[0]["guide_type"], "self_check")
         calls = len(self.model.calls)
         again = self.client.post("/v1/growth/handouts", json={"script_id": sid}).json()

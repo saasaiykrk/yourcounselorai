@@ -254,7 +254,11 @@ class GrowthHandout {
     this.messageEdited = false,
     this.responsibilityAgreed = false,
     this.responsibility = defaultResponsibility,
+    this.updatedAt,
   });
+
+  /// When the guide last changed on the server (a new version is newer).
+  final DateTime? updatedAt;
 
   static const defaultResponsibility =
       'Please read this guide before you share it. It was written with AI. You share it from your own account, so '
@@ -282,6 +286,7 @@ class GrowthHandout {
       references: [for (final r in j['references'] as List? ?? const []) '$r'],
       responsibilityAgreed: j['responsibility_agreed'] == true,
       responsibility: '${j['responsibility'] ?? defaultResponsibility}',
+      updatedAt: DateTime.tryParse('${j['updated_at'] ?? ''}'),
     );
   }
 

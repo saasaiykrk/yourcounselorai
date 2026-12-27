@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exceptions.dart';
+import '../../core/growth/brand_kit.dart';
+import '../../core/growth/keep_waiting.dart';
 import '../../core/growth/languages.dart';
 import '../../core/growth/scripts.dart';
 import '../../core/growth/topics.dart';
@@ -54,6 +56,7 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
   late String _hook = widget.topic.suggestedHook ?? widget.topic.hookFamilies.first;
   double _length = 40;
   bool _busy = false;
+  bool _waiting = false; // the connection dropped; the server is still writing the script
   String? _error;
 
   @override
@@ -70,21 +73,23 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
     try {
       final repo = ref.read(growthRepositoryProvider);
       final own = widget.topic.own;
-      final s = own != null
-          ? await repo.createOwnTopicScript(
-              ownTopic: own,
-              language: _language ?? languages.first,
-              hookFamily: _hook,
-              personalLine: _line.text,
-              lengthSeconds: _length.round(),
+      // If the connection drops while it's being written, the server goes on and saves it: wait for it.
+      final known = await repo.scripts().then((l) => {for (final s in l) s.id}, onError: (_) => <String>{});
+      final started = DateTime.now().subtract(const Duration(minutes: 2));
+      final s = await keepWaiting<GrowthScript>(
+        () => _start(repo, own, languages),
+        check: () async => (await repo.scripts())
+            .where(
+              (s) =>
+                  !known.contains(s.id) &&
+                  s.topicId == widget.topic.id &&
+                  (s.createdAt == null || s.createdAt!.isAfter(started)),
             )
-          : await repo.createScript(
-              topicId: widget.topic.id,
-              language: _language ?? languages.first,
-              hookFamily: _hook,
-              personalLine: _line.text,
-              lengthSeconds: _length.round(),
-            );
+            .firstOrNull,
+        onWaiting: () {
+          if (mounted) setState(() => _waiting = true);
+        },
+      );
       if (!mounted) return;
       showCreditsUsed(context, ref, 1);
       context.pushReplacement('/growth/scripts/${s.id}');
@@ -93,6 +98,7 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
         setState(() {
           _error = _errorText(e);
           _busy = false; // no spinner behind the buy sheet
+          _waiting = false;
         });
       }
       if (mounted && isGrowthPayment(e)) await askForGrowthCredits(context, ref, e);
@@ -100,6 +106,22 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  Future<GrowthScript> _start(GrowthRepository repo, Map<String, dynamic>? own, List<String> languages) => own != null
+      ? repo.createOwnTopicScript(
+          ownTopic: own,
+          language: _language ?? languages.first,
+          hookFamily: _hook,
+          personalLine: _line.text,
+          lengthSeconds: _length.round(),
+        )
+      : repo.createScript(
+          topicId: widget.topic.id,
+          language: _language ?? languages.first,
+          hookFamily: _hook,
+          personalLine: _line.text,
+          lengthSeconds: _length.round(),
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -206,6 +228,16 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
                   : 'Write script${costSuffix(ref.watch(growthCreditsProvider).value, 1)}',
             ),
           ),
+          if (_busy && _waiting)
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Text(
+                'Still writing your script. This can take a few minutes. You can leave this screen: it will be in '
+                'My scripts when it is ready.',
+                key: ValueKey('script-waiting'),
+                style: AppText.caption,
+              ),
+            ),
           if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
         ],
       ),

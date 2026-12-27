@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/growth/reels.dart' show guideShareMessage;
 import '../../core/growth/scripts.dart';
+import '../../core/growth/keep_waiting.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -41,6 +42,7 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
   late String _language = _guideLanguage(widget.script.language, GuideOptions.fallback);
   bool _loading = true;
   bool _busy = false;
+  bool _waiting = false; // the connection dropped; the server is still making the guide
   String? _error;
   final _keyword = TextEditingController();
 
@@ -145,12 +147,33 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
     final cost = ref.read(growthCreditsProvider).value?.costs.guide ?? 1;
     if (remake && !await confirmCredits(context, ref, cost, what: 'A new version')) return;
     if (!mounted) return;
+    final repo = ref.read(growthRepositoryProvider);
+    final before = _guide?.updatedAt;
     await _run(
-      () => ref
-          .read(growthRepositoryProvider)
-          .handout(widget.script.id, remake: remake, type: _type, look: _look, angle: _angle, language: _language),
+      () => keepWaiting<GrowthHandout?>(
+        () => repo.handout(
+          widget.script.id,
+          remake: remake,
+          type: _type,
+          look: _look,
+          angle: _angle,
+          language: _language,
+        ),
+        // The connection dropped: the server may still be making it. Wait for this script's guide (a new version
+        // is newer than the one shown).
+        check: () async {
+          final g = (await repo.handouts()).where((h) => h.scriptId == widget.script.id).firstOrNull;
+          if (g == null) return null;
+          if (!remake) return g;
+          return before != null && g.updatedAt != null && g.updatedAt!.isAfter(before) ? g : null;
+        },
+        onWaiting: () {
+          if (mounted) setState(() => _waiting = true);
+        },
+      ),
       cost: cost,
     );
+    if (mounted) setState(() => _waiting = false);
   }
 
   Future<void> _open() async {
@@ -508,6 +531,16 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
               ),
             ),
           ],
+          if (_busy && _waiting)
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Text(
+                'Still making your guide. This can take a few minutes. You can leave this screen: the guide will be '
+                'here when you come back.',
+                key: ValueKey('fg-waiting'),
+                style: AppText.caption,
+              ),
+            ),
           if (_busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator()),
           if (_error != null)
             Padding(

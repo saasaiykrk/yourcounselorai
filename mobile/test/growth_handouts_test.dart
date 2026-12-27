@@ -18,6 +18,7 @@ import 'package:your_counselor/features/growth/guide_pdf.dart';
 
 class _Repo extends PreviewGrowthRepository {
   bool refuse = false;
+  bool dropConnection = false; // the server saves the guide, but the reply never reaches the phone
   bool clientDetails = false;
   final made = <Map<String, Object?>>[];
 
@@ -34,7 +35,9 @@ class _Repo extends PreviewGrowthRepository {
       throw const BillingRefused(code: 'language_not_supported', message: 'Guides in Tamil come later.');
     }
     made.add({'remake': remake, 'type': type, 'look': look, 'angle': angle, 'language': language});
-    return super.handout(scriptId, remake: remake, type: type, look: look, angle: angle, language: language);
+    final g = await super.handout(scriptId, remake: remake, type: type, look: look, angle: angle, language: language);
+    if (dropConnection) throw const NetworkProblem(timedOut: true);
+    return g;
   }
 
   @override
@@ -161,6 +164,21 @@ void main() {
       expect(repo.made.single['language'], code);
     });
   }
+
+  testWidgets('the connection drops but the guide was made: the app waits for it, no error', (tester) async {
+    // Owner, 27 Dec 2026: "it said couldn't reach YourCounselor, but the PDF was ready".
+    final (repo, _) = await _pump(tester);
+    repo.dropConnection = true;
+    await tester.tap(find.byKey(const ValueKey('fg-make')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('fg-waiting')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fg-title')), findsOneWidget);
+    expect(find.textContaining("Couldn't reach"), findsNothing);
+    expect(repo.made, hasLength(1), reason: 'made once, never twice');
+  });
 
   testWidgets('choose, make, confirm My take, then open the PDF', (tester) async {
     final (repo, exported) = await _pump(tester);
