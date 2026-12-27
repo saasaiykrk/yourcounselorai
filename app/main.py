@@ -63,7 +63,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 from typing import Annotated
 
-from . import account_page, ai_admin_api, billing_api, booking_api, byok, db, deid, demo, demo_api, demo_db, education, privacy_page, status_page, web_panel
+from . import account_page, ai_admin_api, ai_gate, ai_gate_api, support_api, billing_api, booking_api, byok, db, deid, demo, demo_api, demo_db, education, privacy_page, status_page, web_panel
+from . import notify
 from .ai_settings import AiStore, ModelRouter
 from .consultation import ConsultationEngine, ConsultationError, public_view
 from .growth import api as growth_api
@@ -613,6 +614,7 @@ _dev_results: dict[tuple[str, str], dict] = {}   # DEV_MODE: replies by (clinici
 def consult(body: ConsultIn, c: dict = Depends(verified_clinician)):
     if not body.deid_attested:
         raise HTTPException(422, "de-identification attestation required")
+    _ai_on("consult")
     level = c["level"]
     if CFG.dev_mode and body.level:
         level = body.level
@@ -744,6 +746,17 @@ def history_hide(conv_id: uuid.UUID, c: dict = Depends(verified_clinician)):
 def _consultations_on() -> None:
     if not CFG.consultation_enabled:
         raise HTTPException(404, "guided consultation is not enabled")
+    _ai_on("consult")
+
+
+def _ai_on(feature: str) -> None:
+    """The admin's switch for this AI feature (web admin → AI status; app/ai_gate.py)."""
+    try:
+        AI_GATE.require_on(feature)
+    except ai_gate.GateRefused as e:
+        raise ai_gate_api.http(e) from None
+    except Exception:      # noqa: BLE001 - the switch can't be read (before migration 038): leave it on
+        pass
 
 
 def _identifiers(c: dict, e: DeidRejected):
@@ -957,7 +970,10 @@ booking_api.install(app, BOOKING, booking_clinician, BILLING.features)
 
 # --- Growth Studio (app/growth/; growth-studio-kit/PLAN.md) ------------------
 GROWTH = GrowthMemoryStore() if CFG.dev_mode else GrowthDbStore(db._conn)
-GROWTH_CREDITS = growth_credits.Billed(BILLING)      # free script a day on Scale, Growth packs (app/billing.py)
+# The AI safety gate (owner, 27 Dec 2026; app/ai_gate.py, docs/AI-LIMITS.md): switches, limits, pauses and alerts.
+AI_GATE = ai_gate.Gate(ai_gate.MemoryStore() if CFG.dev_mode else ai_gate.DbStore(db._conn),
+                       spend_today=(lambda: 0.0) if CFG.dev_mode else ai_gate_api.spend_today_from(db._conn))
+GROWTH_CREDITS = ai_gate_api.Gated(growth_credits.Billed(BILLING), AI_GATE)   # credits (app/billing.py), then the gate
 growth_brand_kit_required = growth_api.install(app, GROWTH, growth_clinician, admin, normalize_mobile,
                                                credits=GROWTH_CREDITS)
 
@@ -975,6 +991,19 @@ GROWTH_AI = GrowthAI(AI_ROUTER, log=_log_growth_call, own_model=BILLING.growth_o
                      own_error=BILLING.growth_own_error)
 growth_scripts_api.install(app, GROWTH, GROWTH_AI, growth_brand_kit_required, credits=GROWTH_CREDITS)
 growth_handouts_api.install(app, GROWTH, GROWTH_AI, growth_brand_kit_required, credits=GROWTH_CREDITS)
+
+
+def _no_identifiers(text: str) -> None:
+    from .growth import core as growth_core
+    growth_core.clean_input(text)      # raises IdentifiersInInput: a support note never holds client details
+
+
+SUPPORT = support_api.Support(support_api.MemoryTickets() if CFG.dev_mode else support_api.DbTickets(db._conn),
+                              None if CFG.dev_mode else notify.Mailer.from_config(CFG))
+support_api.install(app, SUPPORT, current_user=current_user, clean_note=_no_identifiers,
+                    is_admin=lambda u: (CFG.dev_mode and u["id"] == "dev-clinician") or
+                    bool((db.get_clinician(u["id"]) or {}).get("is_admin")))
+ai_gate_api.install(app, AI_GATE, admin=admin, support=SUPPORT, router=AI_ROUTER)
 
 # AI Reel Studio (video/): off unless REELS_ENABLED=1 and a private bucket REEL_BUCKET exists. Payment (Phase 6)
 # comes before it is switched on in production. Needs google-cloud-storage (video/requirements.txt).
@@ -1169,7 +1198,7 @@ _ADMIN_DIR = pathlib.Path(__file__).parent / "admin_web"
 _ADMIN_FILES = {"": ("index.html", "text/html"), "admin.js": ("admin.js", "text/javascript"),
                 "billing.js": ("billing.js", "text/javascript"), "ai.js": ("ai.js", "text/javascript"),
                 "growth.js": ("growth.js", "text/javascript"), "social.js": ("social.js", "text/javascript"),
-                "demos.js": ("demos.js", "text/javascript"),
+                "demos.js": ("demos.js", "text/javascript"), "ai_status.js": ("ai_status.js", "text/javascript"),
                 "admin.css": ("admin.css", "text/css"), "logo.png": ("logo.png", "image/png"),
                 # The app's brand fonts (SIL OFL, see fonts/OFL.txt), served from here: no third-party requests.
                 "nunito-extrabold.ttf": ("fonts/Nunito-ExtraBold.ttf", "font/ttf"),
@@ -1215,6 +1244,22 @@ def admin_page(name: str = ""):
     if media.startswith(("font/", "image/")):
         headers["Cache-Control"] = "public, max-age=86400"   # logo and fonts only; pages and data stay no-store
     return Response((_ADMIN_DIR / file).read_bytes(), media_type=media, headers=headers)
+
+
+# The Support portal (app/support_web; app/support_api.py): the support team's own page, apart from the admin.
+_SUPPORT_DIR = pathlib.Path(__file__).parent / "support_web"
+_SUPPORT_FILES = {"": ("index.html", "text/html"), "support.js": ("support.js", "text/javascript"),
+                  "support.css": ("support.css", "text/css")}
+
+
+@app.get("/support")
+@app.get("/support/")
+@app.get("/support/{name}")
+def support_page(name: str = ""):
+    if name not in _SUPPORT_FILES:
+        raise HTTPException(404, "not found")
+    file, media = _SUPPORT_FILES[name]
+    return Response((_SUPPORT_DIR / file).read_bytes(), media_type=media, headers=_admin_headers())
 
 
 # --- dev-only helper --------------------------------------------------------

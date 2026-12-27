@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>YourCounselor Support</title>
+  <link rel="icon" href="/admin/logo.png">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/support/support.css">
+  <script src="/support/support.js" defer></script>
+</head>
+<body>
+  <!-- Sign in -->
+  <section id="view-sign-in" class="auth" hidden>
+    <div class="auth-card">
+      <img class="auth-logo" src="/admin/logo.png" alt="" width="64" height="64">
+      <p class="wordmark"><span class="your">Your</span><span class="counselor">Counselor</span></p>
+      <h1>Support sign-in</h1>
+      <p class="muted" id="sign-in-help">For the YourCounselor support team. We'll email you a 6-digit code.</p>
+      <form id="form-email">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <button type="submit" class="btn primary block">Send code</button>
+      </form>
+      <form id="form-code" hidden>
+        <label for="code">6-digit code</label>
+        <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" required>
+        <button type="submit" class="btn primary block">Verify</button>
+        <button type="button" class="btn ghost block" id="change-email">Use a different email</button>
+      </form>
+      <form id="form-dev" hidden>
+        <label for="dev-token">Dev token (DEV_MODE only)</label>
+        <input id="dev-token" value="dev-L3" required>
+        <button type="submit" class="btn primary block">Continue</button>
+      </form>
+      <p class="error" id="sign-in-error" role="alert"></p>
+      <p class="fine">You stay signed in until you sign out or close this tab.</p>
+    </div>
+  </section>
+
+  <!-- Not on the team -->
+  <section id="view-denied" class="auth" hidden>
+    <div class="auth-card">
+      <img class="auth-logo" src="/admin/logo.png" alt="" width="64" height="64">
+      <h1>No support access</h1>
+      <p class="muted">This account isn't on the support team. Ask a YourCounselor admin to add you.</p>
+      <button type="button" class="btn primary block" id="denied-sign-out">Sign out</button>
+    </div>
+  </section>
+
+  <!-- The desk -->
+  <div id="view-desk" class="desk" hidden>
+    <header class="desk-top">
+      <div class="brand">
+        <img src="/admin/logo.png" alt="" width="36" height="36">
+        <div>
+          <p class="wordmark"><span class="your">Your</span><span class="counselor">Counselor</span></p>
+          <span class="tag">Support</span>
+        </div>
+      </div>
+      <nav class="seg" role="group" aria-label="Sections" id="desk-nav">
+        <button type="button" data-value="tickets" aria-pressed="true">Tickets</button>
+        <button type="button" data-value="team" aria-pressed="false" id="nav-team" hidden>Team</button>
+      </nav>
+      <div class="desk-who">
+        <span class="muted" id="who-email"></span>
+        <button type="button" class="btn ghost small" id="sign-out">Sign out</button>
+      </div>
+    </header>
+
+    <main id="section-tickets" class="desk-main">
+      <div class="toolbar desk-tools">
+        <div class="seg" role="group" aria-label="Show" id="status-filter">
+          <button type="button" data-value="pending" aria-pressed="true">Pending <span class="count" id="n-pending"></span></button>
+          <button type="button" data-value="open" aria-pressed="false">Open <span class="count" id="n-open"></span></button>
+          <button type="button" data-value="in_progress" aria-pressed="false">In progress <span class="count" id="n-in_progress"></span></button>
+          <button type="button" data-value="resolved" aria-pressed="false">Resolved <span class="count" id="n-resolved"></span></button>
+          <button type="button" data-value="all" aria-pressed="false">All <span class="count" id="n-all"></span></button>
+        </div>
+        <label class="search"><input id="search" type="search" placeholder="Search name, email, mobile, screen, error" aria-label="Search"></label>
+        <select id="priority-filter" aria-label="Priority">
+          <option value="">Any priority</option><option value="urgent">Urgent</option>
+          <option value="high">High</option><option value="normal">Normal</option>
+        </select>
+        <label class="check-row"><input type="checkbox" id="mine"> Assigned to me</label>
+        <button type="button" class="btn ghost small" id="refresh">Refresh</button>
+      </div>
+      <div class="desk-split">
+        <div id="ticket-list" class="desk-list" aria-live="polite"></div>
+        <section id="ticket-detail" class="desk-detail" hidden></section>
+      </div>
+    </main>
+
+    <main id="section-team" class="desk-main" hidden>
+      <div class="card desk-team">
+        <h2>Support team</h2>
+        <p class="muted">People here can sign in to this Support portal and answer tickets. They can't open the admin.
+          They need a YourCounselor account first (they sign up in the app with this email).</p>
+        <form id="add-staff" class="desk-add">
+          <input id="staff-email" type="email" placeholder="Email of the team member" required aria-label="Email">
+          <button type="submit" class="btn primary small">Add to the team</button>
+        </form>
+        <p class="error" id="staff-error" role="alert"></p>
+        <div id="staff-list"></div>
+      </div>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

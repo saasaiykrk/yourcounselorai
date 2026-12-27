@@ -41,6 +41,32 @@ class ApiClient {
   /// A webinar demo code (owner, 27 Dec 2026): Growth Studio credits and a demo booking page for some hours.
   Future<void> redeemDemo(String code) => _send('POST', '/v1/demo/redeem', body: {'code': code});
 
+  /// Report a problem (owner, 27 Dec 2026): the server adds the user's own name, email and mobile; we send where it
+  /// happened and the error. Never case text. Returns the server's thank-you message.
+  Future<String> reportProblem({
+    required String screen,
+    String errorMessage = '',
+    String errorCode = '',
+    String note = '',
+    String appVersion = '',
+    String device = '',
+  }) async {
+    String cut(String s, int n) => s.length > n ? s.substring(0, n) : s;
+    final d = await _send(
+      'POST',
+      '/v1/support/tickets',
+      body: {
+        'screen': cut(screen, 60),
+        'error_message': cut(errorMessage, 300),
+        'error_code': cut(errorCode, 60),
+        'note': cut(note, 1000),
+        'app_version': cut(appVersion, 30),
+        'device': cut(device, 60),
+      },
+    );
+    return d['message'] as String? ?? 'Thanks. Your report reached our team.';
+  }
+
   Future<void> submitProfile(ProfileSubmission profile) => _send('POST', '/v1/profile', body: profile.toJson());
 
   /// Create account, before the email code (no sign-in yet): the server keeps the details and makes them

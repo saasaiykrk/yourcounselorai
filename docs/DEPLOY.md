@@ -801,3 +801,10 @@ Owner, 27 Dec 2026. `db/migrations/037_growth_all_languages.sql`: the scripts an
 Hindi and Hinglish, so a script written in Marathi (or any of the 13 later languages) was lost when saving
 ("Something went wrong"; its credit was given back). Safe to run before or after deploying the server. Guides for those
 languages are made in English until their crisis wording is reviewed.
+
+## AI limits, alerts and the Support portal (run migration 038 before deploying this server)
+Owner, 27 Dec 2026. `db/migrations/038_ai_gate_support.sql` adds the AI safety gate's tables and support tickets. Run it,
+then deploy the server. Until it runs, the server works without the limits (it logs "AI gate unavailable"), and the
+AI status page and Support portal can't load.
+Afterwards: web admin → AI status (limits, switches, Test now) and the Support portal at `/support`. Alerts and tickets
+are emailed to yourcounselor@fabeminds.com through the existing mail settings. docs/AI-LIMITS.md explains everything.

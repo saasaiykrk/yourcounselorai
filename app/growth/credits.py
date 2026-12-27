@@ -50,9 +50,15 @@ def charged(credits, c: dict, kind: str = "script"):
     """Holds the credits for this kind of work for the body; spent if it finishes, given back
     if it raises. Raises the 402 before any AI call when there is nothing to pay with."""
     funding = credits.authorize(c, "growth-" + uuid.uuid4().hex, kind)
+    after = getattr(credits, "after", None)     # the AI safety gate (app/ai_gate_api.py): how the request ended
     try:
         yield funding
-    except BaseException:
+    except BaseException as e:
         credits.settle(c, funding, False)
+        instead = after(c, funding, e) if after else None
+        if instead is not None:
+            raise instead from None
         raise
     credits.settle(c, funding, True)
+    if after:
+        after(c, funding, None)

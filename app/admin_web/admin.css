@@ -466,3 +466,25 @@ button.social-stat { cursor: pointer; } button.social-stat:hover { border-color:
 }
 .card-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .card-head h2 { margin: 0; }
+
+/* --- AI safety gate: alerts on every tab, the AI status page (ai_status.js) --- */
+.nav-link { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; color: var(--muted); font-weight: 700; text-decoration: none; }
+.nav-link:hover { background: var(--lav); color: var(--royal); }
+.admin-alerts { display: grid; gap: 10px; }
+.admin-alerts:not(:empty) { margin-bottom: 18px; }
+.admin-alert { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--crisis-bg); color: var(--crisis-fg); border: 1px solid var(--crisis-line); }
+.admin-alert > div { flex: 1; display: grid; gap: 4px; }
+.admin-alert strong { font-size: 15px; }
+.admin-alert .when { font-size: 12.5px; opacity: .85; }
+.ai-feats { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.ai-feat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 8px; }
+.ai-feat.off, .ai-feat.paused { border-color: var(--crisis-line); }
+.ai-feat-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ai-feat .nums { color: var(--muted); font-size: 13.5px; }
+.ai-feat .test-out { font-size: 13px; overflow-wrap: anywhere; }
+.ai-feat .test-out.bad { color: var(--crisis-fg); } .ai-feat .test-out.good { color: var(--ok-fg); }
+.ai-feat-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.ai-limits { display: grid; grid-template-columns: 1fr 140px; gap: 8px 14px; align-items: center; max-width: 760px; }
+.ai-limits label { font-size: 14px; margin: 0; }
+.ai-stopped { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+#aistatus-body > .card { margin-bottom: 14px; }

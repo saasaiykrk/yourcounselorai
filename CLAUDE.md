@@ -45,6 +45,11 @@ register (rule 8); the clinical assistant and clinical screens stay India-only.
 Topic banks (`app/growth/rules/topic-banks/`, 13 December 2026): each counsellor confirms a topic's 4 points before
 using it (a sensitive topic needs a second confirmation); an admin can hide any topic for everyone.
 
+AI limits and support (27 December 2026): every Growth AI request passes the AI safety gate (`app/ai_gate.py`:
+per-counsellor failure stop, misuse limits, a pause for everyone, a daily spending ceiling, feature switches), with red
+alerts in the web admin, and support tickets go to the Support portal (`/support`). docs/AI-LIMITS.md explains each
+limit, what the counsellor sees and "AI has stopped: what do I check?". Tickets never hold client details (rule 5).
+
 ## Files that need the `clinician-reviewed` label (CI enforces this)
 `skill/**`, `app/inspector.py`, `app/deid.py`, `app/prompt.py`, `app/ai_models.py` (approved AI models), `fixtures/**`, `mobile/lib/core/deid/**` (the app's port of the cleaner)
 

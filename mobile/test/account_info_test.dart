@@ -69,7 +69,7 @@ void main() {
       },
     );
     await _pump(tester, '/account');
-    await _open(tester, 'Contact the support team');
+    await _open(tester, 'Email the support team');
     expect(launched.single, startsWith('mailto:$kSafetyEmail?subject='));
     expect(find.text(kSafetyEmail), findsOneWidget);
     expect(find.textContaining('Never include client names'), findsOneWidget);

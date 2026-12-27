@@ -1,0 +1,37 @@
+/* The Support portal (app/support_web): the admin's styles (/admin/admin.css) plus this layout. */
+.desk { min-height: 100vh; background: var(--bg); }
+.desk-top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+.desk-top .brand { margin: 0; padding: 0; border: 0; }
+.desk-who { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.desk-main { padding: 20px 24px; }
+.desk-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.desk-tools select { width: auto; }
+.desk-tools .check-row { margin: 0; display: flex; gap: 6px; align-items: center; font-weight: 700; font-size: 14px; }
+.desk-split { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .desk-split { grid-template-columns: 1fr; } }
+.desk-list { display: grid; gap: 8px; }
+.desk-list .row-item.urgent { border-left-color: var(--crisis-fg); }
+.desk-list .row-item.high { border-left-color: var(--pink); }
+.desk-list .row-item.resolved { opacity: .75; }
+.desk-row-top { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.desk-row-top strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk-row-sub { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.desk-detail { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; position: sticky; top: 84px; max-height: calc(100vh - 110px); overflow: auto; }
+.desk-detail h2 { margin: 0 0 6px; }
+.desk-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+.desk-actions select { width: auto; }
+.desk-contact { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; }
+.desk-contact a { text-decoration: none; }
+.desk-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 12px 0; font-size: 14px; }
+.desk-facts dt { color: var(--muted); font-weight: 700; }
+.desk-facts dd { margin: 0; overflow-wrap: anywhere; }
+.desk-events { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
+.desk-events li { border-left: 3px solid var(--line); padding: 4px 10px; font-size: 14px; }
+.desk-events li.note { border-left-color: var(--royal); background: var(--lav); border-radius: 0 10px 10px 0; }
+.desk-events .when { color: var(--muted); font-size: 12px; }
+.desk-note { display: grid; gap: 8px; margin-top: 12px; }
+.desk-note textarea { min-height: 70px; }
+.desk-team { max-width: 720px; }
+.desk-add { display: flex; gap: 8px; margin-top: 12px; }
+.desk-staff { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }

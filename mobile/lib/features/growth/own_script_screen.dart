@@ -12,6 +12,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
 import 'growth_credits_card.dart';
+import '../../core/support/report_problem.dart';
 
 /// Growth Studio → Paste my own script (owner, 24 December 2026). The counsellor's own words, for Reels or any
 /// other channel: free, no AI unless they ask for the post text (1 credit). The Ethics Guard only warns; client
@@ -212,6 +213,7 @@ class _OwnScriptScreenState extends ConsumerState<OwnScriptScreen> {
               style: const TextStyle(color: AppColors.crisis),
             ),
           ),
+        if (_error != null) ReportProblemLink(screen: 'Own script', error: _error!),
         const SizedBox(height: 16),
         FilledButton(
           key: const ValueKey('own-save'),
