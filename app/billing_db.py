@@ -387,6 +387,27 @@ def clinician_mobile(cid) -> str | None:
     return row["mobile"] if row else None
 
 
+def clinician_country(cid) -> str | None:
+    """The country chosen at sign-up (migration 036): it decides ₹ or $ prices before the mobile number does."""
+    try:
+        uuid.UUID(str(cid))
+    except ValueError:
+        return None
+    with _conn() as c:
+        if c.execute("select 1 from information_schema.columns where table_name='clinicians' and column_name='country'"
+                     ).fetchone() is None:
+            return None                       # before migration 036
+        row = c.execute("select country from clinicians where id=%s", (str(cid),)).fetchone()
+    return row["country"] if row else None
+
+
+def has_paid(cid) -> bool:
+    """Ever paid for anything: the country (and so the currency) is then locked."""
+    with _conn() as c:
+        return c.execute("select 1 from billing_orders where clinician_id=%s and status='paid' limit 1",
+                         (str(cid),)).fetchone() is not None
+
+
 # --- what a clinician's plan unlocks --------------------------------------------------------
 def plan_features(cid, cfg: dict) -> dict:
     """{"features": set, "plans": [running plan rows, latest end first]}. Gives Learn's free months the

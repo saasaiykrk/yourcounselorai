@@ -1098,6 +1098,32 @@ class BillingApiTests(unittest.TestCase):
         with psycopg.connect(URL, autocommit=True) as c:
             c.execute("update clinicians set mobile=%s where id=%s", (number, self.cid))
 
+    def test_the_country_sets_the_prices_and_is_locked_after_a_payment(self):
+        # Owner, 27 Dec 2026: chosen at sign-up; India → ₹, anywhere else → $. A card from outside India paying a ₹
+        # price is still refunded (test_a_rupee_price_paid_with_a_card_from_outside_india_...).
+        self.configure({"enabled": True, "usd_rate": 50})
+        self.mobile("+919876543210")
+        with psycopg.connect(URL, autocommit=True) as c:
+            c.execute("update clinicians set country='AE' where id=%s", (self.cid,))
+        self.assertEqual(self.client.get("/v1/billing/plans").json()["currency"], "USD", "UAE, whatever the number")
+        with psycopg.connect(URL, autocommit=True) as c:
+            c.execute("update clinicians set country='IN' where id=%s", (self.cid,))
+        self.assertEqual(self.client.get("/v1/billing/plans").json()["currency"], "INR")
+        me = self.client.get("/v1/me").json()
+        body = {"full_name": me["full_name"] or "Dr Test", "gender": me["gender"] or "female",
+                "age": me["age_at_registration"] or 34, "role": me["role"], "registration_body": me["registration_body"],
+                "registration_number": me["registration_number"]}
+        self.assertEqual(self.client.patch("/v1/profile", json={**body, "country": "GB"}).status_code, 200,
+                         "before any payment it can be changed")
+        self.assertEqual(self.client.get("/v1/billing/plans").json()["currency"], "USD")
+        self.client.patch("/v1/profile", json={**body, "country": "IN"})
+        self.paid(self.buy("learn"))
+        r = self.client.patch("/v1/profile", json={**body, "country": "GB"})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (409, "country_locked"))
+        self.assertEqual(self.client.patch("/v1/profile", json={**body, "country": "IN"}).status_code, 200,
+                         "the same country is fine")
+        self.assertEqual(self.client.get("/v1/billing/plans").json()["currency"], "INR")
+
     def test_a_mobile_number_from_outside_india_pays_in_dollars(self):
         self.configure({"enabled": True, "usd_rate": 85})
         self.mobile("+447911123456")

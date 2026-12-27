@@ -9,6 +9,7 @@ import '../../core/api/api_exceptions.dart';
 import '../../core/api/api_models.dart';
 import '../../core/auth/auth_service.dart';
 import '../../core/config.dart';
+import '../../core/content/home_country.dart';
 import '../../core/content/safety_content.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
@@ -503,6 +504,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
   String? _gender;
   final _registration = TextEditingController();
   MobileInput _mobile = (value: null, typed: false);
+  String _country = 'IN';
   final _email = TextEditingController();
   bool _consent = false;
   bool _busy = false;
@@ -536,6 +538,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
         : null,
     consentVersion: AppConfig.consentVersion,
     mobile: _mobileValue!,
+    country: _country,
   );
 
   Future<void> _submit() async {
@@ -692,6 +695,13 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
                   onChanged: (_) => setState(() {}),
                 ),
               ),
+              const SizedBox(height: 16),
+              // Owner, 27 Dec 2026: the country sets the prices (India: ₹; anywhere else: US dollars).
+              const Text('Country', style: AppText.label),
+              const SizedBox(height: 8),
+              CountryField(value: _country, onChanged: (c) => setState(() => _country = c)),
+              const SizedBox(height: 6),
+              Text(countryNote(_country), key: const ValueKey('country-note'), style: AppText.caption),
               const SizedBox(height: 16),
               const Text('Mobile number', style: AppText.label),
               const SizedBox(height: 8),

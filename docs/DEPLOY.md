@@ -787,3 +787,11 @@ gcloud run services update yourcounselor-api --region asia-south1 --update-secre
 ```
 
 A new version of a secret in Secret Manager is picked up by the next deploy (`:latest`).
+
+## Country at sign-up (run migration 036 before deploying this server)
+Owner, 27 Dec 2026. `db/migrations/036_clinician_country.sql` adds `country` to `clinicians` and `signup_leads`.
+Run it in Supabase first: the new server saves and reads that column at sign-up and on Edit profile.
+- India → prices in ₹; any other country → US dollars (once the dollar rate is set). Accounts without a country keep
+  the old rule (the mobile number's country code).
+- The country can be changed in Edit profile until the first payment; after that only by support.
+- A ₹ payment made with a card from outside India is still refunded in full.

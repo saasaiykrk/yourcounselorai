@@ -196,6 +196,16 @@ class PriceTests(unittest.TestCase):
         del old["plans"]["growth_pack"]
         self.assertEqual(billing.validate(old)["plans"]["growth_pack"]["credits"], 50)
 
+    def test_the_country_chosen_at_sign_up_decides_rupees_or_dollars(self):
+        # Owner, 27 Dec 2026: India → ₹, any other country → $, whatever the mobile number; no country (older
+        # accounts) → the mobile number's country code; no dollar rate → everyone in ₹.
+        cfg = {**self.c, "usd_rate": 50}
+        self.assertEqual(billing.currency_for(cfg, "+447911123456", "IN"), "INR")
+        self.assertEqual(billing.currency_for(cfg, "+919876543210", "AE"), "USD")
+        self.assertEqual(billing.currency_for(cfg, "+447911123456", None), "USD")
+        self.assertEqual(billing.currency_for(cfg, "+919876543210", None), "INR")
+        self.assertEqual(billing.currency_for({**self.c, "usd_rate": 0}, "+447911123456", "GB"), "INR")
+
     def test_who_gets_growth_studio(self):
         # Credits (owner, 26 Dec 2026): Scale 4 free a day, BYOK Scale 2 (once its key is connected) and its own key
         # for scripts and guides; everyone can buy credits.

@@ -16,6 +16,7 @@ class Me {
     this.age,
     this.registrationNumber,
     this.mobile,
+    this.country,
     this.unlocked,
     this.growth = false,
     this.consentVersion,
@@ -39,6 +40,7 @@ class Me {
     age: (json['age_at_registration'] as num?)?.toInt(),
     registrationNumber: json['registration_number'] as String?,
     mobile: json['mobile'] as String?,
+    country: json['country'] as String?,
     consentVersion: json['consent_version'] as String?,
     demoActive: (json['demo'] as Map?)?['active'] == true,
     demoEndsAt: DateTime.tryParse('${(json['demo'] as Map?)?['ends_at'] ?? ''}'),
@@ -80,6 +82,9 @@ class Me {
 
   /// The clinician's own mobile number (+919876543210); null for accounts from before it was asked.
   final String? mobile;
+
+  /// The country chosen at sign-up (IN, AE, …): it sets the prices. Null for accounts from before it was asked.
+  final String? country;
 
   /// What the clinician's plan unlocks (library, pdf, booking, appointments, guided_own_key,
   /// guided_included). Null: the server didn't say (an older server) — nothing is locked in the app;
@@ -126,7 +131,11 @@ class ProfileSubmission {
     required this.registrationNumber,
     required this.consentVersion,
     required this.mobile,
+    this.country = 'IN',
   });
+
+  /// The country chosen at sign-up: India → ₹ prices; any other → US dollars.
+  final String country;
 
   /// The clinician's own details (never a client's). Seen only by admins checking the
   /// register; never sent to the AI.
@@ -152,6 +161,7 @@ class ProfileSubmission {
     'registration_number': registrationNumber,
     'consent_version': consentVersion,
     'mobile': mobile,
+    'country': country,
   };
 }
 
@@ -166,8 +176,11 @@ class ProfileEdit {
     required this.registrationBody,
     required this.registrationNumber,
     required this.mobile,
+    this.country,
   });
 
+  /// Null: unchanged. Locked by the server after a first payment.
+  final String? country;
   final String fullName;
   final String gender;
   final int age;
@@ -184,6 +197,7 @@ class ProfileEdit {
     'registration_body': registrationBody,
     'registration_number': registrationNumber,
     'mobile': mobile,
+    'country': ?country,
   };
 }
 

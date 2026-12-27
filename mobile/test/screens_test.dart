@@ -199,6 +199,14 @@ void main() {
     await tester.enterText(_field('As shown on the register'), 'B4567');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
+    // Owner, 27 Dec 2026: the country sets the prices. India first; another country means US dollars.
+    expect(find.text('Prices in ₹, paid with an Indian card or UPI.'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('country')));
+    await tester.tap(find.byKey(const ValueKey('country')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Afghanistan').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Prices in US dollars, paid with your card.'), findsOneWidget);
     expect(_onPressed(tester, 'Send code'), isNull, reason: 'consent still missing');
     expect(started, isEmpty);
     expect(auth.codesRequested, isEmpty);
@@ -213,6 +221,7 @@ void main() {
       (started.single.$2.fullName, started.single.$2.mobile, started.single.$2.registrationNumber),
       ('Dr New Clinician', '+919876543210', 'B4567'),
     );
+    expect(started.single.$2.toJson()['country'], 'AF', reason: 'sent with the details');
     expect(auth.codesRequested, ['new@clinic.in'], reason: 'the code is sent after the details are saved');
     expect(router.state.uri.path, '/code');
     expect(find.textContaining('new@clinic.in'), findsOneWidget);

@@ -396,9 +396,14 @@ def usd_price(paise: int, rate: float) -> int:
     return math.ceil(paise / 100 / rate) * 100 - 1
 
 
-def currency_for(cfg: dict, mobile: str | None) -> str:
-    """Dollars for a clinician whose mobile number is from outside India, once the admin has set a rate."""
-    if cfg.get("usd_rate") and mobile and not mobile.startswith("+91"):
+def currency_for(cfg: dict, mobile: str | None, country: str | None = None) -> str:
+    """Dollars for a clinician outside India, once the admin has set a rate. The country chosen at sign-up decides
+    (owner, 27 Dec 2026); accounts without one go by the mobile number's country code."""
+    if not cfg.get("usd_rate"):
+        return cfg["currency"]
+    if country:
+        return cfg["currency"] if country == "IN" else "USD"
+    if mobile and not mobile.startswith("+91"):
         return "USD"
     return cfg["currency"]
 
