@@ -68,15 +68,23 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
       _error = null;
     });
     try {
-      final s = await ref
-          .read(growthRepositoryProvider)
-          .createScript(
-            topicId: widget.topic.id,
-            language: _language ?? languages.first,
-            hookFamily: _hook,
-            personalLine: _line.text,
-            lengthSeconds: _length.round(),
-          );
+      final repo = ref.read(growthRepositoryProvider);
+      final own = widget.topic.own;
+      final s = own != null
+          ? await repo.createOwnTopicScript(
+              ownTopic: own,
+              language: _language ?? languages.first,
+              hookFamily: _hook,
+              personalLine: _line.text,
+              lengthSeconds: _length.round(),
+            )
+          : await repo.createScript(
+              topicId: widget.topic.id,
+              language: _language ?? languages.first,
+              hookFamily: _hook,
+              personalLine: _line.text,
+              lengthSeconds: _length.round(),
+            );
       if (!mounted) return;
       showCreditsUsed(context, ref, 1);
       context.pushReplacement('/growth/scripts/${s.id}');
@@ -135,7 +143,7 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
             const Padding(
               padding: EdgeInsets.only(top: 6),
               child: Text(
-                'Captions come in this language too. "Keywords only" captions and the free guide stay in '
+                'Captions and the free guide come in this language too. "Keywords only" captions stay in '
                 'English, Hindi or Hinglish for now.',
                 key: ValueKey('script-lang-note'),
                 style: AppText.caption,
@@ -218,6 +226,7 @@ class ScriptScreen extends ConsumerStatefulWidget {
 class _ScriptScreenState extends ConsumerState<ScriptScreen> {
   final _sayKey = GlobalKey();
   GrowthScript? _s;
+  bool _guideAnyway = false;
   Object? _loadError;
   bool _busy = false;
   String? _error;
@@ -476,7 +485,31 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
           const SizedBox(height: 12),
           GuardBanner(result: s.guard, dismissed: _dismissed, onDismiss: (w) => setState(() => _dismissed.add(w.rule))),
           if (s.approved) ...[
-            FreeGuideCard(script: s, onScript: _set),
+            if (s.guideOffered || _guideAnyway)
+              FreeGuideCard(script: s, onScript: _set)
+            else
+              AppCard(
+                key: const ValueKey('no-guide-style'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text('No free guide for this style', style: AppText.label),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Funny, trend and story-time reels end with a follow or share line, not a free guide.',
+                      style: AppText.caption,
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        key: const ValueKey('guide-anyway'),
+                        onPressed: () => setState(() => _guideAnyway = true),
+                        child: const Text('Make a guide anyway'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (s.own) ...[const SizedBox(height: 4), PostTextsCard(script: s, onScript: _set)],
             const SizedBox(height: 4),
             // Owner, 25 Dec 2026: once approved, the words are done: they fold away (read-only), with only the

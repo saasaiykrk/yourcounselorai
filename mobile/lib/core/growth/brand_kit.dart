@@ -224,6 +224,29 @@ abstract interface class GrowthRepository {
     int lengthSeconds = 40,
   });
 
+  /// "Your own topic": the kinds and styles (and which come with a free guide).
+  Future<List<OwnTopicKind>> ownTopicKinds();
+
+  /// "Your own topic": the AI suggests a title and 4 points (free). Returns the server's answer (title, points,
+  /// sensitive, style, style_note, guide, hook_families, audience, pain, tool_type, keyword_suggestion, facts, view).
+  Future<Map<String, dynamic>> ownTopicPoints({
+    required String title,
+    required String kind,
+    required String style,
+    String facts = '',
+    String view = '',
+    String language = 'en',
+  });
+
+  /// Writes a reel script from the counsellor's own confirmed topic (1 credit, like any script).
+  Future<GrowthScript> createOwnTopicScript({
+    required Map<String, dynamic> ownTopic,
+    required String language,
+    String? hookFamily,
+    String? personalLine,
+    int lengthSeconds = 40,
+  });
+
   Future<List<GrowthScript>> scripts();
 
   Future<GrowthScript> script(String id);
@@ -365,6 +388,47 @@ class ApiGrowthRepository implements GrowthRepository {
       'scripts',
       body: {
         'topic_id': topicId,
+        'language': language,
+        'hook_family': ?hookFamily,
+        if (personalLine != null && personalLine.trim().isNotEmpty) 'personal_line': personalLine.trim(),
+        'length_seconds': lengthSeconds,
+      },
+    ),
+  );
+
+  @override
+  Future<List<OwnTopicKind>> ownTopicKinds() async =>
+      ownTopicKindsFromJson(await _api.growth('GET', 'own-topic/options'));
+
+  @override
+  Future<Map<String, dynamic>> ownTopicPoints({
+    required String title,
+    required String kind,
+    required String style,
+    String facts = '',
+    String view = '',
+    String language = 'en',
+  }) async => Map<String, dynamic>.from(
+    await _api.growth(
+      'POST',
+      'own-topic/points',
+      body: {'title': title, 'kind': kind, 'style': style, 'facts': facts, 'view': view, 'language': language},
+    ),
+  );
+
+  @override
+  Future<GrowthScript> createOwnTopicScript({
+    required Map<String, dynamic> ownTopic,
+    required String language,
+    String? hookFamily,
+    String? personalLine,
+    int lengthSeconds = 40,
+  }) async => GrowthScript.fromJson(
+    await _api.growth(
+      'POST',
+      'scripts',
+      body: {
+        'own_topic': ownTopic,
         'language': language,
         'hook_family': ?hookFamily,
         if (personalLine != null && personalLine.trim().isNotEmpty) 'personal_line': personalLine.trim(),
@@ -597,6 +661,54 @@ class PreviewGrowthRepository implements GrowthRepository {
     String? personalLine,
     int lengthSeconds = 40,
   }) async => _save({...previewScriptJson('preview-${_next++}', topicId), 'language': language});
+
+  @override
+  Future<List<OwnTopicKind>> ownTopicKinds() async => kOwnTopicKinds;
+
+  @override
+  Future<Map<String, dynamic>> ownTopicPoints({
+    required String title,
+    required String kind,
+    required String style,
+    String facts = '',
+    String view = '',
+    String language = 'en',
+  }) async {
+    final styleInfo = kOwnTopicKinds.expand((k) => k.styles).firstWhere((s) => s.id == style);
+    return {
+      'title': title.trim(),
+      'kind': kind,
+      'style': style,
+      'style_note': null,
+      'guide': styleInfo.guide,
+      'points': ['What it looks like', 'Why it happens', 'What helps', 'One thing to try today'],
+      'sensitive': false,
+      'hook_families': ['retention', 'storytelling'],
+      'audience': 'People who follow you',
+      'pain': 'They feel stuck with this',
+      'tool_type': 'checklist',
+      'keyword_suggestion': 'START',
+      'facts': facts.trim(),
+      'view': view.trim(),
+      'language': language,
+    };
+  }
+
+  @override
+  Future<GrowthScript> createOwnTopicScript({
+    required Map<String, dynamic> ownTopic,
+    required String language,
+    String? hookFamily,
+    String? personalLine,
+    int lengthSeconds = 40,
+  }) async {
+    final base = previewScriptJson('preview-${_next++}', 'MINE-000');
+    return _save({
+      ...base,
+      'language': language,
+      'script': {...base['script'] as Map, 'own_topic': ownTopic},
+    });
+  }
 
   @override
   Future<List<GrowthScript>> scripts() async => _scripts.values.toList().reversed.toList();

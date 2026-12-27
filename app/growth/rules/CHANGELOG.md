@@ -1,5 +1,22 @@
 # growth-studio — change log
 
+## "Your own topic": own-topic 1.0, script-engine 1.3, script-grader 1.3, guide-engine 3.3 — 27 December 2026
+**Approved by:** the owner (Fabeminds): "a separate option to choose or mention any topic, say gaslighting or even
+politics… same structure, same format, the 4 points and edit option", "any general topic in the same structured
+way… psychology… humour… then the PDF also needs to be structured", and "build it" on the table of styles below.
+**Changed:** beside Today's 5, a counsellor types any topic and chooses Psychology (insight, practical tips, story,
+myth-busting, light and funny, for someone you care about) or General / trending (the psychology behind it, quick
+tips or a list, news explained, my take, funny and relatable, trend reaction, story time) (`data/own-topic.json`).
+The AI suggests a title and 4 points (`own-topic` skill, free; the AI safety gate counts it); the counsellor edits
+and confirms them; the script (1 credit) and the free guide are built on them as for a bank topic. Funny and
+relatable, trend reaction and story time come without a free guide ("Make a guide anyway" stays possible).
+**Rules:** news facts come only from what the counsellor pastes (the AI doesn't know today's news; no names, numbers
+or quotes beyond them); on politics, religion or a controversy the AI never takes a side, and a view is only the
+counsellor's own ("Your view"); no diagnosing anyone, public figures included; humour never mocks a person, group or
+condition and is switched off for sensitive topics (found by the AI and by plain code: suicide, self-harm, abuse,
+violence, death, grief, eating disorders), which need a second confirmation, gentle hooks and the crisis line. The
+identifier cleaner refuses client details in everything typed; every script and guide passes the Ethics Guard.
+
 ## guide-engine 3.2, guide-grader 3.1, guides in every script language — 27 December 2026
 **Approved by:** the owner (Fabeminds): "I made 2 scripts in Marathi and they came out well, but the PDF is in English
 only… fix it for other languages too", and "the PDF in the same language as the script, or the option to select
