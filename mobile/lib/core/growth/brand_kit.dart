@@ -596,7 +596,7 @@ class PreviewGrowthRepository implements GrowthRepository {
     String? hookFamily,
     String? personalLine,
     int lengthSeconds = 40,
-  }) async => _save(previewScriptJson('preview-${_next++}', topicId));
+  }) async => _save({...previewScriptJson('preview-${_next++}', topicId), 'language': language});
 
   @override
   Future<List<GrowthScript>> scripts() async => _scripts.values.toList().reversed.toList();
@@ -724,6 +724,7 @@ class PreviewGrowthRepository implements GrowthRepository {
       'script': old.script,
       'own': old.own,
       'keyword': old.keyword,
+      'language': old.language,
     });
   }
 

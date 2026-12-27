@@ -13,4 +13,4 @@ SIL Open Font License 1.1, downloaded from Google Fonts (the Nunito files are th
 | `NotoSans{Tamil,Telugu,Kannada,Malayalam,Gujarati,Gurmukhi,Bengali,Oriya,Arabic}-{Regular,Bold}.ttf` | Noto (Google; Debian `fonts-noto-core` 20201225) | Reel captions in those languages (Urdu and Arabic use Noto Sans Arabic) |
 
 The regional fonts (added 25 December 2026 for the 16 script languages) are used by reel captions (libass reads this
-folder). Free guides in those languages are not switched on yet (see `LANGUAGES` in `app/growth/guide_render.py`).
+folder) and by free guides in those languages (27 December 2026; `_SCRIPT_FONTS` in `app/growth/guide_render.py`).

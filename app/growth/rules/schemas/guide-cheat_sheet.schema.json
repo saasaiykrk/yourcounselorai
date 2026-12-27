@@ -216,6 +216,10 @@
      }
     }
    }
+  },
+  "meaning_en": {
+   "type": "string",
+   "description": "For languages other than en, hi and hinglish: the plain English meaning of every part of the guide, in order (checked by the Ethics Guard). Not printed."
   }
  }
 }

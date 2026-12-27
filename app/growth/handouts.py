@@ -78,11 +78,29 @@ def _norm(title) -> str:
     return str(title or "").strip().rstrip(".").strip().lower()
 
 
-def extra_problems(g: dict, script: dict, same_language: bool = True) -> list[str]:
+def meaning_problem(g: dict, language: str | None) -> list[str]:
+    """A guide in a language beyond en/hi/hinglish carries the English meaning of everything it says, which the Ethics
+    Guard reads too (its phrase lists don't read Marathi, Tamil or Arabic), as scripts do (owner, 27 Dec 2026)."""
+    from . import languages
+    if not languages.is_extra(language):
+        return []
+    words = len(" ".join(v for k, v in guard_fields_text(g).items() if k != "meaning_en").split())
+    if len(str(g.get("meaning_en") or "").split()) < max(30, words // 3):
+        return ["Add meaning_en: the plain English meaning of every part of the guide, in order (it is checked for "
+                "safety). Say exactly what the guide says, nothing softened or left out."]
+    return []
+
+
+def guard_fields_text(g: dict) -> dict:
+    return {k: "\n".join(_texts(v)) for k, v in g.items() if not k.startswith("_")
+            and k not in ("keyword", "format", "take_confirmed", "cta_edited", "cta_draft", "cta_body")}
+
+
+def extra_problems(g: dict, script: dict, same_language: bool = True, language: str | None = None) -> list[str]:
     """The guide continues the reel: the same keyword and the same 4 point titles, in order (P1-06). A guide in
     another language than its script carries the same 4 points translated, so only their number is checked. The
     counsellor's own script has no points: the guide finds 4 in its words."""
-    out = []
+    out = meaning_problem(g, language)
     if not script.get("points"):
         from .topics import POINT_MAX
         got = [str((p or {}).get("title") or "").strip() for p in g.get("points") or []]

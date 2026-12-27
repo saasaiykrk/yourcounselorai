@@ -4,7 +4,9 @@ The languages Growth Studio writes scripts in (owner, 25 December 2026: "at leas
 English, Hindi and Hinglish are the core languages: topic banks, Ethics Guard phrase lists, crisis wording, free guides
 and key-word captions all cover them. The other languages are written by the same script engine; each such script also
 carries an English meaning (`meaning_en`) that the Ethics Guard checks too, because its phrase lists don't read
-Tamil, Arabic and the rest. Crisis lines and guides stay in English for these until the owner approves translations.
+Tamil, Arabic and the rest. Free guides follow the script's language too (27 December 2026; English can always be
+chosen), with the same `meaning_en`. Crisis lines stay in the register's English wording for these until the owner
+approves translations.
 
 One place for the list: brand choices, script requests, reel captions and the app all read it.
 """

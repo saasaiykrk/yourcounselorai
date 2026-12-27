@@ -1,6 +1,6 @@
 ---
 skill: guide-engine
-version: 3.1.0
+version: 3.2.0
 status: owner-approved (Fabeminds), 13 December 2026; counsellors approve every piece of their content
 ---
 
@@ -65,6 +65,14 @@ The counsellor pasted their own words, so there is no topic from the bank and th
   on WhatsApp. `hi`: natural Hindi in Devanagari (aap form), common English words like "stress", "office" allowed.
 - Write natively in the language, never as a translation. Use Indian everyday examples (offices, exams, joint
   families, commutes) that fit the audience; the counsellor's `city` may appear in examples.
+- **Other languages** (owner, 27 December 2026: a Marathi script gets a Marathi guide): Marathi, Gujarati, Bengali,
+  Tamil, Telugu, Kannada, Malayalam, Punjabi, Urdu, Odia, German, French and Arabic are written in that language, in
+  its own script (Tamil in Tamil letters, Urdu and Arabic in Arabic letters), the way an educated person from there
+  talks every day, not formal or bookish. Common English words people really use there (stress, office, phone) may
+  stay English. The examples fit that audience.
+- **meaning_en** (required for every language except en, hi and hinglish): the plain English meaning of every part of
+  the guide, in order. It must say exactly what the guide says, nothing softened or left out: it is how the Ethics
+  Guard checks the guide. It is never printed.
 - The keyword stays in English capitals.
 
 ## Rules
