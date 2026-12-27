@@ -256,10 +256,12 @@ def _demo_of(cid) -> dict | None:
         return None
 
 
-def _demo_access(user: dict, *, running: bool, unpaid: bool = False) -> dict:
-    """A verified clinician as before; otherwise a registered one (consent given) with a webinar demo. A demo never
+def _demo_access(user: dict, need: str) -> dict:
+    """A verified clinician as before; otherwise a registered one (consent given) who had a webinar demo. A demo never
     gives a level (CLAUDE.md rule 7) and never opens the clinical assistant or AI-Guided reports, which keep
-    verified_clinician. running: the demo must not have ended; unpaid: and no plan bought during it."""
+    verified_clinician. Owner, 27 Dec 2026: after paying, no waiting for what isn't clinical: Growth Studio and the
+    calendar stay open; the public booking page waits for the registration check (booking_db.public_settings).
+    need: "growth" (demo running, or a plan bought), "booking" (the same), "billing" (anyone who had a demo)."""
     try:
         return verified_clinician(user)
     except HTTPException as refused:
@@ -269,25 +271,28 @@ def _demo_access(user: dict, *, running: bool, unpaid: bool = False) -> dict:
         if not c or not c["consent_version"] or c["verification_status"] not in ("pending", "verified"):
             raise refused
         d = _demo_of(user["id"])
-        if not d or (running and not d["active"]) or (unpaid and d["paid_at"] is not None):
+        if not d:
             raise refused
-        return {**c, "level": None, "demo": True}
+        page = bool(d["active"]) and d["paid_at"] is None           # the demo booking page is live
+        if need in ("growth", "booking") and not (d["active"] or (BILLING.enabled() and BILLING.has_plan(c["id"]))):
+            raise refused
+        return {**c, "level": None, "demo": True, "demo_page": page}
 
 
 def growth_clinician(user: dict = Depends(current_user)) -> dict:
-    """Growth Studio and AI Reel Studio: verified, or during a webinar demo."""
-    return _demo_access(user, running=True)
+    """Growth Studio and AI Reel Studio: verified, during a webinar demo, or after buying a plan."""
+    return _demo_access(user, "growth")
 
 
 def booking_clinician(user: dict = Depends(current_user)) -> dict:
-    """The calendar and booking page: verified, or during a webinar demo before a plan is bought (after that the real
-    page goes live with verification, as usual)."""
-    return _demo_access(user, running=True, unpaid=True)
+    """The calendar: verified, during a webinar demo, or after buying a plan. Before verification only the demo page
+    is public; a page of one's own goes live once the registration is checked."""
+    return _demo_access(user, "booking")
 
 
 def billing_clinician(user: dict = Depends(current_user)) -> dict:
     """Plans and credits: verified, or anyone who had a webinar demo (so they can choose a plan when it ends)."""
-    return _demo_access(user, running=False)
+    return _demo_access(user, "billing")
 
 
 def admin(user: dict = Depends(current_user)) -> dict:
@@ -478,8 +483,7 @@ def me(user: dict = Depends(current_user)):
     # What the clinician's plan unlocks (library, pdf, booking, appointments, guided_own_key, guided_included).
     # A webinar demo (app/demo.py): its booking page and calendar while it runs, and whether it has ended unpaid.
     d = _demo_of(user["id"])
-    unlocked = sorted(BILLING.features(user["id"])) if row["verification_status"] == "verified" or (
-        d and d["active"]) else []
+    unlocked = sorted(BILLING.features(user["id"])) if row["verification_status"] == "verified" or d else []
     out = {**{k: v for k, v in row.items() if k != "proven_email"}, "features": {**features, "unlocked": unlocked}}
     if d:
         out["demo"] = demo.view(d, BILLING.has_plan(user["id"]))

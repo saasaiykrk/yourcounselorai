@@ -189,15 +189,28 @@ class DemoApiTests(unittest.TestCase):
         # B buys a plan during the demo: account and credits stay, the demo page and its bookings go.
         b_slug = _sql("select slug from booking_settings where clinician_id=%s", b)[0]["slug"]
         self.book(b_slug, datetime.combine(day, time(11, 0), tzinfo=tz), 9)
-        billing_db.admin_grant(b, "learn", self.admin_id, "paid at the webinar", main.BILLING.config()[1], None, 30)
+        billing_db.admin_grant(b, "practice", self.admin_id, "paid at the webinar", main.BILLING.config()[1], None, 30)
         self.assertIsNotNone(self.demo_row(b)["paid_at"])
         self.assertEqual(_sql("select count(*) n from appointments where clinician_id=%s", b)[0]["n"], 0)
         self.assertEqual(_sql("select count(*) n from booking_settings where clinician_id=%s", b)[0]["n"], 0)
         self.assertEqual(self.client.get(f"/v1/public/booking/{b_slug}").status_code, 404)
         self.assertEqual(billing_db.balance(b)["growth"], 4)
-        main.growth_clinician({"id": b})               # Growth Studio until the demo's end
+        # Owner, 27 Dec 2026: no waiting for what isn't clinical. Growth Studio and the calendar stay open; the
+        # clinical assistant and the public booking page wait for verification.
+        main.growth_clinician({"id": b})
+        self.assertFalse(main.booking_clinician({"id": b})["demo_page"])
         with self.assertRaises(main.HTTPException):
-            main.booking_clinician({"id": b})          # the real page goes live with verification, as usual
+            main.verified_clinician({"id": b})
+        cal = self.as_(b).get("/v1/calendar").json()
+        self.assertTrue(cal["page_waits_for_verification"])
+        s_b = {**{k: v for k, v in cal["settings"].items() if k != "photo_version"}, "slug": "meera-" + b[:6],
+               "enabled": True}
+        self.assertEqual(self.as_(b).put("/v1/calendar/settings", json=s_b).status_code, 200)
+        self.assertEqual(self.client.get(f"/v1/public/booking/meera-{b[:6]}").status_code, 404,
+                         "their own page goes live once the registration is checked")
+        _sql("update clinicians set verification_status='verified', level='L2' where id=%s", b)
+        self.assertEqual(self.client.get(f"/v1/public/booking/meera-{b[:6]}").status_code, 200)
+        _sql("update clinicians set verification_status='pending', level=null where id=%s", b)
         me_b = self.as_(b).get("/v1/me").json()["demo"]
         self.assertEqual((me_b["paid"], me_b["ended"]), (True, False))
         codes = {x["code"]: x for x in self.as_(self.admin_id).get("/v1/admin/demos").json()["codes"]}
@@ -216,6 +229,12 @@ class DemoApiTests(unittest.TestCase):
         self.assertEqual(self.as_(a).get("/v1/billing/me").status_code, 200)
         self.assertEqual(self.client.get(f"/v1/public/booking/{slug}").status_code, 404)
         self.assertEqual(billing_db.balance(a)["growth"], 0)
+
+        # B's demo hours end too: having paid, Growth Studio and the calendar stay open.
+        _sql("update demo_redemptions set ends_at = now() - interval '1 minute' where clinician_id=%s", b)
+        main.growth_clinician({"id": b})
+        main.booking_clinician({"id": b})
+        self.assertFalse(self.as_(b).get("/v1/me").json()["demo"]["ended"])
 
         # A week later the demo content goes; the account never does.
         _sql("update demo_redemptions set ends_at = now() - interval '8 days' where clinician_id=%s", a)

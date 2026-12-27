@@ -406,6 +406,8 @@ def install(app: FastAPI, svc: BookingService, verified_clinician, features=None
             settings = {**booking.DEFAULT_SETTINGS, "slug": _slugify(name), "display_name": name}
         tz = settings["timezone"]
         return {"configured": bool(s), "settings": settings,
+                # Paid before verification (app/demo.py): the calendar works; the public page goes live once checked.
+                "page_waits_for_verification": bool(c.get("demo") and not c.get("demo_page")),
                 "booking_url": f"{svc.base_url(request)}/{settings['slug']}" if s else None,
                 "windows": [{"weekday": w, "start": f"{a:%H:%M}", "end": f"{b:%H:%M}"} for w, a, b in svc.store.windows(c["id"])],
                 "time_off": [{"id": t["id"], "starts_at": _iso(t["starts_at"]), "ends_at": _iso(t["ends_at"]),

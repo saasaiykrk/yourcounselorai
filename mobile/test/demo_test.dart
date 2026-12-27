@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:your_counselor/core/api/api_models.dart';
+import 'package:your_counselor/core/api/billing_models.dart';
 import 'package:your_counselor/core/auth/auth_service.dart';
 import 'package:your_counselor/core/providers.dart';
 import 'package:your_counselor/features/demo/demo_widgets.dart';
@@ -20,13 +21,32 @@ Me _me({String status = 'pending', bool growth = true, Map<String, dynamic>? dem
 final _later = DateTime.now().add(const Duration(hours: 5)).toUtc().toIso8601String();
 final _running = {'active': true, 'ends_at': _later, 'ended': false, 'paid': false, 'booking_slug': 'demo-abc123'};
 const _ended = {'active': false, 'ends_at': '2026-12-26T10:00:00+00:00', 'ended': true, 'paid': false};
+const _paid = {'active': false, 'ends_at': '2026-12-26T10:00:00+00:00', 'ended': false, 'paid': true};
 
 Future<void> _pumpShell(WidgetTester tester, Me me) async {
   final auth = DevAuthService('dev-L2');
   await auth.verifyCode('a@b.c', '123456');
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [authServiceProvider.overrideWithValue(auth), meProvider.overrideWith((_) async => me)],
+      overrides: [
+        authServiceProvider.overrideWithValue(auth),
+        meProvider.overrideWith((_) async => me),
+        billingPlansProvider.overrideWith(
+          (_) async => BillingPlans.fromJson({
+            'enabled': true,
+            'currency': 'INR',
+            'plans': [
+              {
+                'id': 'learn',
+                'kind': 'tier',
+                'name': 'Learn',
+                'price_month': 59900,
+                'periods': ['month', 'year'],
+              },
+            ],
+          }),
+        ),
+      ],
       child: YourCounselorApp(router: buildRouter(initialLocation: '/account')),
     ),
   );
@@ -51,7 +71,8 @@ void main() {
     expect(routeForProfile(_me(status: 'verified', growth: false)), '/consult');
     expect(routeForProfile(_me(demo: _running)), '/growth', reason: 'a demo starts on Growth Studio');
     expect(routeForProfile(_me(demo: _running, growth: false)), '/calendar');
-    expect(routeForProfile(_me(demo: _ended)), '/demo-ended', reason: 'no plan: locked on Choose a plan');
+    expect(routeForProfile(_me(demo: _ended)), '/education', reason: 'no plan: the app stays, on Knowledge');
+    expect(routeForProfile(_me(demo: _paid)), '/growth', reason: 'paid: no waiting for what is not clinical');
     expect(routeForProfile(_me()), '/pending');
     expect(
       routeForProfile(_me(status: 'verified', demo: _ended)),
@@ -80,6 +101,18 @@ void main() {
     expect(_tabLabels(tester), ['Growth', 'Calendar', 'Knowledge', 'Account']);
     expect(find.byKey(const ValueKey('demo-banner')), findsOneWidget);
     expect(find.textContaining('hours left · Choose a plan'), findsOneWidget);
+  });
+
+  testWidgets('after a demo ends without a plan: Knowledge and Account stay, and Learn is offered', (tester) async {
+    await _pumpShell(tester, _me(demo: _ended));
+    expect(_tabLabels(tester), ['Knowledge', 'Account']);
+    expect(find.text('Demo ended · Learn ₹599/month · Choose a plan'), findsOneWidget);
+  });
+
+  testWidgets('paid before verification: Growth and Calendar open, no Consult or History, no banner', (tester) async {
+    await _pumpShell(tester, _me(demo: _paid));
+    expect(_tabLabels(tester), ['Growth', 'Calendar', 'Knowledge', 'Account']);
+    expect(find.byKey(const ValueKey('demo-banner')), findsNothing);
   });
 
   testWidgets('the code dialog returns the code typed', (tester) async {

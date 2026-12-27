@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_models.dart';
+import '../../core/api/billing_models.dart';
 import '../../core/providers.dart';
-import '../../core/widgets/layout.dart';
 import '../../core/widgets/surfaces.dart';
 
 /// Webinar demos (owner, 27 Dec 2026): a new account types the code it was given at a webinar and gets Growth Studio
@@ -70,7 +70,13 @@ String demoTimeLeft(DateTime ends, DateTime now) {
   return 'Demo: $h hour${h == 1 ? '' : 's'} left';
 }
 
-class DemoBanner extends StatelessWidget {
+/// Owner, 27 Dec 2026: after a demo ends without a plan the app stays open (Knowledge and Account) and offers Learn.
+String demoEndedText(PlanOffer? learn, String currency) => learn == null || learn.priceMonth <= 0
+    ? 'Your demo has ended · Choose a plan'
+    : 'Demo ended · ${learn.name} ${formatMoney(learn.priceMonth, currency)}/month · Choose a plan';
+
+/// Above the tabs: "Demo: N hours left · Choose a plan" while a demo runs; after it ends without a plan, Learn's price.
+class DemoBanner extends ConsumerWidget {
   const DemoBanner({super.key, required this.me, this.now});
 
   final Me me;
@@ -79,25 +85,41 @@ class DemoBanner extends StatelessWidget {
   final DateTime? now;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ends = me.demoEndsAt;
-    if (!me.demoActive || ends == null) return const SizedBox.shrink();
+    final String text;
+    if (me.demoActive && ends != null) {
+      text = '${demoTimeLeft(ends, now ?? DateTime.now())} · Choose a plan';
+    } else if (me.demoEnded) {
+      final plans = ref.watch(billingPlansProvider).value;
+      final learn = plans?.plans.where((p) => p.id == 'learn' && p.periods.contains('month')).firstOrNull;
+      text = demoEndedText(learn, plans?.currency ?? 'INR');
+    } else {
+      return const SizedBox.shrink();
+    }
     return Material(
       color: Tone.check.background,
       child: SafeArea(
         bottom: false,
         child: InkWell(
           key: const ValueKey('demo-banner'),
-          onTap: () => context.push('/pricing'),
+          onTap: () async {
+            await context.push('/pricing');
+            ref.invalidate(meProvider); // a plan bought there opens Growth Studio and the calendar
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               children: [
-                Icon(Icons.timer_outlined, size: 18, color: Tone.check.foreground),
+                Icon(
+                  me.demoActive ? Icons.timer_outlined : Icons.school_outlined,
+                  size: 18,
+                  color: Tone.check.foreground,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '${demoTimeLeft(ends, now ?? DateTime.now())} · Choose a plan',
+                    text,
                     style: TextStyle(color: Tone.check.foreground, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -107,68 +129,6 @@ class DemoBanner extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The demo has ended and no plan was bought: the account is kept and waits here.
-class DemoEndedScreen extends ConsumerStatefulWidget {
-  const DemoEndedScreen({super.key});
-
-  @override
-  ConsumerState<DemoEndedScreen> createState() => _DemoEndedScreenState();
-}
-
-class _DemoEndedScreenState extends ConsumerState<DemoEndedScreen> {
-  bool _busy = false;
-
-  Future<void> _plans() async {
-    await context.push('/pricing');
-    if (mounted) await _check();
-  }
-
-  /// After a plan is bought: verified accounts go to their home tab; others wait for verification, as usual.
-  Future<void> _check() async {
-    setState(() => _busy = true);
-    try {
-      ref.invalidate(meProvider);
-      final me = await ref.read(meProvider.future);
-      if (!mounted || me.demoEnded) return;
-      context.go(me.isVerified ? (me.growth ? '/growth' : '/consult') : '/pending');
-    } catch (_) {
-      // Offline: stay here; the buttons still work.
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _signOut() async {
-    await ref.read(authServiceProvider).signOut();
-    if (mounted) context.go('/welcome');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return StatusPage(
-      icon: Icons.timer_off_outlined,
-      tone: Tone.brand,
-      title: 'Your demo has ended',
-      message: 'Choose a plan to keep using YourCounselor. Your account is kept, so you can come back any time.',
-      actions: [
-        FilledButton(
-          key: const ValueKey('demo-choose-plan'),
-          onPressed: _busy ? null : _plans,
-          child: const Text('Choose a plan'),
-        ),
-        OutlinedButton(onPressed: _busy ? null : _check, child: const Text('Check again')),
-        TextButton(onPressed: _signOut, child: const Text('Sign out')),
-      ],
-      children: const [
-        NoticeBanner(
-          icon: Icons.info_outline_rounded,
-          text: 'What you made in the demo is kept for 7 days. Your demo booking page has been switched off.',
-        ),
-      ],
     );
   }
 }

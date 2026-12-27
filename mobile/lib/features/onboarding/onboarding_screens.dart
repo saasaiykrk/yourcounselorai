@@ -22,8 +22,9 @@ import '../demo/demo_widgets.dart';
 /// Where a signed-in clinician belongs, from their server-side profile.
 String routeForProfile(Me me) {
   if (me.needsProfile) return '/details';
-  if (me.isVerified || me.demoActive) return homeRouteFor(me);
-  if (me.demoEnded) return '/demo-ended';
+  if (me.isVerified || me.demoOpen) return homeRouteFor(me);
+  // Owner, 27 Dec 2026: a demo that ended without a plan keeps the app, on Knowledge, with Learn offered.
+  if (me.demoEnded) return '/education';
   return '/pending';
 }
 
@@ -777,7 +778,7 @@ class _PendingScreenState extends ConsumerState<PendingScreen> {
       ref.invalidate(meProvider);
       final me = await ref.read(meProvider.future);
       if (!mounted) return;
-      if (me.isVerified || me.demoActive || me.demoEnded) {
+      if (me.isVerified || me.demoAccount) {
         context.go(routeForProfile(me));
       } else {
         ScaffoldMessenger.of(context).showSnackBar(

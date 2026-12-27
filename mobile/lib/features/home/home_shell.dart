@@ -87,7 +87,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   /// "Demo: N hours left · Choose a plan" above the screen while a webinar demo runs.
   Widget _withDemo(Me? me, Widget child) {
-    if (me == null || !me.demoActive || me.isVerified) return child;
+    if (me == null || me.isVerified || !(me.demoActive || me.demoEnded)) return child;
     return Column(
       children: [
         DemoBanner(me: me),
@@ -126,15 +126,19 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     final shell = widget.shell;
     final me = ref.watch(meProvider).value;
-    final demo = me?.demoActive == true && me?.isVerified != true;
-    final growth = me?.growth == true && (me?.verificationStatus == 'verified' || demo);
+    final demo = me?.demoAccount == true;
+    final open = me?.demoOpen == true;
+    final growth = me?.growth == true && (me?.verificationStatus == 'verified' || open);
     // The branches shown, left to right (owner, 27 Dec 2026: Growth first, the most used); the Growth branch stays in
-    // the router either way. A webinar demo (not yet verified) has no Consult or History: those need verification.
+    // the router either way. A webinar demo account (not yet verified) has no Consult or History: those need
+    // verification. When its demo ended without a plan, Knowledge and Account stay, with Learn offered.
+    final hidden = {
+      if (demo) ...{HomeShell.consultBranch, HomeShell.historyBranch},
+      if (demo && !open) HomeShell.calendarBranch,
+    };
     final shown = [
       for (final i in HomeShell.tabOrder)
-        if ((i != HomeShell.growthBranch || growth || shell.currentIndex == i) &&
-            !(demo && (i == HomeShell.consultBranch || i == HomeShell.historyBranch)))
-          i,
+        if ((i != HomeShell.growthBranch || growth || shell.currentIndex == i) && !hidden.contains(i)) i,
     ];
     final selected = shown.indexOf(shell.currentIndex).clamp(0, shown.length - 1);
     void go(int i) => _go(shown[i]);
