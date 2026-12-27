@@ -143,6 +143,15 @@ class _PricingScreenState extends ConsumerState<PricingScreen> {
                   : 'Prices in ₹. Paid in advance; renew any time.',
               style: AppText.caption,
             ),
+            if (p.currency != 'USD') ...[
+              const SizedBox(height: 8),
+              const NoticeBanner(
+                key: ValueKey('indian-cards-note'),
+                icon: Icons.credit_card_rounded,
+                tone: Tone.check,
+                text: indianCardsNote,
+              ),
+            ],
             const SizedBox(height: 12),
             for (final plan in tiers) ...[
               TierCard(

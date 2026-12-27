@@ -101,6 +101,11 @@ class GrowthCreditsCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
               ],
+              if (credits.offers.any((o) => o.currency != 'USD'))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(indianCardsNote, style: AppText.caption),
+                ),
               if (credits.ownKey && !credits.ownKeyReady)
                 FilledButton(
                   key: const ValueKey('growth-add-key'),

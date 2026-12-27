@@ -24,8 +24,8 @@ import 'package:your_counselor/features/consult/consult_controller.dart';
 import 'package:your_counselor/main.dart';
 import 'package:your_counselor/router.dart';
 
-BillingOrder anOrder(String status, {String? reason}) =>
-    BillingOrder(id: 'o1', plan: 'scale', status: status, amount: 1999900, failureReason: reason);
+BillingOrder anOrder(String status, {String? reason, String? refund}) =>
+    BillingOrder(id: 'o1', plan: 'scale', status: status, amount: 1999900, failureReason: reason, refundStatus: refund);
 
 const checkout = CheckoutDetails(
   key: 'rzp_test_x',
@@ -252,6 +252,17 @@ void main() {
       expect(repo.createdPlan, 'scale::year');
     });
 
+    test('a payment refunded at once (a card from outside India) is not shown as done', () async {
+      const why =
+          'Refunded in full: ₹ prices are for Indian cards only. With a card from outside India, use your own mobile '
+          'number to get dollar prices.';
+      final repo = FakeBilling(
+        verifyResult: anOrder('paid', reason: why, refund: 'refunded'),
+      );
+      final out = await flow(repo, FakeGateway(paid)).buy(plan: 'scale', period: 'year');
+      expect(out, isA<PurchaseFailed>().having((f) => f.message, 'message', why));
+    });
+
     test('the checkout saying "success" is not enough: a refused signature is a failure', () async {
       final repo = FakeBilling(
         verifyError: const BillingRefused(code: 'invalid_signature', message: 'This payment could not be verified.'),
@@ -346,10 +357,14 @@ void main() {
 
     testWidgets('plans, prices and what each includes come from the server', (tester) async {
       final repo = FakeBilling(plansValue: plans, statusValue: const BillingStatus(enabled: true));
+      tester.view.physicalSize = const Size(800, 2400); // a tall screen: every plan card is built
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(app(repo, '/pricing'));
       await tester.pumpAndSettle();
       expect(find.text('Scale'), findsOneWidget);
       expect(find.text('Launch offer'), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('indian-cards-note')), findsOneWidget, reason: '₹ prices: Indian cards only');
       expect(find.textContaining('₹19,999'), findsWidgets);
       expect(find.textContaining('₹29,999'), findsOneWidget, reason: 'the old price, struck through');
       expect(find.textContaining('or ₹2,999/month'), findsOneWidget);
@@ -468,6 +483,7 @@ void main() {
       expect(find.textContaining(r'$235.99'), findsWidgets);
       expect(find.textContaining(r'or $35.99/month'), findsOneWidget);
       expect(find.textContaining('Prices in US dollars'), findsOneWidget);
+      expect(find.byKey(const ValueKey('indian-cards-note')), findsNothing);
       expect(find.textContaining('₹'), findsNothing);
     });
 

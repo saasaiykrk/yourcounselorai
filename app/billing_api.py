@@ -730,7 +730,9 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
                              + (f" · {'monthly' if price.period == 'month' else 'yearly'}" if price.period else "")
                              + (f" · {price.report_type}" if price.report_type and price.plan == "per_report" else "")
                              + (f" · {price.credits} credits" if price.plan in ("growth_pack", "reel_pack") else "")
-                             + (f" · {svc.print_items[price.item]}"[:250] if price.item else "")}}
+                             + (f" · {svc.print_items[price.item]}"[:220] if price.item else "")
+                             # On Razorpay's own payment screen (owner, 27 Dec 2026): a foreign card is refunded.
+                             + (" · Indian cards only" if price.currency == "INR" else "")}}
 
     def _finish(order: dict, payment: dict, cfg: dict) -> dict:
         """Apply Razorpay's own record of a payment to our order (shared by verify, poll and webhook)."""
@@ -741,12 +743,16 @@ def install(app: FastAPI, svc: BillingService, current_user, verified_clinician,
             raise HTTPException(400, {"error": "payment_mismatch"})
         st = payment.get("status")
         if st == "captured":
-            done = svc.store.fulfil(order["id"], payment["id"], cfg)
+            # Razorpay's own record says whether the card was issued outside India (owner, 27 Dec 2026).
+            foreign = order["currency"] == "INR" and payment.get("international") is True
+            done = svc.store.fulfil(order["id"], payment["id"], cfg, foreign_card=foreign)
             if done.get("refund_due"):
-                # A second Launch Trial payment (two checkouts were open): nothing granted, refunded in full.
+                # A second Launch Trial payment (two checkouts were open), or a ₹ price paid with a card from outside
+                # India: nothing granted, refunded in full.
                 try:
                     r = svc.razorpay.refund(payment["id"], order["amount"],
-                                            {"order": str(order["id"]), "reason": "once per account"})
+                                            {"order": str(order["id"]),
+                                             "reason": "card from outside India" if foreign else "once per account"})
                     svc.store.note_auto_refund(order["id"], r["id"])
                     if r.get("status") == "processed":
                         svc.store.refund_settled(r["id"], order["amount"], "processed")

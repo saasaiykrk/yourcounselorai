@@ -105,6 +105,9 @@ class PurchaseFlow {
       }
     }
     return switch (order!.status) {
+      // Paid but refunded at once (a card from outside India for a ₹ price, or a second Launch Trial): nothing
+      // was unlocked; the server's reason says why.
+      'paid' when order.refundStatus != null => PurchaseFailed(order.failureReason ?? 'This payment was refunded.'),
       'paid' => PurchaseDone(order),
       'failed' => PurchaseFailed(
         order.failureReason == null ? 'The payment failed.' : 'The payment failed: ${order.failureReason}',
