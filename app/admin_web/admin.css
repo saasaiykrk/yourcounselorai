@@ -488,3 +488,24 @@ button.social-stat { cursor: pointer; } button.social-stat:hover { border-color:
 .ai-limits label { font-size: 14px; margin: 0; }
 .ai-stopped { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
 #aistatus-body > .card { margin-bottom: 14px; }
+
+/* System health and AI status, round 2 (27 Dec 2026) */
+.health-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line-soft); }
+.health-head > span { flex: 1; font-weight: 700; }
+.health-head.green { background: var(--ok-bg); color: var(--ok-fg); }
+.health-head.amber { background: var(--check-bg); color: var(--check-fg); border-color: var(--check-line); }
+.health-head.red { background: var(--crisis-bg); color: var(--crisis-fg); border-color: var(--crisis-line); }
+.admin-alert.amber { background: var(--check-bg); color: var(--check-fg); border-color: var(--check-line); }
+.admin-alert .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.health-earlier { padding: 8px 14px; border-radius: 12px; background: var(--line-soft); color: var(--muted); }
+.health-earlier summary { cursor: pointer; font-weight: 700; }
+.earlier-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
+.ais-bar-wrap { display: grid; gap: 6px; margin-bottom: 14px; }
+.ais-bar-label { display: flex; justify-content: space-between; gap: 10px; }
+.ais-bar { height: 12px; border-radius: 999px; background: var(--line-soft); overflow: hidden; }
+.ais-bar > span { display: block; height: 100%; width: 0; background: var(--royal); }
+.ais-bar > span.green { background: var(--ok-fg); }
+.ais-bar > span.amber { background: #D98A1E; }
+.ais-bar > span.red { background: var(--crisis-fg); }
+.muted.small, p.small { font-size: 13px; }
+.ai-stopped .actions { display: flex; gap: 6px; }

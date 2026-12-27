@@ -1,69 +1,97 @@
 # AI limits, alerts and support tickets
 
-Decided by the owner on 27 December 2026. The code is `app/ai_gate.py` (the rules), `app/ai_gate_api.py` (the API
-and the admin's AI status page), `app/support_api.py` (tickets and the Support portal) and migration 038.
+Decided by the owner on 27 December 2026. The code is `app/ai_gate.py` (the rules), `app/ai_gate_api.py` (the API,
+System health and the AI status page), `app/support_api.py` (tickets and the Support portal) and migrations 038 and 039.
 
 ## Why
 
-When an AI request fails, the counsellor gets their credits back, but the AI provider has already been paid for the
-tokens. If a bug made every request fail (as happened with Marathi scripts on 27 December 2026), or someone misused an
-account, the cost could grow without limit. These limits stop that and tell the admin why.
+When an AI request or a video edit fails, the counsellor gets their credits back, but the AI provider (or our video
+worker) has already been paid. If a bug made every request fail (as happened with Marathi scripts on 27 December
+2026), or someone misused an account, the cost could grow without limit. These limits stop that and show the admin
+why, with the button that fixes it.
 
 Genuine counsellors never come near the limits. A test runs 1,000 counsellors working at once and nobody is stopped.
 The AI key stays on the server; the app never holds it.
+
+## What counsellors see
+
+Every stop shows one message, never "come back tomorrow":
+
+> "We're facing a technical issue on our servers. Our team is already working on it and it will be fixed soon. Your
+> credits are back."
+
+Only three messages differ: one request at a time ("Your last request is still being written…"), too many requests in
+a few minutes ("Please wait a few minutes and try again."), and an account switched off for misuse ("…Write to
+yourcounselor@fabeminds.com and we'll switch it back on.").
 
 ## The limits
 
 All of them can be changed in the web admin: **AI status → Limits**.
 
-| Limit | Default | What happens | What the counsellor sees |
-|---|---|---|---|
-| Failed AI requests for one counsellor in a day (scripts and guides together) | 2 | Their AI writing stops until midnight (India time). A support ticket opens for them automatically, an alert shows in the admin and an email goes to support. | "Something went wrong on our side. We've reported this issue to our team and your credits are back. Please try again tomorrow." |
-| One AI request at a time per account | 1 | A second request waits for the first to finish. A request left unfinished (for example after a server restart) frees its place after 3 minutes. | "Your last request is still being written. Please wait for it to finish." |
-| AI requests per account | 10 in 10 minutes | The request is refused. | "That's a lot of requests in a few minutes. Please wait a few minutes and try again." |
-| AI requests per network (many accounts on one connection) | 30 in 10 minutes | The same. | The same. |
-| Hitting those limits in one day | 3 times | That account's AI is switched off until an admin switches it back on. Alert and email. | "AI on your account has been paused after a very large number of requests. Write to yourcounselor@fabeminds.com and we'll switch it back on." |
-| Pause for everyone | at least 5 different counsellors failing, and at least 50% of all requests failing, within 15 minutes | AI writing (scripts and guides) pauses for everyone for 15 minutes, then restarts by itself. Alert and email. | "AI writing is paused for a short while. Please try again after 2:45 PM (India time)." |
-| Daily spending ceiling on our AI key | ₹2,000 (0 = no ceiling) | AI writing pauses until midnight (India time). Alert and email. | "AI writing is paused for today. Please try again tomorrow." |
+| Limit | Default | What happens | Red card in System health | How it lifts |
+|---|---|---|---|---|
+| Failed AI requests for one counsellor in a day (scripts, guides and Consult together) | 2 | Their AI (scripts, guides, Consult) stops. A support ticket opens for them automatically (High), an alert shows and support is emailed. | "Name: AI (scripts, guides and Consult) stopped", with how long they've waited | Resolve their ticket in the Support portal, or press **Switch back on**. Either one lifts it at once and emails them "the issue is fixed". |
+| Failed videos for one counsellor in a day | 2 | Their video edits stop (their writing still works). Automatic ticket, alert, email. | "Name: AI video edits stopped" | The same. |
+| Stopped for more than 4 hours | 4 hours | The ticket turns **Urgent** and support gets a reminder email (once). | The card shows the waiting time | As above. |
+| One AI request at a time per account | 1 for writing, 1 for Consult | A second request waits for the first. One left unfinished (server restart) frees its place after 3 minutes. | none | by itself |
+| AI requests per account (scripts and guides) | 10 in 10 minutes | The request is refused. Consult isn't counted: a guided consultation is many quick answers, and Consult has its own daily limit. | none | after a few minutes |
+| AI requests per network (many accounts on one connection) | 30 in 10 minutes | The same. | none | after a few minutes |
+| Hitting those limits in one day | 3 times | That account's AI (and videos) are switched off. Alert and email. | "Name: All AI stopped" | **Switch back on** only |
+| Pause for everyone: AI | 5 different counsellors failing, and 50% of all requests failing, within 15 minutes | Scripts, guides and Consult pause for everyone. Alert and email. | "AI (scripts, guides and Consult) paused for everyone" | **Resume now** (press Test now first). It does not restart by itself. |
+| Pause for everyone: videos | 3 different counsellors' videos failing, and 50% failing, within 15 minutes | Video edits pause for everyone. | "AI video edits paused for everyone" | **Resume now** |
+| Daily AI spending ceiling on our key | ₹2,000 (0 = none) | Scripts, guides and Consult pause for counsellors without their own key. Amber card at 80%. | "Daily AI spending ceiling reached" | **Allow for today**, or raise the ceiling. Resets at midnight (India time). |
+| Daily video minutes for everyone | 300 minutes (0 = none) | New video edits wait. Amber card at 80%. | "Daily video minutes reached" | **Allow for today**, or raise the limit. Resets at midnight (India time). |
+| Alert emails | 5 an hour | More alerts still show in the admin; the next email lists them in one summary. | none | |
+| Blocked sign-up and booking requests (bots) | red at 100 a day, amber at 20 | Counted only; the per-network limits on sign-up and booking already refuse them. | "Many blocked sign-up or booking requests today" | nothing to do unless genuine people write to support |
+
+Server limits, set by the deploy (shown read-only in AI status): at most **10 copies of the server**
+(`deploy.yml --max-instances 10`) and at most **3 videos edited at the same time** (`REEL_MAX_WORKERS`; a new
+worker doesn't start while 3 are busy, and a running worker takes the next video). Live load and the bill are in
+Google Cloud: set **Billing → Budgets & alerts** on both projects.
 
 Notes:
 - Counsellors' credits are always given back when a request fails or is stopped.
 - Requests refused for a normal reason (no credits, client details in the text) are not failures.
 - Counsellors' own keys (BYOK) cost us nothing: their failures never stop anyone and the spending ceiling doesn't apply
   to them.
-- Spend is an estimate from token counts (`app/growth/usage.py`), the same figure as Growth Studio → usage.
+- Spend is an estimate from token counts (`app/growth/usage.py`): Growth Studio and Consult together.
+- Video minutes and video failures are read from the video jobs themselves (`reel_jobs`).
 
-## Switches (AI status)
+## System health (top of every admin tab)
 
-- **AI scripts, Free guides, AI video edits, Consult**: each can be switched off for everyone and back on. Counsellors
-  see "… is switched off for a short while. Please try again later."
-- **Test now**: sends one tiny real request to the AI service and shows "Working" or the exact error. It runs only
-  when pressed (a fraction of a rupee). Video edits run on the video worker, so their card points to Growth → Activity.
-- **Resume now**: lifts a pause for everyone (failures or spending) at once.
-- **Switch back on**: for a stopped account. Its earlier failures are cleared, so it starts fresh.
+- Green **All working** when nothing needs you.
+- A **red card** for everything stopped: what, why, since when (and how long), and the fix button: **Resume now**,
+  **Allow for today**, **Change the ceiling**, **Switch back on**, **Open ticket**, **Switch on**.
+- An **amber card** at 80% of the spending ceiling or the video minutes.
+- **Earlier today** (grey): the day's alerts, each with Dismiss.
 
-## Alerts
+## AI status (the control panel)
 
-Red alerts sit at the top of every admin tab until dismissed. Each one says what stopped, why, since when and when it
-restarts, for example:
-- "AI writing paused for everyone: 12 of 15 AI requests failed in 15 minutes, from 6 counsellors … restarts at 2:45 PM"
-- "Daily AI spending ceiling reached: … paused until midnight"
-- "A counsellor's AI stopped for today: 2 AI scripts requests failed …"
-
-Every alert is also emailed to yourcounselor@fabeminds.com.
+- **Today**: the AI spend bar and the video minutes bar (amber at 80%, red at 100%), and blocked sign-ups and bookings.
+- **AI scripts, Free guides, AI video edits, Consult**: state, today's numbers, **Test now** (one tiny real request,
+  only when pressed), **Resume now** when paused, and **Switch off for everyone / Switch on**.
+- **Stopped accounts**: who, what, how long they've waited, **Open ticket** and **Switch back on**.
+- **Limits** and **Server limits**.
 
 ## AI has stopped: what do I check?
 
-1. Open the web admin. Read the red alert at the top: it says which limit stopped what.
+1. Open the web admin. Read the red card at the top: it says which limit stopped what, and has the fix button.
 2. Open **AI status**. Press **Test now** on the feature.
    - "Not working: …": the AI service itself has a problem (key, balance, the provider is down). Check AI Model (the key)
-     and the provider's status page. Writing pauses for everyone come back by themselves after 15 minutes.
+     and the provider's status page. When Test now works again, press **Resume now**.
    - "Working": the AI is fine; the failures came from our side (for example saving the result). Look at the error code
-     in the alert or the ticket, and at the server logs.
-3. Spending ceiling reached: raise it in Limits, or wait until midnight, or press Resume now.
-4. One counsellor stopped: open their automatic ticket in the Support portal, fix the cause, then press
-   **Switch back on** in AI status → Stopped accounts.
+     in the card or the ticket, and at the server logs. Fix, then **Resume now**.
+3. Spending ceiling or video minutes reached: press **Allow for today** or raise the limit.
+4. One counsellor stopped: open their automatic ticket (**Open ticket**), fix the cause, then **Resolve** it in the
+   Support portal. They're switched back on and emailed at once.
 5. Nothing in AI status explains it: check the feature switches and Growth Studio's own switch (Clinicians tab).
+
+## The scheduler (optional)
+
+`POST /v1/internal/ai-gate/sweep` with the `X-Cron-Token` header (the same token as the social scheduler) checks video
+failures, sends reminders and held-back emails, and deletes AI counts older than 90 days. The admin pages and every
+request do the same at most once a minute, so it is only needed when nobody is using the app. Suggested: every 15
+minutes.
 
 ## Support tickets and the Support portal
 
@@ -80,10 +108,13 @@ Every alert is also emailed to yourcounselor@fabeminds.com.
   - one-tap Email, Call and WhatsApp with the counsellor's own details;
   - **Team** (admins only): add support staff by email (they need a YourCounselor account first). Staff can sign in
     to `/support` only, never to the admin.
-- Automatic tickets (from a counsellor being stopped) are marked Automatic and High priority.
+- Automatic tickets (from a counsellor being stopped) are marked Automatic and High priority, and turn Urgent after 4
+  hours. Resolving one switches the counsellor back on and emails them "the issue is fixed".
+- "Open ticket" in the web admin opens `/support?ticket=…` straight on that ticket.
 
-## Where things are stored (migration 038)
+## Where things are stored (migrations 038 and 039)
 
 `ai_gate_settings` (limits and switches), `ai_attempts` (counts, times and short error codes only; the network is a
 hash, never the address), `ai_inflight`, `ai_blocks`, `ai_pauses`, `admin_alerts`, `support_tickets`,
-`support_ticket_events`, `support_staff`. Deleting an account deletes its tickets and AI counts.
+`support_ticket_events`, `support_staff`, `public_blocks` (blocked sign-ups and bookings per day, no addresses). AI
+counts older than 90 days are deleted. Deleting an account deletes its tickets and AI counts.

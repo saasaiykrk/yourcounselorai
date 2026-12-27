@@ -41,6 +41,15 @@ class Support:
 
     def __init__(self, store, mailer=None):
         self.store, self.mailer = store, mailer
+        self.on_resolved = lambda ticket, actor: None     # the AI safety gate lifts the stop behind the ticket
+
+    def send_to(self, to: str, subject: str, body: str) -> None:
+        if self.mailer is None or not to:
+            return
+        try:
+            self.mailer.send(to, subject, body)
+        except Exception as e:     # noqa: BLE001 - an email failure never fails the request
+            LOG.warning("email not sent: %s", type(e).__name__)
 
     def mail(self, subject: str, body: str) -> None:
         if self.mailer is None:
@@ -62,10 +71,44 @@ class Support:
         self.mail(f"YourCounselor {what}: {t.get('screen') or 'app'}", ticket_text(t))
         return t
 
-    def auto(self, cid: str, screen: str, error: str) -> None:
-        """The AI safety gate stopped a counsellor after repeated failures: a ticket they didn't have to write."""
-        self.open(cid, "auto", {"screen": screen, "error_code": (error or "failed")[:60],
-                                "error_message": "Repeated failures: AI paused on this account until tomorrow."})
+    def auto(self, cid: str, screen: str, error: str) -> str:
+        """The AI safety gate stopped a counsellor after repeated failures: a ticket they didn't have to write.
+        Resolving it switches them back on."""
+        return self.open(cid, "auto", {"screen": screen, "error_code": (error or "failed")[:60],
+                                       "error_message": "Repeated failures: paused on this account until this "
+                                                        "ticket is resolved."})["id"]
+
+    def resolved(self, t: dict, actor: dict | None) -> None:
+        """After a ticket is resolved (Support portal or AI status)."""
+        try:
+            self.on_resolved(t, actor)
+        except Exception:      # noqa: BLE001 - the ticket stays resolved; the admin still has Switch back on
+            LOG.exception("couldn't lift the stop behind a resolved ticket")
+
+    def resolve(self, tid: str, actor: dict | None, note: str) -> None:
+        """Resolve a ticket from elsewhere (an admin switched the counsellor back on in AI status)."""
+        t = self.store.get(tid)
+        if t is None or t["status"] == "resolved":
+            return
+        self.store.update(tid, status="resolved")
+        self.store.event(tid, (actor or {}).get("id"), (actor or {}).get("email"), "status", f"Resolved: {note}")
+        self.notify_fixed(t)
+
+    def escalate(self, tid: str) -> None:
+        """A stopped counsellor has waited too long: the ticket turns Urgent."""
+        t = self.store.get(tid)
+        if t and t["status"] != "resolved" and t["priority"] != "urgent":
+            self.store.update(tid, priority="urgent")
+            self.store.event(tid, None, None, "priority", "Urgent (waiting too long)")
+
+    def notify_fixed(self, t: dict) -> None:
+        """Tell the counsellor their automatic stop is over."""
+        if t.get("source") != "auto":
+            return
+        hello = f"Hello {t['name']}," if t.get("name") else "Hello,"
+        self.send_to(t.get("email"), "YourCounselor: the issue is fixed",
+                     f"{hello}\n\nThe technical issue you ran into in {t.get('screen') or 'YourCounselor'} is fixed. "
+                     f"You can use it again now.\n\nThank you for your patience,\nThe YourCounselor team")
 
 
 def install(app, support: Support, *, current_user, is_admin, clean_note=None):
@@ -164,6 +207,8 @@ def install(app, support: Support, *, current_user, is_admin, clean_note=None):
         if body.status and body.status != t["status"]:
             store.update(t["id"], status=body.status)
             store.event(t["id"], a["id"], a["email"], "status", STATUSES[body.status])
+            if body.status == "resolved":
+                support.resolved(t, a)
         if body.priority and body.priority != t["priority"]:
             store.update(t["id"], priority=body.priority)
             store.event(t["id"], a["id"], a["email"], "priority", PRIORITIES[body.priority])

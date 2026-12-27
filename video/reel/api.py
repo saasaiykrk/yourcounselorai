@@ -104,10 +104,14 @@ def _in_progress(job: dict) -> bool:
     return job["status"] in ACTIVE
 
 
-def install(app, jobs, storage, verified_clinician, billing=None, wake=None, admins_only: bool = False):
+def install(app, jobs, storage, verified_clinician, billing=None, wake=None, admins_only: bool = False, gate=None,
+            max_workers: int = 3):
     """`billing`: app.billing_api's service (reel_status / reel_authorize / reel_settle); None = free (tests).
     `wake()`: start the worker (wake.py) when a reel is queued. `admins_only`: a live test before opening it to
-    everyone (others get 404, so the app hides AI Reel Studio)."""
+    everyone (others get 404, so the app hides AI Reel Studio). `gate(c, seconds)`: the AI safety gate
+    (app/ai_gate_api.video_check: switch, pauses, video minutes, a counsellor stopped after failures), raises the
+    HTTP error before any credit is held. `max_workers`: no new worker starts while this many videos are being
+    edited; a running worker takes the next one (a cap on what a flood of videos can cost)."""
     from fastapi import Depends, HTTPException
     from pydantic import BaseModel, Field
 
@@ -219,12 +223,14 @@ def install(app, jobs, storage, verified_clinician, billing=None, wake=None, adm
         if storage.size(job["source_key"]) > (MAX_LONG_UPLOAD_BYTES if long else MAX_UPLOAD_BYTES):
             raise HTTPException(413, "This video file is too large.")
         credits = video_credits((job.get("options") or {}).get("seconds") or 60)
+        if gate:
+            gate(c, float((job.get("options") or {}).get("seconds") or 60))
         if billing and not c.get("is_admin"):     # 402 with what is on sale when there aren't enough credits
             funding = billing.reel_authorize(c, str(job_id), credits)
         else:
             funding = "free"
         jobs.queue(job_id, c["id"], {"funding": funding, "credits": credits})
-        if wake:
+        if wake and jobs.running() < max_workers:
             wake()
         return _view(jobs.get(job_id, c["id"]))
 

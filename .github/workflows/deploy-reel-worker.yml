@@ -94,6 +94,6 @@ jobs:
       - name: Switch the API on
         run: |
           gcloud run services update "$SERVICE" --region "$REGION" --project "$PROJECT" --quiet \
-            --update-env-vars "REELS_ENABLED=1,REEL_BUCKET=$BUCKET,REEL_WORKER_JOB=projects/$PROJECT/locations/$REGION/jobs/$JOB,REELS_ADMINS_ONLY=${{ inputs.admins_only && '1' || '0' }}"
+            --update-env-vars "REEL_MAX_WORKERS=3,REELS_ENABLED=1,REEL_BUCKET=$BUCKET,REEL_WORKER_JOB=projects/$PROJECT/locations/$REGION/jobs/$JOB,REELS_ADMINS_ONLY=${{ inputs.admins_only && '1' || '0' }}"
           gcloud run services update-traffic "$SERVICE" --region "$REGION" --project "$PROJECT" --to-latest --quiet
           curl -fsS https://app.yourcounselor.in/health > /dev/null && echo "API healthy"

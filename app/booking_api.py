@@ -152,6 +152,7 @@ class BookingService:
         self.sealer = booking.Sealer.from_secret(cfg.booking_encryption_key)
         self.mailer = mailer if mailer is not None else notify.Mailer.from_config(cfg)
         self.limit = _RateLimit(8, 600)
+        self.on_blocked = lambda group: None     # counted for the admin's System health (app/ai_gate_api.py)
         # Google Calendar + Meet: offered when the OAuth client is configured and tokens can be sealed.
         cid_, secret_ = getattr(cfg, "google_oauth_client_id", ""), getattr(cfg, "google_oauth_client_secret", "")
         self.google = GoogleCalendar(cid_, secret_) if cid_ and secret_ else None
@@ -755,6 +756,7 @@ border-radius:16px;padding:28px}}h1{{color:#3F0079;font-size:22px;margin:0 0 10p
         s = public_settings(slug)
         ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
         if not svc.limit.allow(ip):
+            svc.on_blocked("booking")
             raise HTTPException(429, {"error": "too_many", "message": "Too many attempts. Please try again in a few minutes."})
         if body.website:
             raise HTTPException(422, {"error": "invalid", "message": "Please try again."})

@@ -534,6 +534,7 @@ def signup_start(body: SignupIn, request: Request):
     if not re.fullmatch(r"[^@\s]{1,64}@[^@\s]{1,190}\.[A-Za-z]{2,24}", email):
         raise HTTPException(422, {"error": "invalid", "message": "email: not an email address"})
     if not _signup_allowed(_client_ip(request)):
+        ai_gate_api.record_public_block(AI_GATE, "signup")
         raise HTTPException(429, {"error": "too_many", "message": "Too many sign-ups from this network. Try again later."})
     db.save_lead(email, body.model_dump(exclude={"email"}))
     return {"ok": True}
@@ -630,23 +631,25 @@ def consult(body: ConsultIn, c: dict = Depends(verified_clinician)):
         except PermissionError:
             raise HTTPException(404, "conversation not found")
 
-    # Pricing: a credit is held before the report and spent only if the report is delivered.
-    funding = BILLING.authorize(c, "direct", f"consult:{body.request_id or uuid.uuid4().hex}", body.use_own_key)
-    pipeline = Pipeline(SKILL, BILLING.model_for(funding), ICD) if funding.kind == "byok" else PIPELINE
-    try:
-        r = pipeline.run(body.text, level=level, requested_mode=body.mode, history=history,
-                         today=date.today().isoformat())
-    except DeidRejected as e:
-        BILLING.cancel(c, funding)
-        if not CFG.dev_mode:
-            db.log_deid_rejection(c["id"], e.counts)
-        raise HTTPException(422, {"error": "identifiers_detected", "types": sorted(e.counts)})
-    except Exception as e:
-        err = BILLING.failed(c, funding, e)
-        if err:
-            raise err
-        raise
-    BILLING.settle(c, funding, r.status == "delivered")
+    # The AI safety gate (app/ai_gate.py): switches, limits, the stop after repeated failures.
+    with ai_gate_api.gated(AI_GATE, "consult", c, own=bool(body.use_own_key)):
+        # Pricing: a credit is held before the report and spent only if the report is delivered.
+        funding = BILLING.authorize(c, "direct", f"consult:{body.request_id or uuid.uuid4().hex}", body.use_own_key)
+        pipeline = Pipeline(SKILL, BILLING.model_for(funding), ICD) if funding.kind == "byok" else PIPELINE
+        try:
+            r = pipeline.run(body.text, level=level, requested_mode=body.mode, history=history,
+                             today=date.today().isoformat())
+        except DeidRejected as e:
+            BILLING.cancel(c, funding)
+            if not CFG.dev_mode:
+                db.log_deid_rejection(c["id"], e.counts)
+            raise HTTPException(422, {"error": "identifiers_detected", "types": sorted(e.counts)})
+        except Exception as e:
+            err = BILLING.failed(c, funding, e)
+            if err:
+                raise err
+            raise
+        BILLING.settle(c, funding, r.status == "delivered")
 
     if CFG.dev_mode:
         turn_id = uuid.uuid4()
@@ -803,10 +806,11 @@ def consultation_start(body: ConsultationStartIn, c: dict = Depends(verified_cli
     if not CFG.dev_mode and db.turns_today(c["id"]) + db.consultations_today(c["id"]) >= CFG.daily_turn_limit:
         raise HTTPException(429, "daily limit reached")
     BILLING.guided_access(c)          # a plan with AI-Guided Case Taking, or a guided report bought on its own
-    try:
-        state = CONSULT.start(body.text, snapshot=body.snapshot)
-    except DeidRejected as e:
-        raise _identifiers(c, e)
+    with ai_gate_api.gated(AI_GATE, "consult", c):
+        try:
+            state = CONSULT.start(body.text, snapshot=body.snapshot)
+        except DeidRejected as e:
+            raise _identifiers(c, e)
     conv_id = str(_dev_consults.new(c["id"], state["stage"], state) if CFG.dev_mode
                   else db.new_consultation(c["id"], state["stage"], state))
     return public_view(state, conv_id)
@@ -839,14 +843,14 @@ def consultation_reply(conv_id: uuid.UUID, body: ConsultationReplyIn, c: dict = 
         _release(cid)                       # a repeated tap or retry: already done, no second model call
         return public_view(state, cid)
     try:
-        CONSULT.reply(state, body.action, body.text)
-    except DeidRejected as e:
-        _release(cid)
-        raise _identifiers(c, e)
-    except ConsultationError as e:
-        _release(cid)
-        raise HTTPException(e.status, e.detail)
-    except Exception:
+        with ai_gate_api.gated(AI_GATE, "consult", c):
+            try:
+                CONSULT.reply(state, body.action, body.text)
+            except DeidRejected as e:
+                raise _identifiers(c, e)
+            except ConsultationError as e:
+                raise HTTPException(e.status, e.detail)
+    except BaseException:
         _release(cid)
         raise
     state["last_msg_id"] = body.client_msg_id
@@ -972,7 +976,8 @@ booking_api.install(app, BOOKING, booking_clinician, BILLING.features)
 GROWTH = GrowthMemoryStore() if CFG.dev_mode else GrowthDbStore(db._conn)
 # The AI safety gate (owner, 27 Dec 2026; app/ai_gate.py, docs/AI-LIMITS.md): switches, limits, pauses and alerts.
 AI_GATE = ai_gate.Gate(ai_gate.MemoryStore() if CFG.dev_mode else ai_gate.DbStore(db._conn),
-                       spend_today=(lambda: 0.0) if CFG.dev_mode else ai_gate_api.spend_today_from(db._conn))
+                       spend_today=(lambda: 0.0) if CFG.dev_mode else ai_gate_api.spend_today_from(db._conn),
+                       videos=None if CFG.dev_mode else ai_gate.DbVideos(db._conn))
 GROWTH_CREDITS = ai_gate_api.Gated(growth_credits.Billed(BILLING), AI_GATE)   # credits (app/billing.py), then the gate
 growth_brand_kit_required = growth_api.install(app, GROWTH, growth_clinician, admin, normalize_mobile,
                                                credits=GROWTH_CREDITS)
@@ -1003,7 +1008,8 @@ SUPPORT = support_api.Support(support_api.MemoryTickets() if CFG.dev_mode else s
 support_api.install(app, SUPPORT, current_user=current_user, clean_note=_no_identifiers,
                     is_admin=lambda u: (CFG.dev_mode and u["id"] == "dev-clinician") or
                     bool((db.get_clinician(u["id"]) or {}).get("is_admin")))
-ai_gate_api.install(app, AI_GATE, admin=admin, support=SUPPORT, router=AI_ROUTER)
+ai_gate_api.install(app, AI_GATE, admin=admin, support=SUPPORT, router=AI_ROUTER, cron_token=CFG.cron_token)
+BOOKING.on_blocked = lambda group: ai_gate_api.record_public_block(AI_GATE, group)
 
 # AI Reel Studio (video/): off unless REELS_ENABLED=1 and a private bucket REEL_BUCKET exists. Payment (Phase 6)
 # comes before it is switched on in production. Needs google-cloud-storage (video/requirements.txt).
@@ -1013,7 +1019,9 @@ if os.environ.get("REELS_ENABLED") == "1" and os.environ.get("REEL_BUCKET"):
     from video.reel.storage import GcsStorage
     from video.reel.wake import make_waker
     reels_api.install(app, DbJobs(db._conn), GcsStorage(os.environ["REEL_BUCKET"]), growth_clinician,
-                      billing=BILLING, wake=make_waker(), admins_only=os.environ.get("REELS_ADMINS_ONLY") == "1")
+                      billing=BILLING, wake=make_waker(), admins_only=os.environ.get("REELS_ADMINS_ONLY") == "1",
+                      gate=ai_gate_api.video_check(AI_GATE),
+                      max_workers=int(os.environ.get("REEL_MAX_WORKERS") or 3))
 
 
 def _growth_on() -> bool:
