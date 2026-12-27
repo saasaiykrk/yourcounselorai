@@ -87,7 +87,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     }
   }
 
-  /// The small logo line above the tabs that have none of their own (owner, 27 Dec 2026): Consult and Growth
+  /// The logo line above the tabs that have none of their own (owner, 27 Dec 2026): Consult and Growth
   /// Studio show the full one in their page.
   Widget _withLogo(Widget child) {
     final i = widget.shell.currentIndex;
@@ -99,8 +99,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           child: SafeArea(
             bottom: false,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(20, 4, 20, 0),
-              child: BrandHeader(showLevel: false, compact: true),
+              padding: EdgeInsets.fromLTRB(20, 12, 20, 0),
+              child: BrandHeader(showLevel: false), // the same size as on Consult and Growth Studio
             ),
           ),
         ),

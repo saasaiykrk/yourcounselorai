@@ -42,7 +42,7 @@ class GrowthHomeScreen extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           children: [
             // Owner, 27 Dec 2026: the same logo line as Consult.
             const BrandHeader(showLevel: false),
