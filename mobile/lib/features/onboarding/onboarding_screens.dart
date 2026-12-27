@@ -29,7 +29,9 @@ String routeForProfile(Me me) {
 }
 
 /// The first tab (owner, 27 Dec 2026): Growth Studio when it is on, else the calendar.
-String homeRouteFor(Me me) => me.growth ? '/growth' : (me.isVerified ? '/consult' : '/calendar');
+/// Owner, 27 Dec 2026: verified clinicians open on Consult (the first tab again); a webinar demo, which has no
+/// Consult, opens on Growth Studio.
+String homeRouteFor(Me me) => me.isVerified ? '/consult' : (me.growth ? '/growth' : '/calendar');
 
 String _messageFor(Object error) => switch (error) {
   AuthFailure(:final message) => message,

@@ -35,7 +35,7 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
     await tester.tap(find.descendant(of: find.byType(NavigationRail), matching: find.text('Knowledge')));
     await tester.pumpAndSettle();
-    // Left to right: (Growth when on) · Calendar · Knowledge · Consult · History · Account; Growth is off here.
-    expect(tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex, 1);
+    // Left to right: Consult · (Growth when on) · Calendar · Knowledge · History · Account; Growth is off here.
+    expect(tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex, 2);
   });
 }

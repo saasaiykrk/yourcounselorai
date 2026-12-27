@@ -9,7 +9,7 @@ import '../../core/providers.dart';
 import '../../core/security/screen_protection.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/brand.dart';
+import '../../core/widgets/brand_header.dart';
 import '../../core/widgets/layout.dart';
 import '../../core/widgets/surfaces.dart';
 import '../billing/pricing_screen.dart';
@@ -75,7 +75,7 @@ class _ConsultScreenState extends ConsumerState<ConsultScreen> {
             ),
           ],
           children: [
-            const _Header(),
+            const BrandHeader(),
             if (AppConfig.previewMode)
               const NoticeBanner(
                 icon: Icons.visibility_outlined,
@@ -129,46 +129,6 @@ class _ConsultScreenState extends ConsumerState<ConsultScreen> {
                   Text(_mode.hint, style: AppText.smallMuted),
                 ],
               ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-const _roleLabels = {'counsellor_trainee': 'Trainee', 'psychologist': 'Psychologist', 'psychiatrist': 'Psychiatrist'};
-
-class _Header extends ConsumerWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // The level shown is the server-verified one; the app never decides it.
-    // Only the level fits beside the wordmark on narrow phones; the role is on Account.
-    final me = ref.watch(meProvider).value;
-    final level = me?.level;
-    final role = me?.role == null ? null : _roleLabels[me!.role] ?? me.role!;
-    // Keep the header one line high even with very large system text.
-    return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.15,
-      child: SizedBox(
-        height: 48,
-        child: Row(
-          children: [
-            const BrandMark(size: 30),
-            const SizedBox(width: 8),
-            // The wordmark never wraps; it shrinks a little if the row is tight.
-            const Expanded(
-              child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: BrandWordmark()),
-            ),
-            if (level != null) ...[
-              const SizedBox(width: 8),
-              Semantics(
-                label: 'Verified ${role ?? 'clinician'}, level $level',
-                excludeSemantics: true,
-                child: StatusPill(level, icon: Icons.verified_user_outlined),
-              ),
-            ],
           ],
         ),
       ),

@@ -262,6 +262,13 @@ def _grant_tier(c, cid, plan, order, cfg, *, days=None, actor=None, note=None) -
         _insert_ent(c, cid, "byok_scale", None, None, cfg["plans"]["byok_scale"]["month_reports"], starts,
                     starts + timedelta(days=days), None, "BYOK Scale: AI-Guided reports for this month", actor,
                     "allowance", parent=ent["id"])
+    n = cfg["plans"][plan].get("recharge_credits", 0) if plan in billing.RECHARGE_PLANS else 0
+    if n and period in billing.PERIODS:
+        # Free Growth credits with every payment (owner, 27 Dec 2026): usable at once, ending with the period paid for.
+        # A child of the plan row (one order, one entitlement): a refund of the plan ends them too.
+        _insert_ent(c, cid, "growth_pack", "growth", None, n * (12 if period == "year" else 1), now,
+                    starts + timedelta(days=days), None, f"{cfg['plans'][plan]['name']}: free credits with your plan",
+                    actor, None, parent=ent["id"])
     if plan == "launch":
         # Its reports and credits last as long as the trial, and end with it (children of the plan row).
         p, ends = cfg["plans"]["launch"], starts + timedelta(days=days)

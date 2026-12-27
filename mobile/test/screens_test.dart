@@ -528,7 +528,7 @@ void main() {
 
     await tester.tap(find.text('Check status'));
     await tester.pumpAndSettle();
-    expect(router.state.uri.path, '/growth', reason: 'owner, 27 Dec 2026: the app opens on Growth Studio');
+    expect(router.state.uri.path, '/consult', reason: 'owner, 27 Dec 2026: the app opens on Consult again');
   });
 
   testWidgets('with "Skip verification" on, a new registration goes straight to consults', (tester) async {

@@ -25,7 +25,7 @@ class HomeShell extends ConsumerStatefulWidget {
   static const accountBranch = 5;
 
   /// Left to right: Growth · Calendar · Knowledge · Consult · History · Account (branch numbers stay as in the router).
-  static const tabOrder = [growthBranch, calendarBranch, educationBranch, consultBranch, historyBranch, accountBranch];
+  static const tabOrder = [consultBranch, growthBranch, calendarBranch, educationBranch, historyBranch, accountBranch];
 
   @override
   ConsumerState<HomeShell> createState() => _HomeShellState();
@@ -135,7 +135,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final me = ref.watch(meProvider).value;
     final demo = me?.demoAccount == true;
     final growth = me?.growth == true && (me?.verificationStatus == 'verified' || demo);
-    // The branches shown, left to right (owner, 27 Dec 2026: Growth first, the most used); the Growth branch stays in
+    // The branches shown, left to right (owner, 27 Dec 2026: Consult first, then Growth); the Growth branch stays in
     // the router either way. A webinar demo account (not yet verified) has no Consult or History: those need
     // verification. When its demo ended without a plan, Growth and Calendar show the plan they need (owner, 27 Dec
     // 2026: Learn ₹599 for Growth Studio, Practice ₹999 for appointments); Knowledge and Account stay.

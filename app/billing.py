@@ -49,6 +49,9 @@ CREDIT_TYPES = REPORT_TYPES + ("growth", "reel")   # what a credit can pay for (
 CREDIT_COSTS = {"script": 1, "remake": 1, "guide": 1, "post_texts": 1}
 VIDEO_CREDITS_PER_MINUTE = 2
 VIDEO_GRACE_SECONDS = 10         # a 1:10 video is charged as 1 minute
+# Free Growth credits with every payment of the plan (owner, 27 Dec 2026): "recharge_credits" a month, so a yearly
+# payment gives 12 times as many. They start at once and end with the period paid for.
+RECHARGE_PLANS = ("learn", "practice")
 MEMBER_PLANS = ("scale", "byok_scale")      # member prices, daily credits and top-ups of 4
 MAX_TOPUPS = 5                   # top-ups of 4 bought together
 MAX_BLOCKS = 10                  # blocks of 50 bought together (500 credits)
@@ -126,16 +129,17 @@ DEFAULT_CONFIG: dict = {
                        "prices": {"guided": 19900, "direct": 9900}},
         # Final prices (owner, 27 December 2026): a yearly plan costs about 7 to 8 months; the yearly price struck
         # through is 12 monthly payments.
-        "learn": _tier(1, "Learn", 59900, 399900, 718800, trial_days=90),
-        "practice": _tier(2, "Practice", 99900, 799900, 1198800),
+        "learn": _tier(1, "Learn", 59900, 399900, 718800, trial_days=90, recharge_credits=10),
+        "practice": _tier(2, "Practice", 99900, 799900, 1198800, recharge_credits=20),
         "byok_scale": _tier(3, "BYOK Scale", 199900, 1499900, 2398800, month_reports=2, daily_credits=2,
                             instructions="Create a Google Gemini key at aistudio.google.com → Get API key, then paste it here. "
                                          "Make a separate key just for YourCounselor and set a monthly spend limit "
                                          "on it. Your key is checked, stored encrypted and never shown again."),
         "scale": _tier(4, "Scale", 299900, 2399900, 3598800, guided_per_month=10, extra_price=12900, daily_credits=4),
         # One month at ₹599 (was ₹2,999), once per account (owner, 26 December 2026): 4 Growth Studio credits and no
-        # AI-Guided reports (single reports can be bought). The admin can change both.
-        "launch": {**_tier(1, "Launch Trial", 59900, 0, badge="Special launch offer",
+        # AI-Guided reports (single reports can be bought). The admin can change both. Switched off (owner, 27 Dec
+        # 2026: the other plans are offer enough).
+        "launch": {**_tier(1, "Launch Trial", 59900, 0, badge="Special launch offer", enabled=False,
                            description="One month of YourCounselor at a launch price. Once per account.",
                            sell_year=False, was_month=299900), "guided_reports": 0, "credits": 4},
         "print": {"enabled": True, "visible": True, "order": 6,
@@ -323,6 +327,10 @@ def validate(cfg: dict) -> dict:
                     problems.append(f"byok_scale.month_reports: a whole number from 0 to {MAX_REPORTS}")
                 _text(problems, "byok_scale.instructions", merged["instructions"], TEXT_LIMITS["instructions"],
                       required=False)
+            if name in RECHARGE_PLANS:
+                v = merged["recharge_credits"]
+                if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= MAX_REPORTS:
+                    problems.append(f"{name}.recharge_credits: a whole number from 0 to {MAX_REPORTS}")
             if name in MEMBER_PLANS:
                 v = merged["daily_credits"]
                 if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= 100:
@@ -440,8 +448,10 @@ def feature_text(cfg: dict, plan: str, key: str, period: str | None = None) -> s
             text = " · ".join(p for p in parts if p)
             return text[:1].upper() + text[1:] if text else None
         n = cfg["plans"]["launch"]["credits"] if plan == "launch" else 0
+        r = cfg["plans"][plan]["recharge_credits"] if plan in RECHARGE_PLANS else 0
         buy = f"buy 50 for {money(g['price_others'], cfg['currency'])}" if g["enabled"] else ""
-        text = " · ".join(p for p in (f"{n} credits included" if n else "", buy) if p)
+        text = " · ".join(p for p in (f"{n} credits included" if n else "",
+                                      f"{r} free credits a month with your plan" if r else "", buy) if p)
         return text[:1].upper() + text[1:] if text else None
     if key != "guided":
         return "Included" if key in have else None
@@ -485,6 +495,8 @@ def public_plans(cfg: dict) -> dict:
                 row.update(guided_reports=p["guided_reports"], credits=p["credits"], once=True)
             if name in MEMBER_PLANS:
                 row["daily_credits"] = p["daily_credits"]
+            if name in RECHARGE_PLANS:
+                row["recharge_credits"] = p["recharge_credits"]
         plans.append(row)
     return {"enabled": cfg["enabled"], "currency": cfg["currency"], "plans": plans,
             "rows": [{"key": k, "label": label} for k, label in FEATURE_ROWS],

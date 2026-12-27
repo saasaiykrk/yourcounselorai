@@ -75,7 +75,7 @@ void main() {
   });
 
   test('where each account starts', () {
-    expect(routeForProfile(_me(status: 'verified')), '/growth', reason: 'the app opens on Growth Studio');
+    expect(routeForProfile(_me(status: 'verified')), '/consult', reason: 'owner, 27 Dec 2026: Consult first again');
     expect(routeForProfile(_me(status: 'verified', growth: false)), '/consult');
     expect(routeForProfile(_me(demo: _running)), '/growth', reason: 'a demo starts on Growth Studio');
     expect(routeForProfile(_me(demo: _running, growth: false)), '/calendar');
@@ -84,7 +84,7 @@ void main() {
     expect(routeForProfile(_me()), '/pending');
     expect(
       routeForProfile(_me(status: 'verified', demo: _ended)),
-      '/growth',
+      '/consult',
       reason: 'verified accounts go home',
     );
   });
@@ -98,9 +98,9 @@ void main() {
     expect(demoTimeLeft(now, now), 'Demo ending now');
   });
 
-  testWidgets('tabs left to right: Growth, Calendar, Knowledge, Consult, History, Account', (tester) async {
+  testWidgets('tabs left to right: Consult, Growth, Calendar, Knowledge, History, Account', (tester) async {
     await _pumpShell(tester, _me(status: 'verified'));
-    expect(_tabLabels(tester), ['Growth', 'Calendar', 'Knowledge', 'Consult', 'History', 'Account']);
+    expect(_tabLabels(tester), ['Consult', 'Growth', 'Calendar', 'Knowledge', 'History', 'Account']);
     expect(find.byKey(const ValueKey('demo-banner')), findsNothing);
   });
 

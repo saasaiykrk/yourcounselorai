@@ -372,14 +372,26 @@ void main() {
       expect(find.textContaining('10 per month · extra ₹129 each'), findsOneWidget);
       expect(find.textContaining('Not included'), findsNWidgets(2), reason: "Learn's PDF and AI-Guided rows");
       expect(find.text('Monthly · 30 reports'), findsNothing, reason: 'a plan the server does not list is not shown');
-      await tester.tap(find.text('Monthly'));
-      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('period')),
+        findsNothing,
+        reason: 'owner, 27 Dec 2026: no Monthly/Yearly switch',
+      );
       final choose = find.byKey(const ValueKey('choose-scale'));
       await tester.ensureVisible(choose);
       await tester.pumpAndSettle();
-      expect(find.text('Choose Scale'), findsOneWidget);
-      expect(find.textContaining('₹2,999'), findsWidgets);
       await tester.tap(choose);
+      await tester.pumpAndSettle();
+      // "Monthly or yearly?": yearly first, with what it saves against 12 monthly payments.
+      expect(find.text('Monthly or yearly?'), findsOneWidget);
+      expect(find.text('Pay ₹19,999'), findsOneWidget);
+      expect(find.text('Best value'), findsOneWidget);
+      expect(find.textContaining('You save ₹15,989'), findsOneWidget);
+      expect(find.text('₹1,667 a month, paid once a year'), findsOneWidget, reason: 'whole rupees');
+      expect(repo.createdPlan, isNull, reason: 'nothing bought until Pay');
+      await tester.tap(find.byKey(const ValueKey('period-month')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pay ₹2,999'));
       await tester.pumpAndSettle();
       expect(repo.createdPlan, 'scale::month', reason: 'the period chosen is the one bought');
       await tester.ensureVisible(find.text('AI-Guided report · ₹249'));
@@ -409,10 +421,11 @@ void main() {
       await tester.pumpWidget(app(repo, '/pricing'));
       await tester.pumpAndSettle();
       expect(find.textContaining('1 free script a day · 50 for ₹1,000'), findsOneWidget, reason: 'yearly first');
-      await tester.tap(find.text('Monthly'));
+      await tester.tap(find.byKey(const ValueKey('choose-scale')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('1 free script and 1 AI reel edit a day · 50 for ₹1,000'), findsOneWidget);
-      expect(find.textContaining('1 free script a day · 50 for ₹1,000'), findsNothing);
+      // The choice says what each period gives where they differ.
+      expect(find.text('1 free script and 1 AI reel edit a day · 50 for ₹1,000'), findsOneWidget);
+      expect(find.text('Save ₹15,989 a year with yearly'), findsOneWidget);
     });
 
     testWidgets('Growth Studio credits: top-ups of 4 typed up to 5, and packs, bought in one payment', (tester) async {
