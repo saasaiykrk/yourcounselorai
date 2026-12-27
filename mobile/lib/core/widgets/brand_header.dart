@@ -8,10 +8,12 @@ import 'surfaces.dart';
 const _roleLabels = {'counsellor_trainee': 'Trainee', 'psychologist': 'Psychologist', 'psychiatrist': 'Psychiatrist'};
 
 /// The YourCounselor logo line at the top of a tab. [showLevel]: the verified level badge (Consult).
+/// [compact]: the smaller line above Calendar, Knowledge, History and Account (owner, 27 Dec 2026).
 class BrandHeader extends ConsumerWidget {
-  const BrandHeader({super.key, this.showLevel = true});
+  const BrandHeader({super.key, this.showLevel = true, this.compact = false});
 
   final bool showLevel;
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -24,14 +26,18 @@ class BrandHeader extends ConsumerWidget {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.15,
       child: SizedBox(
-        height: 48,
+        height: compact ? 36 : 48,
         child: Row(
           children: [
-            const BrandMark(size: 30),
-            const SizedBox(width: 8),
+            BrandMark(size: compact ? 22 : 30),
+            SizedBox(width: compact ? 6 : 8),
             // The wordmark never wraps; it shrinks a little if the row is tight.
-            const Expanded(
-              child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: BrandWordmark()),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: BrandWordmark(fontSize: compact ? 16 : 21),
+              ),
             ),
             if (level != null) ...[
               const SizedBox(width: 8),

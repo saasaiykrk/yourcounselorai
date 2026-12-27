@@ -31,7 +31,7 @@ class GrowthCreditsCard extends ConsumerWidget {
               children: [
                 Icon(
                   credits.locked ? Icons.lock_outline : Icons.auto_awesome,
-                  color: credits.locked ? AppColors.muted : AppColors.royalPurple,
+                  color: credits.locked ? AppColors.muted : AppColors.brandPink,
                 ),
                 const SizedBox(width: 8),
                 const Expanded(child: Text('Your credits', style: AppText.label)),
