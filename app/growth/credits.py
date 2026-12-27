@@ -62,3 +62,30 @@ def charged(credits, c: dict, kind: str = "script"):
     credits.settle(c, funding, True)
     if after:
         after(c, funding, None)
+
+
+def can_write(status: dict) -> bool:
+    """Could they pay for a script now? (Free steps before one, like "Your own topic"'s 4 points, aren't open to
+    accounts that couldn't then write it.)"""
+    if not status.get("pricing", True):
+        return True
+    if status.get("own_key"):
+        return bool(status.get("own_key_ready")) and status.get("own_key_left", 0) > 0
+    return status.get("credits", 0) > 0 or status.get("daily_left", 0) > 0
+
+
+@contextmanager
+def gated_free(credits, c: dict, kind: str = "script"):
+    """A free AI step: no credit is held or spent, but the AI safety gate counts it and can refuse it, as for `kind`
+    (app/ai_gate_api.Gated.free)."""
+    begin = getattr(credits, "free", None)
+    ticket = begin(c, kind) if begin else None
+    try:
+        yield
+    except BaseException as e:
+        instead = credits.free_after(ticket, e) if begin else None
+        if instead is not None:
+            raise instead from None
+        raise
+    if begin:
+        credits.free_after(ticket, None)

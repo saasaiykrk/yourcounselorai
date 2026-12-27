@@ -24,7 +24,12 @@ class GrowthTopic {
     this.suggestedHook,
     this.suggestedHookName,
     this.askPersonalLine = false,
+    this.own,
   });
+
+  /// "Your own topic" (owner, 27 Dec 2026): the topic the counsellor typed and confirmed, sent with the script
+  /// (POST /v1/growth/scripts own_topic). Null for topic-bank topics.
+  final Map<String, dynamic>? own;
 
   factory GrowthTopic.fromJson(Map<String, dynamic> j) => GrowthTopic(
     id: '${j['id']}',
@@ -103,8 +108,60 @@ class GrowthTopic {
     suggestedHook: suggestedHook,
     suggestedHookName: suggestedHookName,
     askPersonalLine: askPersonalLine,
+    own: own,
   );
 }
+
+/// "Your own topic": a style (server: app/growth/rules/data/own-topic.json) and whether it comes with a free guide.
+typedef OwnTopicStyle = ({String id, String name, bool guide, bool needsFacts, bool needsView});
+typedef OwnTopicKind = ({String id, String name, List<OwnTopicStyle> styles});
+
+List<OwnTopicKind> ownTopicKindsFromJson(Map<String, dynamic> j) => [
+  for (final k in j['kinds'] as List? ?? const [])
+    (
+      id: '${(k as Map)['id']}',
+      name: '${k['name']}',
+      styles: [
+        for (final s in k['styles'] as List? ?? const [])
+          (
+            id: '${(s as Map)['id']}',
+            name: '${s['name']}',
+            guide: s['guide'] != false,
+            needsFacts: s['needs_facts'] == true,
+            needsView: s['needs_view'] == true,
+          ),
+      ],
+    ),
+];
+
+/// The server's list, for preview mode and tests (and if the options can't be loaded).
+const kOwnTopicKinds = <OwnTopicKind>[
+  (
+    id: 'psychology',
+    name: 'Psychology',
+    styles: [
+      (id: 'insight', name: 'Psychology insight', guide: true, needsFacts: false, needsView: false),
+      (id: 'tips', name: 'Practical tips', guide: true, needsFacts: false, needsView: false),
+      (id: 'story', name: 'Story', guide: true, needsFacts: false, needsView: false),
+      (id: 'myth', name: 'Myth-busting', guide: true, needsFacts: false, needsView: false),
+      (id: 'funny', name: 'Light and funny', guide: true, needsFacts: false, needsView: false),
+      (id: 'someone_you_care', name: 'For someone you care about', guide: true, needsFacts: false, needsView: false),
+    ],
+  ),
+  (
+    id: 'general',
+    name: 'General / trending',
+    styles: [
+      (id: 'behind_it', name: 'The psychology behind it', guide: true, needsFacts: false, needsView: false),
+      (id: 'list', name: 'Quick tips or a list', guide: true, needsFacts: false, needsView: false),
+      (id: 'news', name: 'News explained', guide: true, needsFacts: true, needsView: false),
+      (id: 'my_take', name: 'My take', guide: true, needsFacts: false, needsView: true),
+      (id: 'relatable', name: 'Funny and relatable', guide: false, needsFacts: false, needsView: false),
+      (id: 'trend', name: 'Trend reaction', guide: false, needsFacts: false, needsView: false),
+      (id: 'story_time', name: 'Story time', guide: false, needsFacts: false, needsView: false),
+    ],
+  ),
+];
 
 class TopicPage {
   const TopicPage({required this.total, required this.topics, this.pillars = const []});

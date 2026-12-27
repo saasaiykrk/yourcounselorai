@@ -103,6 +103,13 @@ class Gated:
             raise
         return Gated._Funding(funding, ticket) if ticket is not None else funding
 
+    def free(self, c: dict, kind: str = "script"):
+        """The gate for a free AI step (app/growth/credits.gated_free): counted and limited, nothing charged."""
+        return _begin(self.gate, KIND_FEATURE.get(kind, "scripts"), c["id"])
+
+    def free_after(self, ticket, exc: BaseException | None):
+        return _finish(self.gate, ticket, exc)
+
     def settle(self, c: dict, funding, delivered: bool) -> None:
         self.credits.settle(c, funding.inner if isinstance(funding, Gated._Funding) else funding, delivered)
 

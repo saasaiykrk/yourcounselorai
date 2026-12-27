@@ -11,6 +11,9 @@ Growth Studio script endpoints (step 5; growth-studio-kit/phase-1/P1-04). Instal
   PUT  /v1/growth/scripts/{id}/post-texts    my own script's caption, pinned comment and keyword reply (any time)
   POST /v1/growth/scripts/own                paste my own script, or save changes to my own draft (free)
   POST /v1/growth/scripts/own/suggest        AI writes the caption, pinned comment, DM reply and keyword (1 credit)
+  GET  /v1/growth/own-topic/options          "Your own topic": the kinds and styles (and which come with a guide)
+  POST /v1/growth/own-topic/points           "Your own topic": AI suggests a title and 4 points (free; the AI gate
+                                             counts it). Then POST /v1/growth/scripts with own_topic (1 credit).
 
 My own scripts (owner, 24 December 2026): the Ethics Guard runs and only warns, never blocks; the identifier
 cleaner still refuses client details.
@@ -20,7 +23,7 @@ Every route needs a complete Brand Kit (brand_kit_required) and Growth Studio sw
 import dataclasses
 import uuid
 
-from . import core, guard, languages, scripts, topics as topic_bank
+from . import core, guard, languages, own_topics, scripts, topics as topic_bank
 
 PARTS = {"hooks": "Write 3 new hook options; keep every other field exactly as in previous_output.",
          "caption": "Write a new caption, pinned comment and DM reply; keep every other field as in previous_output.",
@@ -54,11 +57,29 @@ def install(app, store, ai, brand_kit_required, credits=None):
     from fastapi import Depends, HTTPException
     from pydantic import BaseModel
 
-    from .credits import Free, charged
+    from .credits import Free, can_write, charged, gated_free
     credits = credits or Free()
 
+    class OwnTopicIn(BaseModel):
+        title: str
+        kind: str
+        style: str
+        facts: str = ""
+        view: str = ""
+        language: str = "en"
+
+    class OwnTopicConfirmed(OwnTopicIn):
+        points: list[str]
+        sensitive: bool = False
+        sensitive_ack: bool = False
+        audience: str = ""
+        pain: str = ""
+        tool_type: str = ""
+        keyword_suggestion: str = ""
+
     class ScriptIn(BaseModel):
-        topic_id: str
+        topic_id: str | None = None
+        own_topic: OwnTopicConfirmed | None = None      # "Your own topic" instead of a bank topic
         language: str = "en"
         hook_family: str | None = None
         personal_line: str | None = None
@@ -113,6 +134,66 @@ def install(app, store, ai, brand_kit_required, credits=None):
         own = store.my_points(c["id"]).get(t.id)
         return dataclasses.replace(t, points=tuple(own)) if own else t      # the counsellor's own wording
 
+    def row_topic(row: dict):
+        """The topic a stored script was written from: its own topic (carried in the script) or the bank's."""
+        if own_topics.is_mine(row):
+            return own_topics.topic(row["script"]["own_topic"])
+        return topic_bank.bank().get(row["topic_id"])
+
+    def own_topic_checked(c: dict, o) -> dict:
+        """The counsellor's confirmed own topic, ready to store, or the HTTP error to show."""
+        problems = own_topics.request_problems(o.title, o.kind, o.style, o.facts, o.view)
+        points = [str(p) for p in o.points]
+        problems += own_topics.points_problems(points)
+        if problems:
+            raise HTTPException(422, {"error": "invalid", "message": problems[0], "problems": problems})
+        no_identifiers(o.title, o.facts, o.view, *points, o.audience, o.pain)
+        sensitive = o.sensitive or own_topics.looks_sensitive(o.title, o.facts, o.view, *points)
+        if sensitive and not o.sensitive_ack:
+            raise HTTPException(409, {"error": "sensitive_ack_required", "sensitive": True,
+                                      "message": "This topic is sensitive. Confirm once more: the crisis line and "
+                                                 "safe-messaging rules apply."})
+        style, _ = own_topics.style_for(o.kind, o.style, sensitive)
+        return own_topics.stored(title=o.title, kind=o.kind, style=style, facts=o.facts, view=o.view, points=points,
+                                 sensitive=sensitive, audience=o.audience, pain=o.pain, tool_type=o.tool_type,
+                                 keyword_suggestion=o.keyword_suggestion)
+
+    @app.get("/v1/growth/own-topic/options")
+    def growth_own_topic_options(c: dict = Depends(brand_kit_required)):
+        return own_topics.options()
+
+    @app.post("/v1/growth/own-topic/points")
+    def growth_own_topic_points(body: OwnTopicIn, c: dict = Depends(brand_kit_required)):
+        problems = own_topics.request_problems(body.title, body.kind, body.style, body.facts, body.view)
+        if body.language not in languages.ALL:
+            problems.append("Choose one of the languages in the list.")
+        if problems:
+            raise HTTPException(422, {"error": "invalid", "message": problems[0], "problems": problems})
+        no_identifiers(body.title, body.facts, body.view)
+        status = credits.status(c)
+        if not can_write(status):
+            raise HTTPException(402, {"error": "payment_required", "message": status.get("message") or
+                                      "Buy credits or choose a plan to write scripts."})
+        if store.scripts_today(c["id"]) >= scripts.DAILY_LIMIT:
+            raise HTTPException(429, {"error": "too_many", "message": "That's today's limit of new scripts. "
+                                                                      "Try again tomorrow."})
+        with gated_free(credits, c):
+            try:
+                out = ai.generate("own-topic", own_topics.suggest_inputs(
+                    body.title, body.kind, body.style, body.facts, body.view, body.language,
+                    list(c["brand_kit"].get("specialties") or [])), "own-topic", brand=c["brand_kit"], cid=c["id"])
+            except core.GrowthAIError as e:
+                raise HTTPException(502, {"error": "generation_failed", "message": e.message})
+        sensitive = bool(out["sensitive"]) or own_topics.looks_sensitive(body.title, body.facts, body.view,
+                                                                         *out["points"])
+        style, note = own_topics.style_for(body.kind, body.style, sensitive)
+        return {"title": out["title"], "kind": body.kind, "style": style, "style_note": note,
+                "guide": own_topics.styles()[style]["guide"], "points": out["points"], "sensitive": sensitive,
+                "hook_families": list(own_topics.hook_families(style, sensitive)),
+                "audience": out["audience"], "pain": out["pain"], "tool_type": out["tool_type"],
+                "keyword_suggestion": out["keyword_suggestion"], "facts": body.facts.strip(),
+                "view": body.view.strip(), "language": body.language}
+
     def mine(c: dict, sid: str) -> dict:
         try:
             uuid.UUID(sid)
@@ -124,8 +205,10 @@ def install(app, store, ai, brand_kit_required, credits=None):
         return row
 
     def run(c: dict, t, *, hook_family: str, language: str, length: int, personal_line: str | None,
-            extra_inputs: dict | None = None):
+            extra_inputs: dict | None = None, own: dict | None = None):
         brand = c["brand_kit"]
+        if own is not None:
+            extra_inputs = {**own_topics.engine_inputs(own), **(extra_inputs or {})}
         taken = store.taken_keywords(c["id"])
         inputs = {**scripts.generation_inputs(t, hook_family=hook_family, language=language, length_seconds=length,
                                               personal_line=personal_line, taken_keywords=taken,
@@ -139,14 +222,22 @@ def install(app, store, ai, brand_kit_required, credits=None):
         except core.GrowthAIError as e:
             raise HTTPException(502, {"error": "generation_failed", "message": e.message})
         gen.output = scripts.speakable(gen.output)       # owner, 25 Dec 2026: no dashes left to read aloud
+        if own is not None:
+            gen.output["own_topic"] = own                # the topic travels with its script
         warnings = (gen.guard or {}).get("warnings") or []
         store.log_guard(c["id"], "script", [(w["rule"], "warned") for w in warnings], gen.rules_version)
         return gen
 
     @app.post("/v1/growth/scripts")
     def growth_script_create(body: ScriptIn, c: dict = Depends(brand_kit_required)):
-        t = topic_for(c, body.topic_id)
-        kit = c["brand_kit"]
+        own = None
+        if body.own_topic is not None:
+            own = own_topic_checked(c, body.own_topic)
+            t = own_topics.topic(own)
+        elif body.topic_id:
+            t = topic_for(c, body.topic_id)
+        else:
+            raise HTTPException(422, {"error": "invalid", "message": "Choose a topic or type your own."})
         # Owner, 25 Dec 2026: the Brand Kit language is only the default; any language of the topic can be chosen.
         if not topic_bank.writable(t, body.language):
             raise HTTPException(422, {"error": "invalid", "message": "Choose one of the languages in the list."})
@@ -163,7 +254,8 @@ def install(app, store, ai, brand_kit_required, credits=None):
         except core.IdentifiersInInput as e:
             raise HTTPException(422, {"error": "identifiers_detected", "types": sorted(e.counts)})
         with charged(credits, c):
-            gen = run(c, t, hook_family=hook, language=body.language, length=body.length_seconds, personal_line=line)
+            gen = run(c, t, hook_family=hook, language=body.language, length=body.length_seconds, personal_line=line,
+                      own=own)
             row = store.create_script(c["id"], {"topic_id": t.id, "topic_version": t.version, "hook_family": hook,
                                                 "language": body.language, "keyword": gen.output["keyword"],
                                                 "script": gen.output, "score": gen.score, "guard": gen.guard,
@@ -205,7 +297,7 @@ def install(app, store, ai, brand_kit_required, credits=None):
             core.clean_input(scripts.edited_text(new))
         except core.IdentifiersInInput as e:
             raise HTTPException(422, {"error": "identifiers_detected", "types": sorted(e.counts)})
-        t = topic_bank.bank().get(row["topic_id"])
+        t = row_topic(row)
         checked = guard.check("script", scripts.guard_fields(new), sensitive=bool(t and t.sensitive),
                               hook_family=row["hook_family"], language=row["language"], brand=c["brand_kit"])
         if edited_extra or (languages.is_extra(row["language"]) and not row["script"].get("meaning_en")):
@@ -224,9 +316,10 @@ def install(app, store, ai, brand_kit_required, credits=None):
             raise HTTPException(422, {"error": "invalid", "message": "That can't be rewritten."})
         if store.scripts_today(c["id"]) >= scripts.DAILY_LIMIT:
             raise HTTPException(429, {"error": "too_many", "message": "That's today's limit. Try again tomorrow."})
-        t = topic_for(c, row["topic_id"])
+        own = row["script"].get("own_topic") if own_topics.is_mine(row) else None
+        t = own_topics.topic(own) if own is not None else topic_for(c, row["topic_id"])
         with charged(credits, c, "remake"):
-            gen = run(c, t, hook_family=row["hook_family"], language=row["language"],
+            gen = run(c, t, own=own, hook_family=row["hook_family"], language=row["language"],
                       length=max(scripts.LENGTHS[0], min(scripts.LENGTHS[1],
                                                          scripts.estimate_seconds(row["script"], row["language"]))),
                       personal_line=None, extra_inputs={"previous_output": row["script"], "rewrite": PARTS[body.part]})
@@ -295,7 +388,7 @@ def install(app, store, ai, brand_kit_required, credits=None):
                                           "message": f"You already used the keyword {row['keyword']}. Choose "
                                                      "another one."})
             return view(store.update_script(c["id"], sid, {"status": "approved", "guard": own_guard(c, s)}))
-        t = topic_bank.bank().get(row["topic_id"])
+        t = row_topic(row)
         checked = guard.check("script", scripts.guard_fields(row["script"]), sensitive=bool(t and t.sensitive),
                               hook_family=row["hook_family"], language=row["language"], brand=c["brand_kit"])
         if checked.block:
@@ -307,7 +400,8 @@ def install(app, store, ai, brand_kit_required, credits=None):
                                       "message": f"You already used the keyword {row['keyword']}. Rewrite the "
                                                  "caption to get a new one."})
         approved = store.update_script(c["id"], sid, {"status": "approved", "guard": checked.to_json()})
-        store.record_use(c["id"], row["topic_id"], row["hook_family"], c["brand_kit"].get("city"))
+        if not own_topics.is_mine(row):                  # own topics aren't in Today's 5 rotation
+            store.record_use(c["id"], row["topic_id"], row["hook_family"], c["brand_kit"].get("city"))
         return view(approved)
 
     @app.post("/v1/growth/scripts/own")

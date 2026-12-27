@@ -21,6 +21,7 @@ import 'features/gallery/gallery_screen.dart';
 import 'features/growth/brand_kit_screen.dart';
 import 'features/growth/growth_home_screen.dart';
 import 'features/growth/own_script_screen.dart';
+import 'features/growth/own_topic_screen.dart';
 import 'features/growth/script_screens.dart';
 import 'features/growth/topics_screen.dart';
 import 'core/growth/topics.dart';
@@ -71,6 +72,7 @@ GoRouter buildRouter({String initialLocation = '/'}) {
       GoRoute(path: '/calendar/settings', builder: (_, _) => const CalendarSettingsScreen()),
       GoRoute(path: '/growth/brand-kit', builder: (_, _) => const BrandKitScreen()),
       GoRoute(path: '/growth/topics', builder: (_, _) => const TopicsScreen()),
+      GoRoute(path: '/growth/own-topic', builder: (_, _) => const OwnTopicScreen()),
       GoRoute(path: '/growth/scripts', builder: (_, _) => const ScriptsListScreen()),
       GoRoute(
         path: '/growth/scripts/new',

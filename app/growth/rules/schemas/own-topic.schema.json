@@ -1,0 +1,16 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "Your own topic: title and 4 points",
+ "type": "object",
+ "required": ["title", "audience", "pain", "points", "sensitive", "tool_type", "keyword_suggestion"],
+ "properties": {
+  "title": {"type": "string", "minLength": 3, "maxLength": 80},
+  "audience": {"type": "string", "maxLength": 160},
+  "pain": {"type": "string", "maxLength": 200},
+  "points": {"type": "array", "minItems": 4, "maxItems": 4,
+             "items": {"type": "string", "minLength": 3, "maxLength": 48}},
+  "sensitive": {"type": "boolean"},
+  "tool_type": {"enum": ["template", "checklist", "worksheet", "script", "tracker", "plan"]},
+  "keyword_suggestion": {"type": "string", "pattern": "^[A-Z]{3,10}$"}
+ }
+}

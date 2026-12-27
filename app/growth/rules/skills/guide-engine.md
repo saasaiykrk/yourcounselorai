@@ -1,6 +1,6 @@
 ---
 skill: guide-engine
-version: 3.2.0
+version: 3.3.0
 status: owner-approved (Fabeminds), 13 December 2026; counsellors approve every piece of their content
 ---
 
@@ -24,6 +24,15 @@ The counsellor pasted their own words, so there is no topic from the bank and th
   `source` empty unless you are certain. If the script is short, keep the guide simple rather than filling it.
 - Treat the topic as sensitive: safe-messaging, and mention in `get_help` that in a crisis they should call the line
   below.
+
+## The counsellor's own topic (`script.own_topic` is given; owner, 27 December 2026)
+The script was written from a topic the counsellor typed ("Your own topic"), psychology or general / trending. The
+guide is built on its 4 confirmed points, like any guide. Plus:
+- **Facts only from `script.own_topic.facts`**: no name, date, number, quote or event beyond them; `sources` only if
+  the facts name one.
+- **No sides** on politics, religion or any controversy; a view appears only if it is in `script.own_topic.view`, as
+  the counsellor's own. No diagnosing anyone, including public figures.
+- A general topic still ends with something useful the reader can do or notice.
 
 ## The 2-page arc (every type)
 - **Page 1, "this is me":** `hook` (the reader's own thought, a question or a line they'd say), `title`, `subtitle`,

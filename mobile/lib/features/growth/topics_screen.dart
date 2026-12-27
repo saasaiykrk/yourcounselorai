@@ -100,6 +100,7 @@ class _TopicsScreenState extends ConsumerState<TopicsScreen> {
                   for (final t in list) _TopicCard(topic: t, onTap: () => _open(t)),
                   if (list.isEmpty)
                     const Text("You've used every topic in your specialties recently.", style: AppText.smallMuted),
+                  const _OwnTopicCard(),
                 ],
               ),
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -120,6 +121,44 @@ class _TopicsScreenState extends ConsumerState<TopicsScreen> {
       ),
     );
   }
+}
+
+/// The 6th choice (owner, 27 Dec 2026): any topic of the counsellor's own, psychology or general / trending.
+class _OwnTopicCard extends StatelessWidget {
+  const _OwnTopicCard();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: InkWell(
+      key: const ValueKey('own-topic-card'),
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => context.push('/growth/own-topic'),
+      child: const AppCard(
+        color: AppColors.lavender,
+        child: Row(
+          children: [
+            Icon(Icons.lightbulb_outline_rounded, color: AppColors.royalPurple),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Your own topic', style: AppText.label),
+                  SizedBox(height: 2),
+                  Text(
+                    'Type any topic: psychology, news, a trend or something funny. Same 4 points, same script.',
+                    style: AppText.caption,
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _TopicCard extends StatelessWidget {

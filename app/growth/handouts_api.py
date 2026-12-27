@@ -14,7 +14,7 @@ import dataclasses
 import os
 import uuid
 
-from . import core, guard, guide_render, handouts, topics as topic_bank
+from . import core, guard, guide_render, handouts, own_topics, topics as topic_bank
 
 
 def view(row: dict, brand: dict | None = None) -> dict:
@@ -77,6 +77,8 @@ def install(app, store, ai, brand_kit_required, credits=None):
         script = store.get_script(c["id"], row["script_id"])
         if script and script["topic_id"] == "OWN-000":
             return handouts.OwnTopic(script["script"])      # checked as sensitive, like when it was made
+        if script and own_topics.is_mine(script):
+            return own_topics.topic(script["script"]["own_topic"])
         return topic_bank.bank().get(script["topic_id"]) if script else None
 
     def keep(row):
@@ -126,7 +128,9 @@ def install(app, store, ai, brand_kit_required, credits=None):
         if own:
             topic = handouts.OwnTopic(script["script"])
         else:
-            topic = topic_bank.bank().get(script["topic_id"])
+            # "Your own topic" (owner, 27 Dec 2026): the topic travels with its script.
+            topic = (own_topics.topic(script["script"]["own_topic"]) if own_topics.is_mine(script)
+                     else topic_bank.bank().get(script["topic_id"]))
             if topic is None:
                 raise HTTPException(409, {"error": "topic_gone", "message": "That topic is no longer available."})
             # The guide is built on the script's 4 points (the counsellor's own wording when they edited them).
@@ -136,7 +140,8 @@ def install(app, store, ai, brand_kit_required, credits=None):
         old = ((existing or {}).get("handout") or {}).get("format") or {}
         gtype = body.guide_type or old.get("type") or handouts.default_type(topic)
         look = body.look or old.get("look") or "clean"
-        angle = body.angle or old.get("angle") or "howto"
+        angle = (body.angle or old.get("angle") or
+                 (own_topics.guide_angle(script["script"]["own_topic"]) if own_topics.is_mine(script) else "howto"))
         # Owner, 27 Dec 2026: the guide comes in the script's language (a Marathi script, a Marathi guide), and English
         # can always be chosen instead. Any other language must be one in their Brand Kit: they approve every guide.
         language = body.language or script["language"]

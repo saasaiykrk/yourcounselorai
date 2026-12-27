@@ -415,6 +415,37 @@ class ChargedTests(unittest.TestCase):
             pass
         self.assertEqual(inner2.settled, [True], "before the migration: no limits, and the credits aren't left held")
 
+    def test_free_steps_pass_the_gate_too(self):
+        """"Your own topic"'s 4 points (27 Dec 2026): free, but counted and stopped like any AI request."""
+        from fastapi import HTTPException
+
+        from app.ai_gate_api import Gated
+        from app.growth.credits import gated_free
+
+        class Credits:
+            def authorize(self, c, key, kind="script"):
+                raise AssertionError("nothing is charged")
+
+        g, *_ = make()
+        credits, c = Gated(Credits(), g), {"id": "c1"}
+
+        def attempt(exc=None):
+            with gated_free(credits, c):
+                if exc:
+                    raise exc
+
+        attempt()
+        with self.assertRaises(HTTPException):
+            attempt(HTTPException(502, {"error": "generation_failed", "message": "x"}))
+        with self.assertRaises(HTTPException) as e:
+            attempt(RuntimeError("boom"))
+        self.assertEqual(e.exception.detail["message"], ai_gate.TECH_ISSUE, "the second failure stops them")
+        with self.assertRaises(HTTPException) as e:
+            attempt()
+        self.assertEqual(e.exception.detail["error"], "ai_stopped", "two failures stop the counsellor, as for scripts")
+        with gated_free(object(), c):                         # no gate (tests, DEV_MODE): just runs
+            pass
+
     def test_consult(self):
         from fastapi import HTTPException
 

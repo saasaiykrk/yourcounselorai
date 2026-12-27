@@ -58,6 +58,9 @@ class GrowthScript {
   /// The counsellor's own script, pasted (no topic, no free guide; the Ethics Guard only warns).
   final bool own;
 
+  /// "Your own topic": funny, trend and story-time reels come without a free guide (one can still be made).
+  bool get guideOffered => (script['own_topic'] as Map?)?['guide'] != false;
+
   /// When it was written, in the phone's time zone (null if the server sent none).
   final DateTime? createdAt;
 

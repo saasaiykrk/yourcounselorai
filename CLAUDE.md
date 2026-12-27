@@ -44,6 +44,10 @@ Other countries (25 December 2026): counsellors outside India get their country'
 register (rule 8); the clinical assistant and clinical screens stay India-only.
 Topic banks (`app/growth/rules/topic-banks/`, 13 December 2026): each counsellor confirms a topic's 4 points before
 using it (a sensitive topic needs a second confirmation); an admin can hide any topic for everyone.
+Your own topic (27 December 2026, `app/growth/own_topics.py`, styles in `app/growth/rules/data/own-topic.json`): any
+topic, psychology or general / trending, gets 4 AI-suggested points the counsellor confirms, then the script and guide
+as for a bank topic. News facts only from the counsellor; the AI never takes a side; sensitive topics as above, never
+funny.
 
 AI limits and support (27 December 2026): every Growth AI request passes the AI safety gate (`app/ai_gate.py`:
 per-counsellor failure stop, misuse limits, a pause for everyone, a daily spending ceiling, feature switches; videos
