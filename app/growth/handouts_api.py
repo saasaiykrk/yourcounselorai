@@ -138,6 +138,10 @@ def install(app, store, ai, brand_kit_required, credits=None):
         look = body.look or old.get("look") or "clean"
         angle = body.angle or old.get("angle") or "howto"
         language = body.language or script["language"]
+        if language == script["language"] and not guide_render.LANGUAGES.get(language, {}).get("on"):
+            # Owner, 27 Dec 2026 (app/growth/languages.py): guides for a script in a language they don't have yet
+            # (Marathi, Tamil, German…) are made in English, with the register's English crisis wording.
+            language = "en"
         if gtype not in guide_render.TYPES or look not in guide_render.LOOKS or angle not in handouts.ANGLES:
             raise HTTPException(422, {"error": "invalid", "message": "Choose a guide type, look and angle from the list."})
         lang = guide_render.LANGUAGES.get(language)

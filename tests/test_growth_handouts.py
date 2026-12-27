@@ -409,6 +409,27 @@ class HandoutApiTests(unittest.TestCase):
         self.assertIn("native speaker", self.client.post(
             "/v1/growth/handouts", json={"script_id": sid, "remake": True, "language": "ta"}).json()["detail"]["message"])
 
+    def test_a_script_in_a_language_guides_dont_have_yet_gets_an_english_guide(self):
+        # Owner, 27 Dec 2026: a Marathi script's guide was refused ("Guides in Marathi come once…"), and German, French,
+        # Arabic and Urdu weren't even in the guide list. Guides for those scripts are made in English
+        # (app/growth/languages.py), whether the app sends the script's language (older apps) or nothing.
+        from app.growth import languages
+        for code in languages.EXTRA:
+            with self.subTest(language=code):
+                sid = self.add_script(language=code)
+                g = self.make(sid, language=code)
+                self.assertEqual(g["language"], "en")
+                self.assertEqual(self.model.calls[-2]["language"], "en", "the AI writes it in English")
+                again = self.make(sid, remake=True)
+                self.assertEqual(again["language"], "en")
+                self.client.put(f"/v1/growth/handouts/{g['id']}/take", json={"text": "Start with one small change."})
+                self.client.put(f"/v1/growth/handouts/{g['id']}/agree")
+                pdf = self.client.get(f"/v1/growth/handouts/{g['id']}/pdf")
+                self.assertTrue(pdf.content.startswith(b"%PDF"), code)
+        sid = self.add_script(language="mr")
+        r = self.client.post("/v1/growth/handouts", json={"script_id": sid, "remake": True, "language": "ta"})
+        self.assertEqual(r.json()["detail"]["error"], "language_not_supported", "choosing another such language still")
+
     def test_booking_line_set_changed_reset_and_kept_on_remake(self):
         sid = self.add_script()
         r = self.client.put("/v1/growth/brand-kit", json={

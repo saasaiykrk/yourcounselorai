@@ -457,6 +457,37 @@ class ScriptDbTests(unittest.TestCase):
         self.assertEqual(db.delete_account(cid), "deleted")
         self.assertEqual(q("select 1 from growth_scripts where clinician_id=%s", cid), [])
 
+    def test_every_listed_language_saves_a_script_and_its_guide(self):
+        # Owner, 27 Dec 2026: Marathi scripts were written by the AI and then lost with "Something went wrong": the
+        # tables still allowed only English, Hindi and Hinglish (migrations 025, 026). Every language in the list saves.
+        import psycopg
+
+        from app import db
+        from app.growth import languages
+        from app.growth.store import DbStore
+        db._DSN = URL
+        store, cid = DbStore(db._conn), str(uuid.uuid4())
+        with psycopg.connect(URL, autocommit=True) as c:
+            c.execute("insert into auth.users (id, email) values (%s,%s)", (cid, f"gl-{cid[:8]}@clinic.test"))
+            c.execute("""insert into clinicians (id, role, registration_body, registration_number, full_name, level,
+                           verification_status, consent_version, consent_at) values (%s,'psychologist','RCI','A1',
+                           'Dr X','L2','verified','v5',now())""", (cid,))
+        try:
+            for i, code in enumerate(languages.ALL):
+                with self.subTest(language=code):
+                    kw = "LANG" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[i]
+                    row = store.create_script(cid, {"topic_id": "REL-001", "topic_version": 1,
+                                                    "hook_family": "storytelling", "language": code, "keyword": kw,
+                                                    "script": make_script(), "score": None, "guard": {"block": False},
+                                                    "skill_version": "1.0", "rules_version": "0.1.0"})
+                    self.assertEqual(row["language"], code)
+                    g = store.save_handout(cid, {"script_id": row["id"], "keyword": kw, "language": code,
+                                                 "handout": {"title": "x"}, "score": None, "guard": {"block": False},
+                                                 "pages": 1, "skill_version": "3.0", "rules_version": "0.1.0"})
+                    self.assertEqual(g["language"], code)
+        finally:
+            db.delete_account(cid)
+
 
 if __name__ == "__main__":
     unittest.main()
