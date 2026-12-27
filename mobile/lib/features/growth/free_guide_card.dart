@@ -35,7 +35,8 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
   String? _type; // null = suggested for this topic
   String _look = 'clean';
   String _angle = 'howto';
-  late String _language = widget.script.language;
+  // Owner, 27 Dec 2026: a script in a language guides don't have yet (Marathi, Tamil, German…) gets an English guide.
+  late String _language = _guideLanguage(widget.script.language, GuideOptions.fallback);
   bool _loading = true;
   bool _busy = false;
   String? _error;
@@ -79,6 +80,10 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
     _load();
   }
 
+  /// [wanted] if guides can be made in it, else English.
+  static String _guideLanguage(String wanted, GuideOptions options) =>
+      options.languages.any((c) => c.id == wanted && c.available) ? wanted : 'en';
+
   Future<void> _load() async {
     final repo = ref.read(growthRepositoryProvider);
     try {
@@ -87,6 +92,7 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
       final all = results[0] as List<GrowthHandout>;
       setState(() {
         _options = results[1] as GuideOptions;
+        _language = _guideLanguage(_language == 'en' ? widget.script.language : _language, _options);
         _guide = all.where((h) => h.scriptId == widget.script.id).firstOrNull;
         _loading = false;
       });

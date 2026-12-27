@@ -44,12 +44,18 @@ class _Repo extends PreviewGrowthRepository {
   }
 }
 
-Future<(_Repo, List<String>)> _pump(WidgetTester tester, {List<Override> extra = const []}) async {
+Future<(_Repo, List<String>)> _pump(
+  WidgetTester tester, {
+  List<Override> extra = const [],
+  String language = 'en',
+}) async {
   tester.view.physicalSize = const Size(430, 2600) * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   final repo = _Repo();
-  final s = await repo.approveScript((await repo.createScript(topicId: kPreviewTopics.first.id, language: 'en')).id);
+  final s = await repo.approveScript(
+    (await repo.createScript(topicId: kPreviewTopics.first.id, language: language)).id,
+  );
   final exported = <String>[];
   await tester.pumpWidget(
     ProviderScope(
@@ -145,6 +151,16 @@ void main() {
     expect(find.byKey(const ValueKey('fg-make')), findsOneWidget);
     expect(find.textContaining('comment "CALM"'), findsOneWidget);
   });
+
+  for (final code in ['mr', 'de']) {
+    testWidgets('a script in $code (no guides in it yet) gets an English guide', (tester) async {
+      // Owner, 27 Dec 2026: Marathi preselected "Marathi (coming soon)"; German wasn't in the list at all.
+      final (repo, _) = await _pump(tester, language: code);
+      await tester.tap(find.byKey(const ValueKey('fg-make')));
+      await tester.pumpAndSettle();
+      expect(repo.made.single['language'], 'en');
+    });
+  }
 
   testWidgets('choose, make, confirm My take, then open the PDF', (tester) async {
     final (repo, exported) = await _pump(tester);

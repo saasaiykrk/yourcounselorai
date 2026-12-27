@@ -795,3 +795,9 @@ Run it in Supabase first: the new server saves and reads that column at sign-up 
   the old rule (the mobile number's country code).
 - The country can be changed in Edit profile until the first payment; after that only by support.
 - A ₹ payment made with a card from outside India is still refunded in full.
+
+## Scripts and guides in every language (run migration 037)
+Owner, 27 Dec 2026. `db/migrations/037_growth_all_languages.sql`: the scripts and guides tables allowed only English,
+Hindi and Hinglish, so a script written in Marathi (or any of the 13 later languages) was lost when saving
+("Something went wrong"; its credit was given back). Safe to run before or after deploying the server. Guides for those
+languages are made in English until their crisis wording is reviewed.
