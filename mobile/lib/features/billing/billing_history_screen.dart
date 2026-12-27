@@ -37,6 +37,7 @@ String _planName(String plan, String? type, String? period) {
     'growth_pack' => 'Credits',
     'reel_pack' => 'Credits top-up',
     'daily' => 'Free credits of the day',
+    'demo' => 'Webinar demo credits',
     'sub_30' => 'Monthly · 30 reports',
     'sub_50' => 'Monthly · 50 reports',
     'byok' => 'Own-key access fee',

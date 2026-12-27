@@ -75,6 +75,7 @@
     const p = state.profile;
     document.title = `Book with ${p.display_name} · YourCounselor`;
     $("name").textContent = p.display_name;
+    $("demo-banner").hidden = !p.demo;
     $("avatar").textContent = (p.display_name.replace(/^(dr|mr|mrs|ms|prof)\.?\s+/i, "")[0] || "?").toUpperCase();
     $("role").textContent = p.role;
     $("bio").textContent = p.bio || "";

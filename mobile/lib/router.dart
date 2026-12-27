@@ -16,6 +16,7 @@ import 'features/consult/consult_screen.dart';
 import 'features/consult/drafting_screen.dart';
 import 'features/consult/reply_screen.dart';
 import 'features/consultation/consultation_screen.dart';
+import 'features/demo/demo_widgets.dart';
 import 'features/education/education_screen.dart';
 import 'features/gallery/gallery_screen.dart';
 import 'features/growth/brand_kit_screen.dart';
@@ -43,6 +44,7 @@ GoRouter buildRouter({String initialLocation = '/'}) {
       GoRoute(path: '/details', builder: (_, _) => const DetailsScreen()),
       GoRoute(path: '/sign-up', builder: (_, _) => const DetailsScreen(signUp: true)),
       GoRoute(path: '/pending', builder: (_, _) => const PendingScreen()),
+      GoRoute(path: '/demo-ended', builder: (_, _) => const DemoEndedScreen()),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => HomeShell(shell: shell),
         branches: [

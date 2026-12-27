@@ -94,6 +94,8 @@ class GoogleCalendarTests(unittest.TestCase):
                            consent_version) values (%s,'Dr. Asha Rao','psychologist','RCI','L2','verified','v1')""",
                       (self.cid,))
         main.app.dependency_overrides[main.verified_clinician] = lambda: {**db.get_clinician(self.cid), "id": self.cid}
+        for dep in (main.growth_clinician, main.booking_clinician, main.billing_clinician):  # demo-aware
+            main.app.dependency_overrides[dep] = main.app.dependency_overrides[main.verified_clinician]
         svc = main.BOOKING
         self.saved = (svc.cfg, svc.store, svc.store_on, svc.sealer, svc.mailer, svc.limit, svc.google, svc.vault)
         svc.cfg = SimpleNamespace(public_base_url="https://yc.test", cron_token="cron-secret-123",

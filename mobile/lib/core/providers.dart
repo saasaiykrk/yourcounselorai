@@ -70,6 +70,12 @@ final adminRepositoryProvider = Provider<AdminRepository>(
 /// The signed-in clinician's profile and verified level. Re-read with `ref.invalidate(meProvider)`.
 final meProvider = FutureProvider.autoDispose<Me>((ref) => ref.watch(profileRepositoryProvider).me());
 
+/// Starts a webinar demo with the code typed (POST /v1/demo/redeem).
+final redeemDemoProvider = Provider<Future<void> Function(String code)>(
+  (ref) =>
+      (code) => ref.read(apiClientProvider).redeemDemo(code),
+);
+
 /// Records that the clinician accepted updated terms (POST /v1/me/consent).
 final acceptTermsProvider = Provider<Future<void> Function(String version)>(
   (ref) =>

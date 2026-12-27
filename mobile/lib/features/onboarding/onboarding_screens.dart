@@ -17,13 +17,18 @@ import '../../core/widgets/brand.dart';
 import '../../core/widgets/layout.dart';
 import '../../core/widgets/mobile_number_field.dart';
 import '../../core/widgets/surfaces.dart';
+import '../demo/demo_widgets.dart';
 
 /// Where a signed-in clinician belongs, from their server-side profile.
 String routeForProfile(Me me) {
   if (me.needsProfile) return '/details';
-  if (me.isVerified) return '/consult';
+  if (me.isVerified || me.demoActive) return homeRouteFor(me);
+  if (me.demoEnded) return '/demo-ended';
   return '/pending';
 }
+
+/// The first tab (owner, 27 Dec 2026): Growth Studio when it is on, else the calendar.
+String homeRouteFor(Me me) => me.growth ? '/growth' : (me.isVerified ? '/consult' : '/calendar');
 
 String _messageFor(Object error) => switch (error) {
   AuthFailure(:final message) => message,
@@ -550,7 +555,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
       ref.invalidate(meProvider);
       // Approved at once when the admin's "Skip verification" switch is on; otherwise waiting.
       final me = await ref.read(meProvider.future).catchError((_) => const Me(verificationStatus: 'pending'));
-      if (mounted) context.go(me.isVerified ? '/consult' : '/pending');
+      if (mounted) context.go(routeForProfile(me));
     } catch (e) {
       if (mounted) {
         setState(
@@ -772,8 +777,8 @@ class _PendingScreenState extends ConsumerState<PendingScreen> {
       ref.invalidate(meProvider);
       final me = await ref.read(meProvider.future);
       if (!mounted) return;
-      if (me.isVerified) {
-        context.go('/consult');
+      if (me.isVerified || me.demoActive || me.demoEnded) {
+        context.go(routeForProfile(me));
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(me.isRejected ? 'We could not verify this registration.' : 'Still being checked.')),
@@ -789,6 +794,26 @@ class _PendingScreenState extends ConsumerState<PendingScreen> {
   Future<void> _signOut() async {
     await ref.read(authServiceProvider).signOut();
     if (mounted) context.go('/welcome');
+  }
+
+  /// A webinar demo code: Growth Studio and a demo booking page for some hours, while verification goes on.
+  Future<void> _enterCode() async {
+    final code = await showDialog<String>(context: context, builder: (_) => const DemoCodeDialog());
+    if (code == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(redeemDemoProvider)(code);
+      ref.invalidate(meProvider);
+      final me = await ref.read(meProvider.future);
+      if (mounted) context.go(routeForProfile(me));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e is BillingRefused ? e.message : _messageFor(e))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -808,6 +833,12 @@ class _PendingScreenState extends ConsumerState<PendingScreen> {
               ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
               : const Text('Check status'),
         ),
+        if (!rejected)
+          TextButton(
+            key: const ValueKey('demo-code'),
+            onPressed: _busy ? null : _enterCode,
+            child: const Text('I have a webinar code'),
+          ),
         TextButton(onPressed: _signOut, child: const Text('Sign out')),
         TextButton(
           onPressed: () => context.push('/account/delete'),

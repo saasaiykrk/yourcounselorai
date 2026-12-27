@@ -19,6 +19,9 @@ class Me {
     this.unlocked,
     this.growth = false,
     this.consentVersion,
+    this.demoActive = false,
+    this.demoEndsAt,
+    this.demoEnded = false,
   });
 
   factory Me.fromJson(Map<String, dynamic> json) => Me(
@@ -36,6 +39,9 @@ class Me {
     registrationNumber: json['registration_number'] as String?,
     mobile: json['mobile'] as String?,
     consentVersion: json['consent_version'] as String?,
+    demoActive: (json['demo'] as Map?)?['active'] == true,
+    demoEndsAt: DateTime.tryParse('${(json['demo'] as Map?)?['ends_at'] ?? ''}'),
+    demoEnded: (json['demo'] as Map?)?['ended'] == true,
     unlocked: (json['features'] as Map?)?['unlocked'] is List
         ? {for (final f in (json['features'] as Map)['unlocked'] as List) '$f'}
         : null,
@@ -85,6 +91,12 @@ class Me {
 
   /// AI-Guided Case Taking is part of the plan (BYOK Scale or Scale).
   bool get guidedIncluded => has('guided_own_key') || has('guided_included');
+
+  /// A webinar demo (owner, 27 Dec 2026): Growth Studio, the booking page and appointments with its credits until
+  /// [demoEndsAt]. [demoEnded]: it ran out and no plan was bought, so the account waits for a plan.
+  final bool demoActive;
+  final DateTime? demoEndsAt;
+  final bool demoEnded;
 
   bool get needsProfile => verificationStatus == 'none';
   bool get isVerified => verificationStatus == 'verified' && level != null;

@@ -34,7 +34,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Qu
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import booking, byok, notify
+from . import booking, byok, demo, notify
 from .google_calendar import GoogleCalendar, GoogleError
 
 UTC = timezone.utc
@@ -343,7 +343,12 @@ def install_short_links(app: FastAPI) -> None:
     def booking_short(slug: str):
         if not booking.SLUG_RE.match(slug) or slug in booking.RESERVED_SLUGS or "--" in slug:
             raise HTTPException(404, "not found")
-        return FileResponse(WEB / "index.html", media_type="text/html", headers=headers)
+        return FileResponse(WEB / "index.html", media_type="text/html", headers=_page_headers(headers, slug))
+
+
+def _page_headers(headers: dict, slug: str) -> dict:
+    """A webinar demo's page (demo-xxxx) is kept out of search engines."""
+    return {**headers, "X-Robots-Tag": "noindex, nofollow"} if demo.is_demo_slug(slug) else headers
 
 
 def install(app: FastAPI, svc: BookingService, verified_clinician, features=None) -> None:
@@ -423,6 +428,11 @@ def install(app: FastAPI, svc: BookingService, verified_clinician, features=None
         if s["enabled"] and svc.sealer is None:
             raise HTTPException(503, {"error": "booking_unavailable",
                                       "message": "Online booking is not switched on for this server yet."})
+        # demo-xxxx links belong to webinar demos (app/demo.py): never chosen, and a demo keeps its own.
+        saved = (svc.store.get_settings(c["id"]) or {}).get("slug")
+        if (demo.is_demo_slug(s["slug"]) or demo.is_demo_slug(saved)) and s["slug"] != saved:
+            raise HTTPException(422, {"error": "invalid", "message": "Links starting with demo- are kept for demos."
+                                      if not demo.is_demo_slug(saved) else "A demo page keeps its demo link."})
         if not svc.store.slug_free(s["slug"], c["id"]):
             raise HTTPException(409, {"error": "slug_taken", "message": "That link name is taken. Try another."})
         try:
@@ -718,7 +728,8 @@ border-radius:16px;padding:28px}}h1{{color:#3F0079;font-size:22px;margin:0 0 10p
                 "photo": f"/v1/public/booking/{s['slug']}/photo?v={s['photo_version']}" if s.get("has_photo")
                 else None,
                 "timezone": s["timezone"], "slot_minutes": s["slot_minutes"], "max_advance_days": s["max_advance_days"],
-                "approval": s["approval"], "tags": [{"id": k, "label": v} for k, v in booking.TAGS.items()]}
+                "approval": s["approval"], "tags": [{"id": k, "label": v} for k, v in booking.TAGS.items()],
+                "demo": demo.is_demo_slug(s["slug"])}
 
     @app.get("/v1/public/booking/{slug}/photo")
     def public_photo(slug: str):
@@ -748,6 +759,8 @@ border-radius:16px;padding:28px}}h1{{color:#3F0079;font-size:22px;margin:0 0 10p
         if not body.consent:
             raise HTTPException(422, {"error": "consent_required",
                                       "message": "Please agree to share your first name and email with this consultant."})
+        if demo.is_demo_slug(s["slug"]) and svc.store.appointment_count(s["clinician_id"]) >= demo.MAX_TEST_BOOKINGS:
+            raise HTTPException(409, {"error": "demo_full", "message": demo.BOOKINGS_FULL})
         try:
             start = booking.parse_utc(body.starts_at)
             first, mail = booking.validate_client(body.first_name, body.email)
@@ -790,7 +803,7 @@ border-radius:16px;padding:28px}}h1{{color:#3F0079;font-size:22px;margin:0 0 10p
     @app.get("/book/manage/{token}")
     @app.get("/book/{slug}")             # links shared before the short /<link name> address keep working
     def booking_page(slug: str = "", token: str = ""):
-        return FileResponse(WEB / "index.html", media_type="text/html", headers=headers)
+        return FileResponse(WEB / "index.html", media_type="text/html", headers=_page_headers(headers, slug))
 
     # --- scheduled delivery -----------------------------------------------------------------------
     @app.post("/v1/internal/booking/deliver")

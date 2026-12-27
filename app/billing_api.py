@@ -315,6 +315,16 @@ class BillingService:
         return GrowthOwnKeyError(err.code, err.message)
 
     # --- Credits (owner, 26 December 2026): one wallet for Growth Studio and AI Reel Studio --------------
+    def has_plan(self, cid) -> bool:
+        """A plan (Learn, Practice, Launch, BYOK Scale or Scale) is running now. Pricing off: everyone has one."""
+        _, cfg = self.config()
+        if not (self.store_on() and cfg["enabled"]):
+            return True
+        try:
+            return bool(self.store.plan_features(cid, cfg)["plans"])
+        except Exception:                                      # noqa: BLE001 - fail closed
+            return False
+
     def member(self, c: dict) -> bool:
         """On Scale or BYOK Scale now: member prices and top-ups of 4."""
         return bool(self.features(c["id"]) & {"daily_credits", "byok_daily_credits"})

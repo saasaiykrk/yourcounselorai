@@ -6,7 +6,7 @@
 
 const PLAN = { learn: "Learn", practice: "Practice", launch: "Launch Trial", byok_scale: "BYOK Scale", scale: "Scale",
                scale_extra: "Scale · extra AI-Guided report", per_report: "Per report", manual: "Credits given by admin",
-               print: "Single print (education page)", growth_pack: "Credits (packs of 50 and 100)", reel_pack: "Credits top-up (Scale and BYOK Scale)", daily: "Free credits of the day",
+               print: "Single print (education page)", growth_pack: "Credits (packs of 50 and 100)", reel_pack: "Credits top-up (Scale and BYOK Scale)", daily: "Free credits of the day", demo: "Webinar demo credits",
                sub_30: "Monthly · 30 reports (retired)", sub_50: "Monthly · 50 reports (retired)", byok: "Own API key (retired)" };
 const TIERS = ["launch", "learn", "practice", "byok_scale", "scale"];
 const CARDS = [...TIERS, "per_report", "print", "growth_pack", "reel_pack"];

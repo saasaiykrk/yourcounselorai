@@ -69,6 +69,8 @@ class BookingApiTests(unittest.TestCase):
                                consent_version) values (%s,%s,'psychologist','RCI','L2','verified','v1')""", (who, name))
         self.who = self.cid
         main.app.dependency_overrides[main.verified_clinician] = lambda: {**db.get_clinician(self.who), "id": self.who}
+        for dep in (main.growth_clinician, main.booking_clinician, main.billing_clinician):  # demo-aware
+            main.app.dependency_overrides[dep] = main.app.dependency_overrides[main.verified_clinician]
         svc = main.BOOKING
         self.saved = (svc.cfg, svc.store, svc.store_on, svc.sealer, svc.mailer, svc.limit)
         svc.cfg = SimpleNamespace(public_base_url="https://yc.test", cron_token="cron-secret-123")
@@ -139,7 +141,7 @@ class BookingApiTests(unittest.TestCase):
         self.assertEqual(prof.status_code, 200)
         self.assertEqual(set(prof.json()), {"display_name", "bio", "role", "timezone", "slot_minutes",
                                             "max_advance_days", "approval", "tags", "address", "phone", "links",
-                                            "photo"})
+                                            "photo", "demo"})
         self.assertEqual(self.slots(), [at(9), at(9, 30), at(10), at(10, 30), at(12), at(12, 30)],
                          "working periods with a break between them")
         page = self.client.get(f"/book/{self.slug}")

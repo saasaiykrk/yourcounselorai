@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/api/api_models.dart';
 import '../../core/config.dart';
 import '../../core/providers.dart';
 import '../billing/renewal_reminder.dart';
+import '../demo/demo_widgets.dart';
 import '../history/history_screen.dart';
 
 /// Bottom navigation between Consult, History, Calendar, Education, Growth Studio and Account. Growth shows only
@@ -15,10 +17,15 @@ class HomeShell extends ConsumerStatefulWidget {
 
   final StatefulNavigationShell shell;
 
+  static const consultBranch = 0;
   static const historyBranch = 1;
   static const calendarBranch = 2;
   static const educationBranch = 3;
   static const growthBranch = 4;
+  static const accountBranch = 5;
+
+  /// Left to right: Growth · Calendar · Knowledge · Consult · History · Account (branch numbers stay as in the router).
+  static const tabOrder = [growthBranch, calendarBranch, educationBranch, consultBranch, historyBranch, accountBranch];
 
   @override
   ConsumerState<HomeShell> createState() => _HomeShellState();
@@ -78,6 +85,19 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     }
   }
 
+  /// "Demo: N hours left · Choose a plan" above the screen while a webinar demo runs.
+  Widget _withDemo(Me? me, Widget child) {
+    if (me == null || !me.demoActive || me.isVerified) return child;
+    return Column(
+      children: [
+        DemoBanner(me: me),
+        Expanded(
+          child: MediaQuery.removePadding(context: context, removeTop: true, child: child),
+        ),
+      ],
+    );
+  }
+
   void _go(int i) {
     final shell = widget.shell;
     // History is re-read every time it is opened (a consult may have just finished).
@@ -106,11 +126,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     final shell = widget.shell;
     final me = ref.watch(meProvider).value;
-    final growth = me?.growth == true && me?.verificationStatus == 'verified';
-    // The branches shown, in order; the Growth branch stays in the router either way.
+    final demo = me?.demoActive == true && me?.isVerified != true;
+    final growth = me?.growth == true && (me?.verificationStatus == 'verified' || demo);
+    // The branches shown, left to right (owner, 27 Dec 2026: Growth first, the most used); the Growth branch stays in
+    // the router either way. A webinar demo (not yet verified) has no Consult or History: those need verification.
     final shown = [
-      for (var i = 0; i < _tabs.length; i++)
-        if (i != HomeShell.growthBranch || growth || shell.currentIndex == i) i,
+      for (final i in HomeShell.tabOrder)
+        if ((i != HomeShell.growthBranch || growth || shell.currentIndex == i) &&
+            !(demo && (i == HomeShell.consultBranch || i == HomeShell.historyBranch)))
+          i,
     ];
     final selected = shown.indexOf(shell.currentIndex).clamp(0, shown.length - 1);
     void go(int i) => _go(shown[i]);
@@ -132,13 +156,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               ],
             ),
             const VerticalDivider(width: 1),
-            Expanded(child: shell),
+            Expanded(child: _withDemo(me, shell)),
           ],
         ),
       );
     }
     return Scaffold(
-      body: shell,
+      body: _withDemo(me, shell),
       bottomNavigationBar: NavigationBar(
         selectedIndex: selected,
         onDestinationSelected: go,

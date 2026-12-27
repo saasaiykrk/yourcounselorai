@@ -6,7 +6,7 @@ Videos were real files (0:50, 2:10, 2:11, 3:00), edited by the real video worker
 **Result: 42 of 42 passed.**
 
 ## Plans and prices
-- PASS: Plan prices are Learn ₹499 / ₹3,999, Practice ₹999 / ₹7,999, BYOK Scale ₹1,999 / ₹14,999, and Scale ₹2,999 / ₹23,999.
+- PASS: Plan prices are Learn ₹599 / ₹3,999 (final prices, 27 Dec 2026), Practice ₹999 / ₹7,999, BYOK Scale ₹1,999 / ₹14,999, and Scale ₹2,999 / ₹23,999.
 - PASS: Launch Trial costs ₹599 and gives 4 credits and no reports.
 - PASS: The Launch Trial actually gives 4 Growth credits and 0 AI-Guided reports.
 - PASS: Anyone can buy a single AI-Guided report. Today's price is ₹199; change it in admin.

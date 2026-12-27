@@ -183,6 +183,29 @@ How it is protected:
   old value as `BYOK_ENCRYPTION_KEY_PREVIOUS`, the new one as `BYOK_ENCRYPTION_KEY`, and raise
   `BYOK_KEY_VERSION` by 1. Each saved key is re-encrypted with the new value the next time it is used.
 
+## Webinar demo codes and final prices (run migration 035)
+
+1. **Database (before deploying this release, after 034):** Supabase → SQL Editor → run
+   `db/migrations/035_demo_codes.sql` (safe to run again; nothing stored is changed). Without it, demo codes are off
+   and everything else works as before.
+2. **Make a code:** web admin → Demos → New demo code: the code (e.g. WEBINAR27), sign-ups in all, sign-ups a day
+   (optional, India time), from when to when, Growth Studio credits (4) and hours (24). Switch it off at any time.
+   The table shows sign-ups (in all and today), how many bought a plan and how many demos run now; "Sign-ups" lists
+   name, email and mobile for follow-up.
+3. **What a demo gives** (`app/demo.py`): a new account (real email and mobile, consent given) taps "I have a webinar
+   code" on the "We're verifying you" screen. For the code's hours: Growth Studio with its credits (once), and a
+   demo booking page at a random demo-xxxx link (a "Demo page" banner, hidden from search, 5 test bookings, emails
+   to the counsellor only). Never the clinical assistant, AI-Guided reports or a level. One demo per account and per
+   mobile number; verified accounts and accounts with a plan get none.
+4. **After the demo:** a plan bought (during or after) keeps the account and its work and removes the demo page and
+   test bookings; the real page goes live after verification, as usual. No plan: the account is kept, locked on
+   "Choose a plan"; 7 days after the demo ended its demo page, test bookings and the scripts made in it are removed
+   (when an admin opens Demos or someone redeems a code).
+5. **Final prices (owner, 27 December 2026):** set in web admin → Pricing Plans: Learn ₹599 / ₹3,999, Practice
+   ₹999 / ₹7,999, BYOK Scale ₹1,999 / ₹14,999, Scale ₹2,999 / ₹23,999; the yearly "was" price is 12 months (₹7,188,
+   ₹11,988, ₹23,988, ₹35,988); "Outside India: ₹ per $1" = 50. These are also the code defaults (the rate stays 0 in
+   code, so dollars appear only once it is set).
+
 ## Credits wallet (run migration 034)
 
 1. **Database (before deploying this release):** Supabase → SQL Editor → run `db/migrations/034_credits_wallet.sql`

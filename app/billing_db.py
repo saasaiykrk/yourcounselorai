@@ -23,7 +23,7 @@ CREDIT_PLANS = ("per_report", "scale", "launch", "scale_extra", "manual", "sub_3
 # Growth Studio credits (owner, 26 Dec 2026): one wallet, rows with report_type 'growth' (bought, granted, Launch's,
 # today's free ones: "daily"). Rows of a Complete reel bought before then ('reel') no longer pay for anything.
 _PAYS = {"guided": ("scale", "launch", "byok_scale", "scale_extra", "manual", "sub_30", "sub_50"), "direct": ("manual", "sub_30", "sub_50"),
-         "growth": ("growth_pack", "reel_pack", "daily"), "reel": ()}
+         "growth": ("growth_pack", "reel_pack", "daily", "demo"), "reel": ()}
 _TIERS_SQL = "('learn','practice','launch','byok_scale','scale')"
 
 
@@ -31,7 +31,7 @@ def _counts_credits(e: dict) -> bool:
     """Rows that hold credits (and so can run out). A plan's own row (Learn, Practice, ...) holds none:
     it is the access; Scale's reports are in its monthly allowance rows."""
     return e["plan"] in ("per_report", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack", "reel_pack",
-                         "daily") or (
+                         "daily", "demo") or (
         e["plan"] in ("scale", "launch", "byok_scale") and e.get("period") == "allowance")
 
 
@@ -188,6 +188,8 @@ def fulfil(order_id, payment_id: str, cfg: dict) -> dict:
 def _grant(c, cid, plan: str, order: dict | None, cfg: dict, *, credits: int | None = None, days: int | None = None,
            actor=None, note: str | None = None) -> dict:
     if plan in billing.TIERS:
+        from . import demo_db
+        demo_db.after_payment(c, cid)       # a webinar demo: its demo page and test bookings go (the account stays)
         return _grant_tier(c, cid, plan, order, cfg, days=days, actor=actor, note=note)
     now = _now()
     p = cfg["plans"].get(plan, {})
@@ -395,9 +397,15 @@ def plan_features(cid, cfg: dict) -> dict:
                                and status='active' and coalesce(period, '') <> 'allowance'
                                and starts_at <= now() and expires_at > now()
                              order by expires_at desc""", (str(cid),)).fetchall()
+        # A webinar demo running (no plan bought yet): its demo booking page and the calendar (app/demo.py).
+        demo = c.execute("""select 1 as on_ from demo_redemptions where clinician_id=%s and ends_at > now()
+                              and paid_at is null""", (str(cid),)).fetchone() if c.execute(
+            "select to_regclass('public.demo_redemptions') is not null as ok").fetchone()["ok"] else None
     feats: set[str] = set()
     for r in rows:
         feats.update(billing.plan_features(r["plan"], r["period"]))
+    if demo:
+        feats.update(billing.DEMO_FEATURES)
     return {"features": feats, "plans": [dict(r) for r in rows]}
 
 

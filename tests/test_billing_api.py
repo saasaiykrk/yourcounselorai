@@ -138,6 +138,8 @@ class BillingApiTests(unittest.TestCase):
                 raise main.HTTPException(403, "admin only")
             return {**row, "id": self.who}
         main.app.dependency_overrides[main.verified_clinician] = clin
+        for dep in (main.growth_clinician, main.booking_clinician, main.billing_clinician):  # demo-aware
+            main.app.dependency_overrides[dep] = main.app.dependency_overrides[main.verified_clinician]
         main.app.dependency_overrides[main.admin] = adm
         main.app.dependency_overrides[main.current_user] = lambda: {"id": self.who}
 
@@ -375,7 +377,7 @@ class BillingApiTests(unittest.TestCase):
             self.assertIn(self.client.post("/v1/billing/orders", json=bad).status_code, (409, 422), bad)
         plans = self.client.get("/v1/billing/plans").json()
         self.assertEqual([p["id"] for p in plans["plans"]], ["launch", "learn", "byok_scale", "scale", "per_report"])
-        self.assertEqual(plans["rows"][4]["label"], "AI-Guided Case Taking")
+        self.assertEqual(plans["rows"][-1]["label"], "AI-Guided Case Taking")
 
     def test_launch_trial_is_once_per_account(self):
         self.configure(billing.validate({"enabled": True}))

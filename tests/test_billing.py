@@ -63,9 +63,10 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual([p[n]["name"] for n in billing.TIERS],
                          ["Learn", "Practice", "Launch Trial", "BYOK Scale", "Scale"])
         self.assertEqual({n: (p[n]["price_month"], p[n]["price_year"], p[n]["was_year"]) for n in billing.TIERS},
-                         # Owner, 26 Dec 2026: a year costs about 8 months; BYOK Scale's year stays ₹14,999.
-                         {"learn": (49900, 399900, 0), "practice": (99900, 799900, 999900), "launch": (59900, 0, 0),
-                          "byok_scale": (199900, 1499900, 1999900), "scale": (299900, 2399900, 2999900)})
+                         # Final prices (owner, 27 Dec 2026); the yearly price struck through is 12 monthly payments.
+                         {"learn": (59900, 399900, 718800), "practice": (99900, 799900, 1198800),
+                          "launch": (59900, 0, 0), "byok_scale": (199900, 1499900, 2398800),
+                          "scale": (299900, 2399900, 3598800)})
         self.assertEqual((p["learn"]["trial_days"], p["scale"]["guided_per_month"], p["scale"]["extra_price"]),
                          (90, 10, 12900))
         self.assertEqual(p["per_report"]["prices"], {"guided": 19900, "direct": 9900}, "per report unchanged")
@@ -305,12 +306,14 @@ class PriceTests(unittest.TestCase):
         self.assertEqual([p["id"] for p in view["plans"]], ["per_report", "launch", "learn", "byok_scale", "scale"])
         scale = view["plans"][4]
         self.assertEqual(scale, {**scale, "kind": "tier", "badge": "Launch offer", "price_year": 2399900,
-                                 "was_year": 2999900, "price_month": 299900, "periods": ["month", "year"]})
+                                 "was_year": 3598800, "price_month": 299900, "periods": ["month", "year"]})
         self.assertEqual(scale["table"]["guided"], "10 per month · extra ₹129 each")
         self.assertEqual(view["plans"][3]["table"]["guided"], "Unlimited, with your own AI key")
         learn = view["plans"][2]
         self.assertEqual((learn["trial_days"], learn["table"]["library"], learn["table"]["pdf"]), (90, "Included", None))
-        self.assertEqual([r["label"] for r in view["rows"]][0], "Full practice library")
+        # Owner, 27 Dec 2026: Growth Studio first, AI-Guided Case Taking last.
+        self.assertEqual([r["key"] for r in view["rows"]], ["growth", "booking", "appointments", "pdf", "library",
+                                                            "guided"])
         self.assertNotIn("print", [p["id"] for p in view["plans"]], "bought from the page, not the plans list")
 
     def test_rupees_use_indian_grouping(self):
