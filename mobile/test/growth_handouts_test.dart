@@ -153,12 +153,12 @@ void main() {
   });
 
   for (final code in ['mr', 'de']) {
-    testWidgets('a script in $code (no guides in it yet) gets an English guide', (tester) async {
-      // Owner, 27 Dec 2026: Marathi preselected "Marathi (coming soon)"; German wasn't in the list at all.
+    testWidgets('a script in $code gets its guide in $code, and English can be chosen', (tester) async {
+      // Owner, 27 Dec 2026: "I made 2 scripts in Marathi… the PDF is in English only."
       final (repo, _) = await _pump(tester, language: code);
       await tester.tap(find.byKey(const ValueKey('fg-make')));
       await tester.pumpAndSettle();
-      expect(repo.made.single['language'], 'en');
+      expect(repo.made.single['language'], code);
     });
   }
 
@@ -265,13 +265,17 @@ void main() {
     expect(find.textContaining('client details'), findsOneWidget);
   });
 
-  testWidgets('regional languages show as coming soon; the server message is shown', (tester) async {
-    final (repo, _) = await _pump(tester);
+  testWidgets('the language list: the script\'s language, English and the Brand Kit\'s; the server message is shown', (
+    tester,
+  ) async {
+    final (repo, _) = await _pump(tester, language: 'mr');
     await tester.tap(find.text('Change style (optional)'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('fg-language')));
     await tester.pumpAndSettle();
-    expect(find.text('Tamil (coming soon)'), findsOneWidget);
+    expect(find.text('Marathi'), findsWidgets);
+    expect(find.text('Tamil'), findsNothing, reason: 'not their script\'s language nor in their Brand Kit');
+    expect(find.textContaining('coming soon'), findsNothing);
     await tester.tap(find.text('English').last);
     await tester.pumpAndSettle();
     repo.refuse = true;

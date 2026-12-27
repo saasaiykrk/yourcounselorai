@@ -36,7 +36,8 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
   String? _type; // null = suggested for this topic
   String _look = 'clean';
   String _angle = 'howto';
-  // Owner, 27 Dec 2026: a script in a language guides don't have yet (Marathi, Tamil, German…) gets an English guide.
+  // Owner, 27 Dec 2026: the guide comes in the script's language (a Marathi script, a Marathi guide); English can
+  // always be chosen instead.
   late String _language = _guideLanguage(widget.script.language, GuideOptions.fallback);
   bool _loading = true;
   bool _busy = false;
@@ -93,7 +94,7 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
       final all = results[0] as List<GrowthHandout>;
       setState(() {
         _options = results[1] as GuideOptions;
-        _language = _guideLanguage(_language == 'en' ? widget.script.language : _language, _options);
+        _language = _guideLanguage(widget.script.language, _options);
         _guide = all.where((h) => h.scriptId == widget.script.id).firstOrNull;
         _loading = false;
       });
@@ -236,7 +237,7 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
           child: _dropdown(
             'fg-language',
             'Language',
-            _options.languages,
+            _languageChoices(),
             _language,
             (v) => setState(() => _language = v!),
           ),
@@ -246,6 +247,22 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
     const SizedBox(height: 10),
     _dropdown('fg-angle', 'How it is told', _options.angles, _angle, (v) => setState(() => _angle = v!)),
   ];
+
+  /// The script's language, English, and the other languages in their Brand Kit (they approve every guide, so it
+  /// has to be a language they read), in the server's order.
+  List<GuideChoice> _languageChoices() {
+    final kit = ref.watch(brandKitProvider).value?.list('languages') ?? const <String>[];
+    final keep = {
+      widget.script.language,
+      'en',
+      _language,
+      ...(kit.isEmpty ? const ['hi', 'hinglish'] : kit),
+    };
+    return [
+      for (final c in _options.languages)
+        if (keep.contains(c.id)) c,
+    ];
+  }
 
   String _name(List<GuideChoice> list, String id) => list.where((c) => c.id == id).firstOrNull?.name ?? id;
 

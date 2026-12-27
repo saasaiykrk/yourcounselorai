@@ -1,5 +1,16 @@
 # growth-studio — change log
 
+## guide-engine 3.2, guide-grader 3.1, guides in every script language — 27 December 2026
+**Approved by:** the owner (Fabeminds): "I made 2 scripts in Marathi and they came out well, but the PDF is in English
+only… fix it for other languages too", and "the PDF in the same language as the script, or the option to select
+English".
+**Changed:** a free guide now comes in its script's language by default (all 16 languages), and English can always be
+chosen instead. Languages beyond English, Hindi and Hinglish carry `meaning_en` (the English meaning of every part,
+never printed), which the Ethics Guard checks as well as the guide, exactly as scripts do; the grader fails a
+`meaning_en` that leaves anything out. Each language prints its own fixed headings (`app/growth/guide_labels.py`,
+app mechanics only; to be checked by a native speaker) and its own font. The crisis line and the disclaimer stay the
+register's English wording for these languages until translations are approved (CLAUDE.md rule 8).
+
 ## guide-engine 3.1 — 26 December 2026
 **Approved by:** the owner (Fabeminds): free guides from the counsellor's own scripts too, in Scale's daily pack
 ("1 PDF, from the AI or own script").

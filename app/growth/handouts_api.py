@@ -137,11 +137,9 @@ def install(app, store, ai, brand_kit_required, credits=None):
         gtype = body.guide_type or old.get("type") or handouts.default_type(topic)
         look = body.look or old.get("look") or "clean"
         angle = body.angle or old.get("angle") or "howto"
+        # Owner, 27 Dec 2026: the guide comes in the script's language (a Marathi script, a Marathi guide), and English
+        # can always be chosen instead. Any other language must be one in their Brand Kit: they approve every guide.
         language = body.language or script["language"]
-        if language == script["language"] and not guide_render.LANGUAGES.get(language, {}).get("on"):
-            # Owner, 27 Dec 2026 (app/growth/languages.py): guides for a script in a language they don't have yet
-            # (Marathi, Tamil, German…) are made in English, with the register's English crisis wording.
-            language = "en"
         if gtype not in guide_render.TYPES or look not in guide_render.LOOKS or angle not in handouts.ANGLES:
             raise HTTPException(422, {"error": "invalid", "message": "Choose a guide type, look and angle from the list."})
         lang = guide_render.LANGUAGES.get(language)
@@ -150,7 +148,7 @@ def install(app, store, ai, brand_kit_required, credits=None):
         if not lang["on"]:
             raise HTTPException(422, {"error": "language_not_supported",
                                       "message": guide_render.NOT_YET.format(name=lang["name"])})
-        if language != script["language"] and language not in (c["brand_kit"].get("languages") or []):
+        if language not in (script["language"], "en") and language not in (c["brand_kit"].get("languages") or []):
             raise HTTPException(422, {"error": "language_not_in_kit",
                                       "message": f"Add {lang['name']} to your Brand Kit languages first: you approve "
                                                  "every guide, so it has to be a language you read."})
@@ -165,7 +163,8 @@ def install(app, store, ai, brand_kit_required, credits=None):
                                   guard_fields=lambda g: handouts.guard_fields(g, brand=brand, sensitive=topic.sensitive,
                                                                                language=language),
                                   extra_check=lambda g: handouts.extra_problems(
-                                      g, script["script"], same_language=language == script["language"]))
+                                      g, script["script"], same_language=language == script["language"],
+                                      language=language))
             except core.GrowthAIError as e:
                 raise HTTPException(502, {"error": "generation_failed", "message": e.message})
 

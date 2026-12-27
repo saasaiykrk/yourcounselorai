@@ -47,20 +47,14 @@ YC = {"deep_purple": "#3F0079", "royal_purple": "#6A11BA", "brand_pink": "#E83C7
       "ink": "#1E1030", "muted": "#5A5068", "line": "#E6DDF0", "lavender": "#F1ECF7", "pink_tint": "#FCE6EF"}
 CRISIS_RED = "#8E2A2A"
 
-# Languages. A language is switched on only when the register has its crisis line and the Ethics Guard has its word
-# lists (both reviewed by a native speaker). The others are listed so the app can say "coming soon".
-LANGUAGES = {
-    "en": {"name": "English", "on": True},
-    "hinglish": {"name": "Hinglish", "on": True},
-    "hi": {"name": "Hindi", "on": True},
-    "mr": {"name": "Marathi", "on": False}, "gu": {"name": "Gujarati", "on": False},
-    "bn": {"name": "Bengali", "on": False}, "ta": {"name": "Tamil", "on": False},
-    "te": {"name": "Telugu", "on": False}, "kn": {"name": "Kannada", "on": False},
-    "ml": {"name": "Malayalam", "on": False}, "pa": {"name": "Punjabi", "on": False},
-    "or": {"name": "Odia", "on": False},
-}
-NOT_YET = ("Guides in {name} come once its crisis line and safety word lists are reviewed by a native speaker. "
-           "Choose English, Hinglish or Hindi for now.")
+# Languages: every language a script can be written in (app/growth/languages.py). Owner, 27 Dec 2026: a Marathi
+# script's guide came out in English; guides now follow the script's language, and English can always be chosen.
+# Languages beyond en/hi/hinglish print their own headings (guide_labels.py) and the register's English crisis line
+# and disclaimer until their translations are approved (rule 8).
+from . import languages as _languages  # noqa: E402
+
+LANGUAGES = {code: {"name": name, "on": True} for code, name in _languages.NAMES.items()}
+NOT_YET = "Guides in {name} aren't available. Choose another language from the list."
 
 # The fixed words on every guide (app mechanics, not clinical content). Hindi and Hinglish: please have a native
 # speaker check these before wide use.
@@ -119,6 +113,10 @@ LABELS = {
            "edu": "केवल जानकारी के लिए; थेरेपी, निदान या चिकित्सा सलाह नहीं", "cut": "काटकर रख लें"},
 }
 
+
+from .guide_labels import EXTRA_LABELS as _EXTRA_LABELS  # noqa: E402
+
+LABELS.update(_EXTRA_LABELS)
 
 class LanguageNotAvailable(ValueError):
     pass
@@ -240,6 +238,16 @@ def _safe_css(css: str):
     return jinja2.utils.markupsafe.Markup(css)
 
 
+# The other writing systems (Marathi uses Devanagari). Every font stack in guide.css ends with these, so each letter
+# is drawn by the font that has it.
+_SCRIPT_FONTS = (("Noto Sans Gujarati", "NotoSansGujarati"), ("Noto Sans Bengali", "NotoSansBengali"),
+                 ("Noto Sans Tamil", "NotoSansTamil"), ("Noto Sans Telugu", "NotoSansTelugu"),
+                 ("Noto Sans Kannada", "NotoSansKannada"), ("Noto Sans Malayalam", "NotoSansMalayalam"),
+                 ("Noto Sans Gurmukhi", "NotoSansGurmukhi"), ("Noto Sans Oriya", "NotoSansOriya"),
+                 ("Noto Sans Arabic", "NotoSansArabic"))
+SCRIPT_STACK = ", ".join(f"'YC {fam}'" for fam, _ in _SCRIPT_FONTS)
+
+
 def _font_faces() -> str:
     faces = [("Inter", "Inter-Regular", 400, "normal"), ("Inter", "Inter-SemiBold", 600, "normal"),
              ("Inter", "Inter-Italic", 400, "italic"), ("Poppins", "Poppins-Regular", 400, "normal"),
@@ -251,7 +259,9 @@ def _font_faces() -> str:
              ("Noto Sans Devanagari", "NotoSansDevanagari-Regular", 400, "normal"),
              ("Noto Sans Devanagari", "NotoSansDevanagari-SemiBold", 600, "normal"),
              ("Noto Sans Devanagari", "NotoSansDevanagari-Bold", 700, "normal"),
-             ("Noto Serif Devanagari", "NotoSerifDevanagari-Bold", 700, "normal")]
+             ("Noto Serif Devanagari", "NotoSerifDevanagari-Bold", 700, "normal"),
+             *[(fam, f"{file}-{wname}", w, "normal") for fam, file in _SCRIPT_FONTS
+               for wname, w in (("Regular", 400), ("Bold", 700))]]
     # Private family names ("YC …"): a system font with the same name can never be used instead of ours,
     # so guides lay out the same on every machine.
     return "\n".join(f"@font-face {{ font-family: 'YC {fam}'; src: url('{(FONTS / (f + '.ttf')).as_uri()}'); "
@@ -278,6 +288,8 @@ def html(guide: dict, brand: dict, *, guide_type: str, look: str, branding: str,
         g=guide, b=brand, L=LABELS[language], lang=language, look=look, branding=branding, pal=pal, book=book,
         qr=qr_svg(book["url"], pal["p"]) if book["url"] else None, photo=photo_uri, initials=initials,
         series=series, safe=safety(brand, language, sensitive), font_faces=_safe_css(_font_faces()), made_with_yc=made_with_yc,
+        script_fonts=_safe_css(SCRIPT_STACK), rtl=_languages.rtl(language),
+        nonlatin=language not in ("en", "hinglish", "de", "fr"),
         fit=max(0, min(FIT_STEPS, fit)),
         meta=" · ".join(str(v) for v in (brand.get("qualification"), brand.get("registration_no"), brand.get("city")) if v))
 

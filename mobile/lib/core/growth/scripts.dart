@@ -206,12 +206,24 @@ class GuideOptions {
       (id: 'myth', name: 'Myth-busting', available: true),
       (id: 'someone_you_care', name: 'For someone you care about', available: true),
     ],
+    // Every language a script can be written in (app/growth/languages.py).
     languages: [
       (id: 'en', name: 'English', available: true),
-      (id: 'hinglish', name: 'Hinglish', available: true),
       (id: 'hi', name: 'Hindi', available: true),
-      (id: 'mr', name: 'Marathi', available: false),
-      (id: 'ta', name: 'Tamil', available: false),
+      (id: 'hinglish', name: 'Hinglish', available: true),
+      (id: 'mr', name: 'Marathi', available: true),
+      (id: 'gu', name: 'Gujarati', available: true),
+      (id: 'bn', name: 'Bengali', available: true),
+      (id: 'ta', name: 'Tamil', available: true),
+      (id: 'te', name: 'Telugu', available: true),
+      (id: 'kn', name: 'Kannada', available: true),
+      (id: 'ml', name: 'Malayalam', available: true),
+      (id: 'pa', name: 'Punjabi', available: true),
+      (id: 'ur', name: 'Urdu', available: true),
+      (id: 'or', name: 'Odia', available: true),
+      (id: 'de', name: 'German', available: true),
+      (id: 'fr', name: 'French', available: true),
+      (id: 'ar', name: 'Arabic', available: true),
     ],
   );
 }

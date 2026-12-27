@@ -93,8 +93,9 @@ class HelperTests(unittest.TestCase):
         self.assertEqual([x["id"] for x in o["types"]], list(TYPES))
         self.assertEqual([x["id"] for x in o["looks"]], ["clean", "notebook", "calm", "bold"])
         langs = {x["id"]: x["available"] for x in o["languages"]}
-        self.assertEqual({k for k, v in langs.items() if v}, {"en", "hinglish", "hi"})
-        self.assertTrue({"mr", "ta", "bn", "gu"} <= {k for k, v in langs.items() if not v}, "listed, not yet on")
+        from app.growth import languages
+        self.assertEqual(set(langs), set(languages.ALL), "every script language has guides (owner, 27 Dec 2026)")
+        self.assertTrue(all(langs.values()))
 
         class T:
             tool_type = "script"
@@ -230,7 +231,41 @@ class RendererTests(unittest.TestCase):
         self.assertIn("मेरी बात", page)
         self.assertEqual(self.render("myth_fact", language="hinglish")[1], 2)
         with self.assertRaises(guide_render.LanguageNotAvailable):
-            self.render(language="mr")
+            self.render(language="xx")
+
+    def test_a_guide_in_every_script_language(self):
+        """Owner, 27 Dec 2026: a Marathi script's PDF came out in English. Every language a script can be written in
+        prints its guide with its own headings and its own font, in 2 pages; Urdu and Arabic right to left. The crisis
+        line and disclaimer stay the register's English wording for these languages (rule 8)."""
+        from app.growth import guide_labels, languages
+        for code in languages.EXTRA:
+            with self.subTest(language=code):
+                page = guide_render.html(EXAMPLES["cheat_sheet"], BRAND, guide_type="cheat_sheet", look="clean",
+                                         branding="own", language=code)
+                self.assertIn(guide_labels.EXTRA_LABELS[code]["my_take"], page)
+                self.assertIn(crisis.short_line("en"), page)
+                html_tag = f'<html lang="{code}"' + (' dir="rtl">' if languages.rtl(code) else ">")
+                self.assertIn(html_tag, page)
+                self.assertEqual(self.render("cheat_sheet", language=code)[1], 2)
+        self.assertEqual(set(guide_labels.EXTRA_LABELS), set(languages.EXTRA))
+        for code, labels in guide_labels.EXTRA_LABELS.items():
+            self.assertEqual(set(labels), set(guide_render.LABELS["en"]), code)
+            self.assertIn("{m}", labels["minute_session"], code)
+        page = guide_render.html(EXAMPLES["cheat_sheet"], BRAND, guide_type="cheat_sheet", look="clean",
+                                 branding="own", language="ta")
+        for font in ("NotoSansTamil-Regular", "NotoSansBengali-Bold", "NotoSansArabic-Regular", "NotoSansGurmukhi"):
+            self.assertIn(font, page)
+        self.assertIn("'YC Noto Sans Tamil'", page)
+
+    def test_a_guide_in_another_script_language_carries_its_english_meaning(self):
+        script = {"keyword": "BURNOUT", "points": [{"title": p["title"]} for p in EXAMPLES["cheat_sheet"]["points"]]}
+        g = {**EXAMPLES["cheat_sheet"]}
+        self.assertEqual(handouts.extra_problems(g, script, language="en"), [])
+        self.assertIn("meaning_en", " ".join(handouts.extra_problems(g, script, language="mr")))
+        long_meaning = {**g, "meaning_en": " ".join(["word"] * 400)}
+        self.assertEqual(handouts.extra_problems(long_meaning, script, language="mr"), [])
+        fields = handouts.guard_fields(long_meaning, brand=BRAND, sensitive=False, language="mr")
+        self.assertIn("meaning_en", fields, "the Ethics Guard reads the English meaning too")
 
     def test_guides_use_only_our_bundled_fonts_never_the_servers(self):
         """26 Dec 2026: the font rules were HTML-escaped (&#39;), so no bundled font loaded and the live server drew
@@ -338,8 +373,11 @@ class HandoutApiTests(unittest.TestCase):
             self.store.update_script("c1", row["id"], {"status": "approved"})
         return row["id"]
 
-    def make(self, sid, t="self_check", keyword="BURNOUT", **body):
-        self.model.answers = [{**copy.deepcopy(EXAMPLES[t]), "keyword": keyword}, api_score(9)]
+    def make(self, sid, t="self_check", keyword="BURNOUT", meaning=False, **body):
+        answer = {**copy.deepcopy(EXAMPLES[t]), "keyword": keyword}
+        if meaning:                     # a guide in a language beyond en/hi/hinglish carries its English meaning
+            answer["meaning_en"] = " ".join(["meaning"] * 400)
+        self.model.answers = [answer, api_score(9)]
         r = self.client.post("/v1/growth/handouts", json={"script_id": sid, **body})
         self.assertEqual(r.status_code, 200, r.text)
         return r.json()
@@ -402,33 +440,39 @@ class HandoutApiTests(unittest.TestCase):
         changed = self.client.put(f"/v1/growth/handouts/{g['id']}/look", json={"look": "bold"}).json()
         self.assertEqual((changed["format"]["look"], len(self.model.calls)), ("bold", calls), "no AI call")
         bad = [({"guide_type": "poster"}, "invalid"), ({"look": "neon"}, "invalid"), ({"angle": "rant"}, "invalid"),
-               ({"language": "mr"}, "language_not_supported"), ({"language": "hi"}, "language_not_in_kit")]
+               ({"language": "xx"}, "invalid"), ({"language": "mr"}, "language_not_in_kit"),
+               ({"language": "hi"}, "language_not_in_kit")]
         for extra, err in bad:
             r = self.client.post("/v1/growth/handouts", json={"script_id": sid, "remake": True, **extra})
             self.assertEqual((r.status_code, r.json()["detail"]["error"]), (422, err), extra)
-        self.assertIn("native speaker", self.client.post(
+        self.assertIn("Brand Kit", self.client.post(
             "/v1/growth/handouts", json={"script_id": sid, "remake": True, "language": "ta"}).json()["detail"]["message"])
 
-    def test_a_script_in_a_language_guides_dont_have_yet_gets_an_english_guide(self):
-        # Owner, 27 Dec 2026: a Marathi script's guide was refused ("Guides in Marathi come once…"), and German, French,
-        # Arabic and Urdu weren't even in the guide list. Guides for those scripts are made in English
-        # (app/growth/languages.py), whether the app sends the script's language (older apps) or nothing.
+    def test_a_guide_comes_in_its_scripts_language_and_english_is_always_offered(self):
+        # Owner, 27 Dec 2026: "I made 2 scripts in Marathi and they came out well, but the PDF is in English only."
+        # The guide is now written in the script's language by default (older apps send it, newer apps send nothing),
+        # and English can always be chosen instead.
         from app.growth import languages
         for code in languages.EXTRA:
             with self.subTest(language=code):
                 sid = self.add_script(language=code)
-                g = self.make(sid, language=code)
-                self.assertEqual(g["language"], "en")
-                self.assertEqual(self.model.calls[-2]["language"], "en", "the AI writes it in English")
-                again = self.make(sid, remake=True)
-                self.assertEqual(again["language"], "en")
+                g = self.make(sid, meaning=True)
+                self.assertEqual(g["language"], code)
+                self.assertEqual(self.model.calls[-2]["language"], code, "the AI writes it in the script's language")
+                again = self.make(sid, meaning=True, remake=True, language=code)
+                self.assertEqual(again["language"], code)
                 self.client.put(f"/v1/growth/handouts/{g['id']}/take", json={"text": "Start with one small change."})
                 self.client.put(f"/v1/growth/handouts/{g['id']}/agree")
                 pdf = self.client.get(f"/v1/growth/handouts/{g['id']}/pdf")
                 self.assertTrue(pdf.content.startswith(b"%PDF"), code)
         sid = self.add_script(language="mr")
+        english = self.make(sid, remake=True, language="en")
+        self.assertEqual(english["language"], "en", "English is always offered")
+        self.client.put("/v1/growth/brand-kit", json={"languages": ["hinglish"]})
+        self.assertEqual(self.make(sid, remake=True, language="en")["language"], "en",
+                         "even when English isn't in the Brand Kit")
         r = self.client.post("/v1/growth/handouts", json={"script_id": sid, "remake": True, "language": "ta"})
-        self.assertEqual(r.json()["detail"]["error"], "language_not_supported", "choosing another such language still")
+        self.assertEqual(r.json()["detail"]["error"], "language_not_in_kit", "another language must be one they read")
 
     def test_booking_line_set_changed_reset_and_kept_on_remake(self):
         sid = self.add_script()
