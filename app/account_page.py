@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import html
 
-CONTACT_EMAIL = "saas.ai.yk@gmail.com"   # the same address as kSafetyEmail in the app
+CONTACT_EMAIL = "yourcounselor@fabeminds.com"   # the same address as kSafetyEmail in the app
 
 
 def render(email: str = CONTACT_EMAIL) -> str:

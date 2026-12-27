@@ -4,7 +4,7 @@
 library;
 
 /// Where clinicians write to about safety, privacy or their data.
-const kSafetyEmail = 'saas.ai.yk@gmail.com';
+const kSafetyEmail = 'yourcounselor@fabeminds.com';
 
 class InfoSection {
   const InfoSection(this.heading, this.points);
