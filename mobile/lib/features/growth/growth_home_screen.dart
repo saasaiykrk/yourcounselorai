@@ -42,7 +42,7 @@ class GrowthHomeScreen extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           children: [
             // Owner, 27 Dec 2026: the same logo line as Consult.
             const BrandHeader(showLevel: false),
@@ -150,7 +150,8 @@ class _PathTile extends StatelessWidget {
     child: ListTile(
       enabled: enabled,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      leading: Icon(icon, color: AppColors.royalPurple),
+      // The stars are the logo's pink, like the Growth tab (owner, 27 Dec 2026).
+      leading: Icon(icon, color: icon == Icons.auto_awesome_rounded ? AppColors.brandPink : AppColors.royalPurple),
       title: Text(title, style: AppText.label),
       subtitle: Text(text, style: AppText.caption),
       trailing: Icon(enabled ? Icons.chevron_right_rounded : Icons.lock_outline, color: AppColors.muted),

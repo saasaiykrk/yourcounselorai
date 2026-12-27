@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/api_models.dart';
 import '../../core/config.dart';
 import '../../core/providers.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/widgets/brand_header.dart';
 import '../billing/renewal_reminder.dart';
 import '../demo/demo_widgets.dart';
 import '../history/history_screen.dart';
@@ -85,6 +87,30 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     }
   }
 
+  /// The logo line above the tabs that have none of their own (owner, 27 Dec 2026): Consult and Growth
+  /// Studio show the full one in their page.
+  Widget _withLogo(Widget child) {
+    final i = widget.shell.currentIndex;
+    if (i == HomeShell.consultBranch || i == HomeShell.growthBranch) return child;
+    return Column(
+      children: [
+        const ColoredBox(
+          color: AppColors.background,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, 12, 20, 0),
+              child: BrandHeader(showLevel: false), // the same size as on Consult and Growth Studio
+            ),
+          ),
+        ),
+        Expanded(
+          child: MediaQuery.removePadding(context: context, removeTop: true, child: child),
+        ),
+      ],
+    );
+  }
+
   /// "Demo: N hours left · Choose a plan" above the screen while a webinar demo runs.
   Widget _withDemo(Me? me, Widget child) {
     if (me == null || me.isVerified || !(me.demoActive || me.demoEnded)) return child;
@@ -126,6 +152,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     (Icons.person_outline_rounded, Icons.person_rounded, 'Account', 'Account'),
   ];
 
+  /// Growth's stars are the logo's pink (owner, 27 Dec 2026); the other tabs stay purple.
+  static Widget _selectedIcon(int i) =>
+      Icon(_tabs[i].$2, color: i == HomeShell.growthBranch ? AppColors.brandPink : null);
+
   /// Wide windows (the web panel on a computer, a tablet): the tabs move to a side rail.
   static const wideFrom = 840.0;
 
@@ -160,25 +190,25 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 for (final i in shown)
                   NavigationRailDestination(
                     icon: Icon(_tabs[i].$1),
-                    selectedIcon: Icon(_tabs[i].$2),
+                    selectedIcon: _selectedIcon(i),
                     label: Text(_tabs[i].$4),
                   ),
               ],
             ),
             const VerticalDivider(width: 1),
-            Expanded(child: _withDemo(me, shell)),
+            Expanded(child: _withDemo(me, _withLogo(shell))),
           ],
         ),
       );
     }
     return Scaffold(
-      body: _withDemo(me, shell),
+      body: _withDemo(me, _withLogo(shell)),
       bottomNavigationBar: NavigationBar(
         selectedIndex: selected,
         onDestinationSelected: go,
         destinations: [
           for (final i in shown)
-            NavigationDestination(icon: Icon(_tabs[i].$1), selectedIcon: Icon(_tabs[i].$2), label: _tabs[i].$3),
+            NavigationDestination(icon: Icon(_tabs[i].$1), selectedIcon: _selectedIcon(i), label: _tabs[i].$3),
         ],
       ),
     );
