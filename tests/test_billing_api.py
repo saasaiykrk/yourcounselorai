@@ -138,6 +138,8 @@ class BillingApiTests(unittest.TestCase):
                 raise main.HTTPException(403, "admin only")
             return {**row, "id": self.who}
         main.app.dependency_overrides[main.verified_clinician] = clin
+        for dep in (main.growth_clinician, main.booking_clinician, main.billing_clinician):  # demo-aware
+            main.app.dependency_overrides[dep] = main.app.dependency_overrides[main.verified_clinician]
         main.app.dependency_overrides[main.admin] = adm
         main.app.dependency_overrides[main.current_user] = lambda: {"id": self.who}
 
@@ -216,6 +218,7 @@ class BillingApiTests(unittest.TestCase):
         o = self.buy("per_report", "direct")
         self.assertEqual(o["order"]["amount"], 9900)
         self.assertEqual(o["checkout"]["key"], "rzp_test_x")
+        self.assertTrue(o["checkout"]["description"].endswith(" · Indian cards only"), "said on Razorpay's own screen")
         self.assertNotIn(KEY_SECRET, json.dumps(o))
         pid = self.rzp.pay(o["checkout"]["order_id"])
         r = self.verify(o, pid)
@@ -375,7 +378,7 @@ class BillingApiTests(unittest.TestCase):
             self.assertIn(self.client.post("/v1/billing/orders", json=bad).status_code, (409, 422), bad)
         plans = self.client.get("/v1/billing/plans").json()
         self.assertEqual([p["id"] for p in plans["plans"]], ["launch", "learn", "byok_scale", "scale", "per_report"])
-        self.assertEqual(plans["rows"][4]["label"], "AI-Guided Case Taking")
+        self.assertEqual(plans["rows"][-1]["label"], "AI-Guided Case Taking")
 
     def test_launch_trial_is_once_per_account(self):
         self.configure(billing.validate({"enabled": True}))
@@ -413,6 +416,29 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual([r["amount"] for r in self.rzp.refunds], [59900], "the second payment refunded once")
         o = billing_db.get_order(o2["order"]["id"])
         self.assertEqual((o["status"], o["refund_status"]), ("paid", "refunded"))
+
+    def test_a_rupee_price_paid_with_a_card_from_outside_india_is_refunded_and_unlocks_nothing(self):
+        # Owner, 27 Dec 2026: someone abroad who types a +91 number sees ₹ prices; Razorpay's record says the card is
+        # from outside India, so the payment is refunded in full, once, and nothing is granted.
+        self.configure(billing.validate({"enabled": True}))
+        o = self.client.post("/v1/billing/orders", json={"plan": "practice", "period": "month"}).json()
+        pid = self.rzp.pay(o["checkout"]["order_id"])
+        self.rzp.payments[pid]["international"] = True
+        r = self.verify(o, pid)
+        self.assertEqual(r.status_code, 200, r.text)
+        order = r.json()["order"]
+        self.assertEqual(order["failure_reason"], billing_db.FOREIGN_REFUND)
+        self.assertEqual((order["status"], order["refund_status"]), ("paid", "refunded"))
+        self.verify(o, pid)                                                   # reported again
+        self.webhook("payment.captured", "payment", self.rzp.payments[pid])  # and by the webhook
+        self.assertEqual([x["amount"] for x in self.rzp.refunds], [99900], "refunded once, in full")
+        self.assertFalse([e for e in billing_db.entitlements(self.cid) if e["plan"] == "practice"], "nothing granted")
+        # An Indian card (international false) for the same price works as before.
+        o2 = self.client.post("/v1/billing/orders", json={"plan": "practice", "period": "month"}).json()
+        pid2 = self.rzp.pay(o2["checkout"]["order_id"])
+        self.rzp.payments[pid2]["international"] = False
+        self.assertEqual(self.verify(o2, pid2).json()["order"]["refund_status"], None)
+        self.assertEqual(self.client.get("/v1/billing/me").json()["plan"]["id"], "practice")
 
     # --- single print (education pages) -------------------------------------------------------
     def paid(self, order):
@@ -1054,6 +1080,7 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/v1/billing/me").json()["currency"], "USD")
         o = self.buy("practice")
         self.assertEqual((o["checkout"]["currency"], o["checkout"]["amount"]), ("USD", practice["price_month"]))
+        self.assertNotIn("Indian cards", o["checkout"]["description"])
         rz = self.rzp.orders[o["checkout"]["order_id"]]
         self.assertEqual((rz["currency"], rz["amount"]), ("USD", practice["price_month"]), "Razorpay charges dollars")
         self.assertEqual(self.verify(o, self.rzp.pay(o["checkout"]["order_id"])).status_code, 200)

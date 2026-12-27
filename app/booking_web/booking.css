@@ -120,3 +120,7 @@ button:focus-visible, a:focus-visible, .date:focus-visible, .slot:focus-visible 
   h1 { font-size: 21px; }
   .dates { grid-auto-columns: 64px; }
 }
+
+/* A webinar demo's page (demo-xxxx). */
+.demo-banner { margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--check-bg);
+  color: var(--check-fg); font-weight: 700; text-align: center; }

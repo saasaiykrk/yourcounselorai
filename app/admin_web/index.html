@@ -12,6 +12,7 @@
   <script src="/admin/growth.js" defer></script>
   <script src="/admin/ai.js" defer></script>
   <script src="/admin/social.js" defer></script>
+  <script src="/admin/demos.js" defer></script>
 </head>
 <body>
   <!-- Sign in -->
@@ -88,6 +89,9 @@
         </button>
         <button type="button" id="tab-growth" data-view="growth">
           <span class="ico" data-icon="dashboard"></span><span class="lbl">Growth Studio</span>
+        </button>
+        <button type="button" id="tab-demos" data-view="demos">
+          <span class="ico" data-icon="people"></span><span class="lbl">Demos</span>
         </button>
         <button type="button" id="tab-social" data-view="social" hidden>
           <span class="ico" data-icon="sell"></span><span class="lbl">Social</span>
@@ -225,6 +229,18 @@
           <button type="button" class="btn ghost" id="refresh-ai"><span class="ico" data-icon="refresh"></span>Refresh</button>
         </header>
         <div id="ai-body"></div>
+      </section>
+
+      <!-- Webinar demo codes (demos.js) -->
+      <section id="panel-demos" hidden>
+        <header class="page-head">
+          <div>
+            <h1>Demos</h1>
+            <p class="muted">Webinar demo codes: new sign-ups who type a code get Growth Studio credits and a demo booking page for some hours. Never the clinical assistant. Accounts are kept; demo content is removed 7 days after a demo ends without a plan.</p>
+          </div>
+          <button type="button" class="btn ghost" id="refresh-demos"><span class="ico" data-icon="refresh"></span>Refresh</button>
+        </header>
+        <div id="demos-body"></div>
       </section>
 
       <!-- Growth Studio usage (growth.js) -->

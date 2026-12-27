@@ -87,15 +87,19 @@ MONTH_FEATURES = {
     "byok_scale": FEATURES["byok_scale"] + ("guided_included",),
 }
 BYOK_DAILY_CAP = 30           # own-key scripts and free guides a day on BYOK Scale: a quiet safety cap (db: byok_day_use)
+# A webinar demo (app/demo.py): its demo booking page and the calendar. Growth Studio comes from its credits.
+DEMO_FEATURES = frozenset({"booking", "appointments"})
 ALL_FEATURES = frozenset(f for fs in (*FEATURES.values(), *MONTH_FEATURES.values()) for f in fs)
 
 
 def plan_features(plan: str, period: str | None) -> frozenset:
     """What a running plan unlocks: by the month, Scale and BYOK Scale differ (MONTH_FEATURES)."""
     return frozenset(MONTH_FEATURES[plan] if period == "month" and plan in MONTH_FEATURES else FEATURES[plan])
-FEATURE_ROWS = (("library", "Full practice library"), ("pdf", "PDF downloads with your name"),
+# The order on the Plans screen (owner, 27 Dec 2026): Growth Studio first, AI-Guided Case Taking last.
+FEATURE_ROWS = (("growth", "Growth Studio (reel scripts and free guides)"),
                 ("booking", "Your booking page with your name and number"), ("appointments", "Appointments in the app"),
-                ("guided", "AI-Guided Case Taking"), ("growth", "Growth Studio (reel scripts and free guides)"))
+                ("pdf", "PDF downloads with your name"), ("library", "Full practice library"),
+                ("guided", "AI-Guided Case Taking"))
 
 
 def _tier(order: int, name: str, price_month: int, price_year: int, was_year: int = 0, **extra) -> dict:
@@ -111,21 +115,24 @@ DEFAULT_CONFIG: dict = {
     "renewal": "immediate",      # a renewal of the same plan starts when the current period ends
     "month_days": 30,            # how long "a month" and "a year" of a plan last
     "year_days": 365,
-    "usd_rate": 0,               # ₹ per $1 for clinicians outside India; 0 = everyone pays in ₹
+    # ₹ per $1 for clinicians outside India; 0 = everyone pays in ₹. Owner, 27 Dec 2026: 50 (set in the web admin;
+    # about double the ₹ price at ₹100 a dollar: ₹599 → $11.99).
+    "usd_rate": 0,
     "plans": {
         "per_report": {"enabled": True, "visible": True, "order": 5,
                        "name": "Pay per report",
                        "description": "Buy a single report when you need one.",
                        "features": ["No subscription", "Credit never expires"],
                        "prices": {"guided": 19900, "direct": 9900}},
-        # Owner, 26 December 2026: a yearly plan costs about 8 months (BYOK Scale's stays ₹14,999).
-        "learn": _tier(1, "Learn", 49900, 399900, trial_days=90),
-        "practice": _tier(2, "Practice", 99900, 799900, 999900),
-        "byok_scale": _tier(3, "BYOK Scale", 199900, 1499900, 1999900, month_reports=2, daily_credits=2,
+        # Final prices (owner, 27 December 2026): a yearly plan costs about 7 to 8 months; the yearly price struck
+        # through is 12 monthly payments.
+        "learn": _tier(1, "Learn", 59900, 399900, 718800, trial_days=90),
+        "practice": _tier(2, "Practice", 99900, 799900, 1198800),
+        "byok_scale": _tier(3, "BYOK Scale", 199900, 1499900, 2398800, month_reports=2, daily_credits=2,
                             instructions="Create a Google Gemini key at aistudio.google.com → Get API key, then paste it here. "
                                          "Make a separate key just for YourCounselor and set a monthly spend limit "
                                          "on it. Your key is checked, stored encrypted and never shown again."),
-        "scale": _tier(4, "Scale", 299900, 2399900, 2999900, guided_per_month=10, extra_price=12900, daily_credits=4),
+        "scale": _tier(4, "Scale", 299900, 2399900, 3598800, guided_per_month=10, extra_price=12900, daily_credits=4),
         # One month at ₹599 (was ₹2,999), once per account (owner, 26 December 2026): 4 Growth Studio credits and no
         # AI-Guided reports (single reports can be bought). The admin can change both.
         "launch": {**_tier(1, "Launch Trial", 59900, 0, badge="Special launch offer",

@@ -23,7 +23,7 @@ CREDIT_PLANS = ("per_report", "scale", "launch", "scale_extra", "manual", "sub_3
 # Growth Studio credits (owner, 26 Dec 2026): one wallet, rows with report_type 'growth' (bought, granted, Launch's,
 # today's free ones: "daily"). Rows of a Complete reel bought before then ('reel') no longer pay for anything.
 _PAYS = {"guided": ("scale", "launch", "byok_scale", "scale_extra", "manual", "sub_30", "sub_50"), "direct": ("manual", "sub_30", "sub_50"),
-         "growth": ("growth_pack", "reel_pack", "daily"), "reel": ()}
+         "growth": ("growth_pack", "reel_pack", "daily", "demo"), "reel": ()}
 _TIERS_SQL = "('learn','practice','launch','byok_scale','scale')"
 
 
@@ -31,7 +31,7 @@ def _counts_credits(e: dict) -> bool:
     """Rows that hold credits (and so can run out). A plan's own row (Learn, Practice, ...) holds none:
     it is the access; Scale's reports are in its monthly allowance rows."""
     return e["plan"] in ("per_report", "scale_extra", "manual", "sub_30", "sub_50", "growth_pack", "reel_pack",
-                         "daily") or (
+                         "daily", "demo") or (
         e["plan"] in ("scale", "launch", "byok_scale") and e.get("period") == "allowance")
 
 
@@ -140,6 +140,11 @@ def cancel_order(order_id, cid) -> bool:
 
 
 ONCE_REFUND = "Once per account: refunded"
+# Owner, 27 Dec 2026: a ₹ price paid with a card from outside India (the mobile number said India) is refunded in full
+# and unlocks nothing: prices outside India are in dollars.
+FOREIGN_REFUND = ("Refunded in full: ₹ prices are for Indian cards only. With a card from outside India, use your own "
+                  "mobile number to get dollar prices.")
+_REFUNDED = (ONCE_REFUND, FOREIGN_REFUND)
 
 
 def note_auto_refund(order_id, refund_id: str | None) -> None:
@@ -154,9 +159,10 @@ def note_auto_refund(order_id, refund_id: str | None) -> None:
                          where id=%s and refund_status='pending'""", (str(order_id),))
 
 
-def fulfil(order_id, payment_id: str, cfg: dict) -> dict:
+def fulfil(order_id, payment_id: str, cfg: dict, foreign_card: bool = False) -> dict:
     """Marks the order paid and grants its entitlement, once. Safe to call again for the same order
-    (checkout callback, webhook, retry): it returns the entitlement already granted."""
+    (checkout callback, webhook, retry): it returns the entitlement already granted. foreign_card: a ₹ order paid with
+    a card from outside India: nothing is granted and the whole payment is refunded (refund_due, once)."""
     with _conn() as c, c.transaction():
         o = c.execute("select * from billing_orders where id=%s for update", (str(order_id),)).fetchone()
         if o is None:
@@ -165,10 +171,15 @@ def fulfil(order_id, payment_id: str, cfg: dict) -> dict:
         ent = c.execute("select * from entitlements where order_id=%s", (str(order_id),)).fetchone()
         if ent:
             return dict(ent)
-        if o["status"] == "paid" and (o["failure_reason"] or "").startswith(ONCE_REFUND):
+        if o["status"] == "paid" and (o["failure_reason"] or "").startswith(_REFUNDED):
             return {"refund_due": False}          # already handled: refunded (or being refunded), nothing granted
         if o["status"] == "paid":
             raise RuntimeError("paid order without an entitlement")
+        if foreign_card and o["currency"] == "INR":
+            c.execute("""update billing_orders set status='paid', provider_payment_id=coalesce(%s, provider_payment_id),
+                           paid_at=now(), failure_reason=%s, refund_status='pending', updated_at=now()
+                         where id=%s""", (payment_id, FOREIGN_REFUND, str(order_id)))
+            return {"refund_due": True}
         if o["plan"] in billing.ONCE_PLANS and c.execute(
                 """select 1 from entitlements where clinician_id=%s and plan=%s and parent_id is null limit 1""",
                 (str(o["clinician_id"]), o["plan"])).fetchone():
@@ -188,6 +199,8 @@ def fulfil(order_id, payment_id: str, cfg: dict) -> dict:
 def _grant(c, cid, plan: str, order: dict | None, cfg: dict, *, credits: int | None = None, days: int | None = None,
            actor=None, note: str | None = None) -> dict:
     if plan in billing.TIERS:
+        from . import demo_db
+        demo_db.after_payment(c, cid)       # a webinar demo: its demo page and test bookings go (the account stays)
         return _grant_tier(c, cid, plan, order, cfg, days=days, actor=actor, note=note)
     now = _now()
     p = cfg["plans"].get(plan, {})
@@ -395,9 +408,15 @@ def plan_features(cid, cfg: dict) -> dict:
                                and status='active' and coalesce(period, '') <> 'allowance'
                                and starts_at <= now() and expires_at > now()
                              order by expires_at desc""", (str(cid),)).fetchall()
+        # A webinar demo running (no plan bought yet): its demo booking page and the calendar (app/demo.py).
+        demo = c.execute("""select 1 as on_ from demo_redemptions where clinician_id=%s and ends_at > now()
+                              and paid_at is null""", (str(cid),)).fetchone() if c.execute(
+            "select to_regclass('public.demo_redemptions') is not null as ok").fetchone()["ok"] else None
     feats: set[str] = set()
     for r in rows:
         feats.update(billing.plan_features(r["plan"], r["period"]))
+    if demo:
+        feats.update(billing.DEMO_FEATURES)
     return {"features": feats, "plans": [dict(r) for r in rows]}
 
 

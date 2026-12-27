@@ -119,6 +119,8 @@ class SnapshotApiTests(unittest.TestCase):
         v = self.start()
         main.app.dependency_overrides[main.verified_clinician] = lambda: {
             "id": "99999999-9999-4999-8999-999999999999", "level": "L2", "verification_status": "verified"}
+        for dep in (main.growth_clinician, main.booking_clinician, main.billing_clinician):  # demo-aware
+            main.app.dependency_overrides[dep] = main.app.dependency_overrides[main.verified_clinician]
         try:
             r = self.client.patch(f"/v1/consultations/{v['id']}/snapshot", headers=ME, json={"fields": {}})
         finally:

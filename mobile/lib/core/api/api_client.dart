@@ -38,6 +38,9 @@ class ApiClient {
   /// Updated terms accepted (asked once when [AppConfig.consentVersion] changes).
   Future<void> acceptTerms(String version) => _send('POST', '/v1/me/consent', body: {'consent_version': version});
 
+  /// A webinar demo code (owner, 27 Dec 2026): Growth Studio credits and a demo booking page for some hours.
+  Future<void> redeemDemo(String code) => _send('POST', '/v1/demo/redeem', body: {'code': code});
+
   Future<void> submitProfile(ProfileSubmission profile) => _send('POST', '/v1/profile', body: profile.toJson());
 
   /// Create account, before the email code (no sign-in yet): the server keeps the details and makes them

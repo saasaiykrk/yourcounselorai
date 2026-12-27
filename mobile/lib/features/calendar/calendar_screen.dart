@@ -299,6 +299,15 @@ class _LinkCard extends StatelessWidget {
               ),
             ],
           ),
+          if (home.pageWaitsForVerification) ...[
+            const SizedBox(height: 8),
+            const NoticeBanner(
+              key: ValueKey('page-waits'),
+              icon: Icons.schedule_rounded,
+              tone: Tone.check,
+              text: "Your booking page goes live once we've checked your registration. Your calendar works now.",
+            ),
+          ],
           const SizedBox(height: 8),
           SelectableText(
             home.bookingUrl ?? '',

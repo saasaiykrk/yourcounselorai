@@ -58,11 +58,17 @@ def get_settings(cid) -> dict | None:
 
 
 def public_settings(slug: str) -> dict | None:
-    """Settings of an enabled booking page whose consultant is verified, else None."""
+    """Settings of an enabled booking page whose consultant is verified, or a webinar demo's page (demo-xxxx) while
+    the demo runs and no plan has been bought (app/demo.py); else None."""
     with _conn() as c:
+        demo = "false"
+        if slug.startswith("demo-") and c.execute(
+                "select to_regclass('public.demo_redemptions') is not null as ok").fetchone()["ok"]:
+            demo = """exists (select 1 from demo_redemptions r where r.clinician_id = c.id and r.ends_at > now()
+                                and r.paid_at is null)"""
         return c.execute(
             f"""select {_SETTINGS_COLS}, c.role from booking_settings s join clinicians c on c.id = s.clinician_id
-                where s.slug=%s and s.enabled and c.verification_status='verified'""", (slug,)).fetchone()
+                where s.slug=%s and s.enabled and (c.verification_status='verified' or {demo})""", (slug,)).fetchone()
 
 
 def save_settings(cid, s: dict) -> dict:
@@ -223,8 +229,18 @@ def book(cid, settings: dict, starts_at: datetime, *, source: str, sealer, detai
 
 
 def _enqueue(c, appt_id, kind: str, recipient: str, due_at: datetime | None = None) -> None:
-    c.execute("insert into booking_notifications (appointment_id, kind, recipient, due_at) values (%s,%s,%s,%s)",
-              (str(appt_id), kind, recipient, due_at or _now()))
+    # A webinar demo's page (demo-xxxx; app/demo.py) emails only the counsellor, never whoever made the test booking.
+    c.execute("""insert into booking_notifications (appointment_id, kind, recipient, due_at)
+                 select %s,%s,%s,%s where not (%s = 'client' and exists (
+                   select 1 from appointments a join booking_settings s on s.clinician_id = a.clinician_id
+                   where a.id = %s and s.slug like 'demo-%%'))""",
+              (str(appt_id), kind, recipient, due_at or _now(), recipient, str(appt_id)))
+
+
+def appointment_count(cid) -> int:
+    """Every appointment this consultant has ever had (a demo page takes at most 5)."""
+    with _conn() as c:
+        return c.execute("select count(*) as n from appointments where clinician_id=%s", (str(cid),)).fetchone()["n"]
 
 
 def _reminder(c, row) -> None:

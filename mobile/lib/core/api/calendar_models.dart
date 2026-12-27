@@ -233,6 +233,7 @@ class CalendarHome {
     this.bookingReady = true,
     this.emailReady = false,
     this.timezones = const ['Asia/Kolkata'],
+    this.pageWaitsForVerification = false,
   });
 
   factory CalendarHome.fromJson(Map<String, dynamic> j) {
@@ -247,6 +248,7 @@ class CalendarHome {
           ? CalendarSummary.fromJson(j['summary'] as Map<String, dynamic>)
           : null,
       today: j['today'] is String ? DateTime.parse(j['today'] as String) : dayOf(DateTime.now()),
+      pageWaitsForVerification: j['page_waits_for_verification'] == true,
       bookingReady: ready['booking'] != false,
       emailReady: ready['email'] == true,
       timezones: [
@@ -256,6 +258,9 @@ class CalendarHome {
   }
 
   final bool configured;
+
+  /// Paid before verification: the calendar works; the public booking page goes live once the registration is checked.
+  final bool pageWaitsForVerification;
   final BookingSettings settings;
   final String? bookingUrl;
   final List<WorkWindow> windows;

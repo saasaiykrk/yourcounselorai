@@ -9,6 +9,11 @@ DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v)?.toLocal() : nu
 
 List<String> _strings(Object? v) => [for (final x in (v as List? ?? const [])) '$x'];
 
+/// Owner, 27 Dec 2026: shown wherever ₹ prices are bought (the server refunds a ₹ payment made with a foreign card).
+const indianCardsNote =
+    '₹ prices are for Indian cards only. With a card from outside India, use your own mobile number to get dollar '
+    'prices, or the payment will be refunded.';
+
 /// "₹1,999" / "₹199.50" (Indian digit grouping), or "$11.99" / "$1,199" for US dollars (outside India).
 String formatMoney(int paise, [String currency = 'INR']) {
   if (currency == 'USD') {

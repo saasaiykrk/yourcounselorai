@@ -47,6 +47,7 @@ is unit-tested (tests/).
 from __future__ import annotations
 
 import json
+import logging
 import os
 import pathlib
 import re
@@ -62,7 +63,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 from typing import Annotated
 
-from . import account_page, ai_admin_api, billing_api, booking_api, byok, db, deid, education, privacy_page, status_page, web_panel
+from . import account_page, ai_admin_api, billing_api, booking_api, byok, db, deid, demo, demo_api, demo_db, education, privacy_page, status_page, web_panel
 from .ai_settings import AiStore, ModelRouter
 from .consultation import ConsultationEngine, ConsultationError, public_view
 from .growth import api as growth_api
@@ -244,6 +245,54 @@ def verified_clinician(user: dict = Depends(current_user)) -> dict:
     if not c["consent_version"]:
         raise HTTPException(403, "consent not recorded")
     return c
+
+
+def _demo_of(cid) -> dict | None:
+    """This account's webinar demo (app/demo.py), or None (none, no database, or migration 035 not run)."""
+    try:
+        return demo_db.status(cid)
+    except Exception as e:                       # noqa: BLE001 - no demo rather than no app
+        logging.getLogger(__name__).warning("demo status unavailable: %s", type(e).__name__)
+        return None
+
+
+def _demo_access(user: dict, need: str) -> dict:
+    """A verified clinician as before; otherwise a registered one (consent given) who had a webinar demo. A demo never
+    gives a level (CLAUDE.md rule 7) and never opens the clinical assistant or AI-Guided reports, which keep
+    verified_clinician. Owner, 27 Dec 2026: after paying, no waiting for what isn't clinical: Growth Studio and the
+    calendar stay open; the public booking page waits for the registration check (booking_db.public_settings).
+    need: "growth" (demo running, or a plan bought), "booking" (the same), "billing" (anyone who had a demo)."""
+    try:
+        return verified_clinician(user)
+    except HTTPException as refused:
+        if CFG.dev_mode and user["id"] == "dev-clinician":
+            raise
+        c = db.get_clinician(user["id"])
+        if not c or not c["consent_version"] or c["verification_status"] not in ("pending", "verified"):
+            raise refused
+        d = _demo_of(user["id"])
+        if not d:
+            raise refused
+        page = bool(d["active"]) and d["paid_at"] is None           # the demo booking page is live
+        if need in ("growth", "booking") and not (d["active"] or (BILLING.enabled() and BILLING.has_plan(c["id"]))):
+            raise refused
+        return {**c, "level": None, "demo": True, "demo_page": page}
+
+
+def growth_clinician(user: dict = Depends(current_user)) -> dict:
+    """Growth Studio and AI Reel Studio: verified, during a webinar demo, or after buying a plan."""
+    return _demo_access(user, "growth")
+
+
+def booking_clinician(user: dict = Depends(current_user)) -> dict:
+    """The calendar: verified, during a webinar demo, or after buying a plan. Before verification only the demo page
+    is public; a page of one's own goes live once the registration is checked."""
+    return _demo_access(user, "booking")
+
+
+def billing_clinician(user: dict = Depends(current_user)) -> dict:
+    """Plans and credits: verified, or anyone who had a webinar demo (so they can choose a plan when it ends)."""
+    return _demo_access(user, "billing")
 
 
 def admin(user: dict = Depends(current_user)) -> dict:
@@ -432,8 +481,13 @@ def me(user: dict = Depends(current_user)):
     if user.get("proven_email"):
         db.note_proven_email(user["id"], user["proven_email"])    # before the plan check: funnel plans need it
     # What the clinician's plan unlocks (library, pdf, booking, appointments, guided_own_key, guided_included).
-    unlocked = sorted(BILLING.features(user["id"])) if row["verification_status"] == "verified" else []
-    return {**{k: v for k, v in row.items() if k != "proven_email"}, "features": {**features, "unlocked": unlocked}}
+    # A webinar demo (app/demo.py): its booking page and calendar while it runs, and whether it has ended unpaid.
+    d = _demo_of(user["id"])
+    unlocked = sorted(BILLING.features(user["id"])) if row["verification_status"] == "verified" or d else []
+    out = {**{k: v for k, v in row.items() if k != "proven_email"}, "features": {**features, "unlocked": unlocked}}
+    if d:
+        out["demo"] = demo.view(d, BILLING.has_plan(user["id"]))
+    return out
 
 
 # Create account works before sign-in, so it is limited per phone (network address) and in total.
@@ -866,7 +920,8 @@ def consultation_report(conv_id: uuid.UUID, body: ReportIn, c: dict = Depends(ve
 
 
 # --- pricing, payments and "use my own key" (app/billing_api.py) ------------
-billing_api.install(app, BILLING, current_user, verified_clinician, admin)
+billing_api.install(app, BILLING, current_user, billing_clinician, admin)
+demo_api.install(app, current_user, admin, BILLING)
 
 
 # --- AI model and provider keys (web admin → AI Model; app/ai_admin_api.py) ----
@@ -887,13 +942,13 @@ def _booking_store():
 
 
 BOOKING = booking_api.BookingService(CFG, None if CFG.dev_mode else _booking_store(), lambda: not CFG.dev_mode)
-booking_api.install(app, BOOKING, verified_clinician, BILLING.features)
+booking_api.install(app, BOOKING, booking_clinician, BILLING.features)
 
 
 # --- Growth Studio (app/growth/; growth-studio-kit/PLAN.md) ------------------
 GROWTH = GrowthMemoryStore() if CFG.dev_mode else GrowthDbStore(db._conn)
 GROWTH_CREDITS = growth_credits.Billed(BILLING)      # free script a day on Scale, Growth packs (app/billing.py)
-growth_brand_kit_required = growth_api.install(app, GROWTH, verified_clinician, admin, normalize_mobile,
+growth_brand_kit_required = growth_api.install(app, GROWTH, growth_clinician, admin, normalize_mobile,
                                                credits=GROWTH_CREDITS)
 
 
@@ -918,7 +973,7 @@ if os.environ.get("REELS_ENABLED") == "1" and os.environ.get("REEL_BUCKET"):
     from video.reel.jobs import DbJobs
     from video.reel.storage import GcsStorage
     from video.reel.wake import make_waker
-    reels_api.install(app, DbJobs(db._conn), GcsStorage(os.environ["REEL_BUCKET"]), verified_clinician,
+    reels_api.install(app, DbJobs(db._conn), GcsStorage(os.environ["REEL_BUCKET"]), growth_clinician,
                       billing=BILLING, wake=make_waker(), admins_only=os.environ.get("REELS_ADMINS_ONLY") == "1")
 
 
@@ -1104,6 +1159,7 @@ _ADMIN_DIR = pathlib.Path(__file__).parent / "admin_web"
 _ADMIN_FILES = {"": ("index.html", "text/html"), "admin.js": ("admin.js", "text/javascript"),
                 "billing.js": ("billing.js", "text/javascript"), "ai.js": ("ai.js", "text/javascript"),
                 "growth.js": ("growth.js", "text/javascript"), "social.js": ("social.js", "text/javascript"),
+                "demos.js": ("demos.js", "text/javascript"),
                 "admin.css": ("admin.css", "text/css"), "logo.png": ("logo.png", "image/png"),
                 # The app's brand fonts (SIL OFL, see fonts/OFL.txt), served from here: no third-party requests.
                 "nunito-extrabold.ttf": ("fonts/Nunito-ExtraBold.ttf", "font/ttf"),
