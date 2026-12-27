@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:your_counselor/core/api/api_models.dart';
 import 'package:your_counselor/core/api/billing_models.dart';
+import 'package:your_counselor/features/billing/pricing_screen.dart';
 import 'package:your_counselor/core/auth/auth_service.dart';
 import 'package:your_counselor/core/providers.dart';
 import 'package:your_counselor/features/demo/demo_widgets.dart';
@@ -42,6 +43,13 @@ Future<void> _pumpShell(WidgetTester tester, Me me) async {
                 'name': 'Learn',
                 'price_month': 59900,
                 'periods': ['month', 'year'],
+              },
+              {
+                'id': 'practice',
+                'kind': 'tier',
+                'name': 'Practice',
+                'price_month': 99900,
+                'periods': ['month'],
               },
             ],
           }),
@@ -105,14 +113,33 @@ void main() {
 
   testWidgets('after a demo ends without a plan: Knowledge and Account stay, and Learn is offered', (tester) async {
     await _pumpShell(tester, _me(demo: _ended));
-    expect(_tabLabels(tester), ['Knowledge', 'Account']);
+    expect(_tabLabels(tester), ['Growth', 'Calendar', 'Knowledge', 'Account']);
     expect(find.text('Demo ended · Learn ₹599/month · Choose a plan'), findsOneWidget);
+
+    // Growth Studio: Learn ₹599 at least, then credits.
+    await tester.tap(find.text('Growth'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('upgrade-growth')), findsOneWidget);
+    expect(find.textContaining('Growth Studio starts with Learn at ₹599/month'), findsOneWidget);
+    expect(find.text('Choose Learn'), findsOneWidget);
+
+    // Appointments: Practice ₹999.
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('upgrade-calendar')), findsOneWidget);
+    expect(find.textContaining('start with Practice at ₹999/month'), findsOneWidget);
+
+    // Choose Practice opens the plans.
+    await tester.tap(find.text('Choose Practice'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PricingScreen), findsOneWidget);
   });
 
   testWidgets('paid before verification: Growth and Calendar open, no Consult or History, no banner', (tester) async {
     await _pumpShell(tester, _me(demo: _paid));
     expect(_tabLabels(tester), ['Growth', 'Calendar', 'Knowledge', 'Account']);
     expect(find.byKey(const ValueKey('demo-banner')), findsNothing);
+    expect(find.byKey(const ValueKey('upgrade-growth')), findsNothing);
   });
 
   testWidgets('the code dialog returns the code typed', (tester) async {

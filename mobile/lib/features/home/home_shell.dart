@@ -88,11 +88,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   /// "Demo: N hours left · Choose a plan" above the screen while a webinar demo runs.
   Widget _withDemo(Me? me, Widget child) {
     if (me == null || me.isVerified || !(me.demoActive || me.demoEnded)) return child;
+    final i = widget.shell.currentIndex;
+    final locked = me.demoEnded && !me.demoOpen;
+    final body = locked && i == HomeShell.growthBranch
+        ? const UpgradeCard(need: UpgradeNeed.growth)
+        : locked && i == HomeShell.calendarBranch
+        ? const UpgradeCard(need: UpgradeNeed.calendar)
+        : child;
     return Column(
       children: [
         DemoBanner(me: me),
         Expanded(
-          child: MediaQuery.removePadding(context: context, removeTop: true, child: child),
+          child: MediaQuery.removePadding(context: context, removeTop: true, child: body),
         ),
       ],
     );
@@ -127,14 +134,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final shell = widget.shell;
     final me = ref.watch(meProvider).value;
     final demo = me?.demoAccount == true;
-    final open = me?.demoOpen == true;
-    final growth = me?.growth == true && (me?.verificationStatus == 'verified' || open);
+    final growth = me?.growth == true && (me?.verificationStatus == 'verified' || demo);
     // The branches shown, left to right (owner, 27 Dec 2026: Growth first, the most used); the Growth branch stays in
     // the router either way. A webinar demo account (not yet verified) has no Consult or History: those need
-    // verification. When its demo ended without a plan, Knowledge and Account stay, with Learn offered.
+    // verification. When its demo ended without a plan, Growth and Calendar show the plan they need (owner, 27 Dec
+    // 2026: Learn ₹599 for Growth Studio, Practice ₹999 for appointments); Knowledge and Account stay.
     final hidden = {
       if (demo) ...{HomeShell.consultBranch, HomeShell.historyBranch},
-      if (demo && !open) HomeShell.calendarBranch,
     };
     final shown = [
       for (final i in HomeShell.tabOrder)
