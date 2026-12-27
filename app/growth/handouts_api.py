@@ -17,6 +17,10 @@ import uuid
 from . import core, guard, guide_render, handouts, own_topics, topics as topic_bank
 
 
+def _iso(t) -> str | None:
+    return t.isoformat() if hasattr(t, "isoformat") else (str(t) if t else None)
+
+
 def view(row: dict, brand: dict | None = None) -> dict:
     score = row.get("score") or {}
     h = row["handout"]
@@ -30,6 +34,8 @@ def view(row: dict, brand: dict | None = None) -> dict:
             "message": h.get("cta_body") if h.get("cta_edited") else ((brand or {}).get("guide_message") or ""),
             "message_edited": bool(h.get("cta_edited")), "references": handouts.sources(h),
             "guard": row.get("guard") or {"block": False, "blocks": [], "warnings": []},
+            # When it last changed: the app waits for a new version by this when its connection drops (27 Dec 2026).
+            "updated_at": _iso(row.get("updated_at")),
             "score": {"average": core._average(score) if score else None,
                       "pass": core.score_passes(score) if score else False}}
 

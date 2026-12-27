@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:your_counselor/core/api/api_exceptions.dart';
 import 'package:your_counselor/core/growth/brand_kit.dart';
 import 'package:your_counselor/core/growth/scripts.dart';
 import 'package:your_counselor/core/growth/topics.dart';
@@ -17,6 +18,7 @@ class _Repo extends PreviewGrowthRepository {
   final asked = <Map<String, String>>[];
   final written = <Map<String, dynamic>>[];
   bool sensitive = false;
+  bool dropConnection = false; // the server saves the script, but the reply never reaches the phone
 
   @override
   Future<Map<String, dynamic>> ownTopicPoints({
@@ -48,7 +50,9 @@ class _Repo extends PreviewGrowthRepository {
     int lengthSeconds = 40,
   }) async {
     written.add(ownTopic);
-    return super.createOwnTopicScript(ownTopic: ownTopic, language: language);
+    final s = await super.createOwnTopicScript(ownTopic: ownTopic, language: language);
+    if (dropConnection) throw const NetworkProblem(timedOut: true);
+    return s;
   }
 }
 
@@ -125,6 +129,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.written.single['title'], 'Gaslighting');
     expect(find.textContaining('script preview-'), findsOneWidget);
+  });
+
+  testWidgets('the connection drops but the script was written: the app waits for it, no error', (tester) async {
+    final (repo, pushed) = await _pump(tester);
+    repo.dropConnection = true;
+    await tester.enterText(find.byKey(const ValueKey('ot-title')), 'Exam pressure');
+    await tester.tap(find.byKey(const ValueKey('ot-suggest')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ot-check')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ot-write')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('script-write')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('script-waiting')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('script preview-'), findsOneWidget);
+    expect(repo.written, hasLength(1), reason: 'written once, never twice');
   });
 
   testWidgets("news needs the counsellor's facts; the AI never gets a news story without them", (tester) async {
