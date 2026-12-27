@@ -8,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
 import 'growth_credits_card.dart';
+import '../../core/support/report_problem.dart';
 
 /// "Post texts" of the counsellor's own script, also after approval (owner, 26 Dec 2026): the caption, pinned
 /// comment and keyword reply that go with the shared video and guide. Written by hand (free), or with AI (1 credit,
@@ -142,6 +143,7 @@ class _PostTextsCardState extends ConsumerState<PostTextsCard> {
             key: const ValueKey('pt-error'),
             style: const TextStyle(color: AppColors.crisis),
           ),
+        if (_error != null) ReportProblemLink(screen: 'Caption and comments', error: _error!),
       ],
     ),
   );

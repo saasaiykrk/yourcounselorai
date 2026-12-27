@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/api_models.dart';
 import '../../core/config.dart';
 import '../../core/providers.dart';
+import '../../core/support/report_problem.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/brand.dart';
@@ -65,7 +66,8 @@ class AccountScreen extends ConsumerWidget {
               ('Crisis numbers', () => context.push('/safety')),
               ('Clinician Terms', () => context.push('/terms')),
               ('Data Processing Agreement', () => context.push('/dpa')),
-              ('Contact the support team', () => contactSafetyTeam(context)),
+              ('Report a problem or ask for help', () => showReportProblem(context, screen: 'Account: help')),
+              ('Email the support team', () => contactSafetyTeam(context)),
               if (AppConfig.previewMode) ('Design preview: all screens', () => context.push('/gallery')),
             ],
           ),

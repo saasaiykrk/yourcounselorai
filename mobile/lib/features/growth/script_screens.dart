@@ -17,6 +17,7 @@ import 'post_texts_card.dart';
 import 'guard_banner.dart';
 import 'own_script_screen.dart';
 import 'reels/reel_workspace.dart';
+import '../../core/support/report_problem.dart';
 
 const hookNames = {
   'trending_news': 'Trending news',
@@ -187,6 +188,7 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
                 style: const TextStyle(color: AppColors.crisis),
               ),
             ),
+          if (_error != null) ReportProblemLink(screen: 'AI scripts: write', error: _error!),
           FilledButton(
             key: const ValueKey('script-write'),
             onPressed: _busy || languages.isEmpty ? null : () => _write(languages),
@@ -501,6 +503,7 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
                 style: const TextStyle(color: AppColors.crisis),
               ),
             ),
+          if (_error != null) ReportProblemLink(screen: 'AI scripts: script', error: _error!),
           if (!s.approved) ...[
             if (_dirty)
               OutlinedButton(
@@ -646,6 +649,7 @@ class _ScriptScreenState extends ConsumerState<ScriptScreen> {
                 style: const TextStyle(color: AppColors.crisis),
               ),
             ),
+          if (_error != null) ReportProblemLink(screen: 'AI scripts: script', error: _error!),
           if (!s.approved) ...[
             OutlinedButton.icon(
               key: const ValueKey('own-edit'),

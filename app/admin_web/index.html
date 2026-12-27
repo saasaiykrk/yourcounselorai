@@ -13,6 +13,7 @@
   <script src="/admin/ai.js" defer></script>
   <script src="/admin/social.js" defer></script>
   <script src="/admin/demos.js" defer></script>
+  <script src="/admin/ai_status.js" defer></script>
 </head>
 <body>
   <!-- Sign in -->
@@ -87,6 +88,9 @@
         <button type="button" id="tab-ai" data-view="ai">
           <span class="ico" data-icon="key"></span><span class="lbl">AI Model</span>
         </button>
+        <button type="button" id="tab-aistatus" data-view="aistatus">
+          <span class="ico" data-icon="shield"></span><span class="lbl">AI status</span>
+        </button>
         <button type="button" id="tab-growth" data-view="growth">
           <span class="ico" data-icon="dashboard"></span><span class="lbl">Growth Studio</span>
         </button>
@@ -96,6 +100,9 @@
         <button type="button" id="tab-social" data-view="social" hidden>
           <span class="ico" data-icon="sell"></span><span class="lbl">Social</span>
         </button>
+        <a class="nav-link" href="/support" target="_blank" rel="noopener">
+          <span class="ico" data-icon="inbox"></span><span class="lbl">Support portal ↗</span>
+        </a>
       </nav>
       <div class="me" id="who" hidden>
         <span class="avatar small" id="who-initial"></span>
@@ -105,6 +112,8 @@
     </aside>
 
     <main class="main">
+      <!-- Red alerts: what stopped, why, since when (ai_status.js). Shown on every tab until dismissed. -->
+      <div id="admin-alerts" class="admin-alerts" aria-live="polite"></div>
       <!-- Overview -->
       <section id="panel-overview" hidden>
         <header class="page-head">
@@ -241,6 +250,19 @@
           <button type="button" class="btn ghost" id="refresh-demos"><span class="ico" data-icon="refresh"></span>Refresh</button>
         </header>
         <div id="demos-body"></div>
+      </section>
+
+      <!-- AI status (ai_status.js; app/ai_gate.py, docs/AI-LIMITS.md) -->
+      <section id="panel-aistatus" hidden>
+        <header class="page-head">
+          <div>
+            <h1>AI status</h1>
+            <p class="muted">What works, what is paused and why, today's requests and spend. Switch features off or on,
+              lift a pause, switch a stopped account back on and change the limits. docs/AI-LIMITS.md explains each one.</p>
+          </div>
+          <button type="button" class="btn ghost" id="refresh-aistatus"><span class="ico" data-icon="refresh"></span>Refresh</button>
+        </header>
+        <div id="aistatus-body"></div>
       </section>
 
       <!-- Growth Studio usage (growth.js) -->

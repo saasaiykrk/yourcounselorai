@@ -13,6 +13,7 @@ import 'growth_credits_card.dart';
 import 'guide_pdf.dart';
 import 'share_message.dart';
 import 'reels/reel_workspace.dart' show scriptGuideProvider;
+import '../../core/support/report_problem.dart';
 
 /// The free guide for an approved script (2 pages, server: app/growth/handouts_api.py). Choose a type, look, angle
 /// and language; make it; read and confirm "My take" (your own words); change the look or the booking line; open or
@@ -500,6 +501,7 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
                 style: const TextStyle(color: AppColors.crisis),
               ),
             ),
+          if (_error != null) ReportProblemLink(screen: 'Free guide', error: _error!),
         ],
       ),
     );

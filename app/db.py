@@ -89,6 +89,12 @@ def delete_account(cid) -> str:
         # Funnel purchases keep their payment record, without the email.
         c.execute("""update external_purchases set email='' where clinician_id=%s
                        or lower(email) = (select lower(email) from auth.users where id=%s)""", (str(cid), str(cid)))
+        # Support tickets and the AI safety gate's counts (migration 038): the user's own contact details go too.
+        for table, col in (("support_tickets", "user_id"), ("support_tickets", "clinician_id"),
+                           ("ai_attempts", "clinician_id"), ("ai_blocks", "clinician_id"), ("ai_inflight", "clinician_id"),
+                           ("support_staff", "user_id")):
+            if c.execute("select to_regclass(%s) t", (table,)).fetchone()["t"]:
+                c.execute(f"delete from {table} where {col}=%s", (str(cid),))
         c.execute("delete from auth.users where id=%s", (str(cid),))
     return "deleted"
 
