@@ -196,6 +196,16 @@ class PriceTests(unittest.TestCase):
         del old["plans"]["growth_pack"]
         self.assertEqual(billing.validate(old)["plans"]["growth_pack"]["credits"], 50)
 
+    def test_the_country_chosen_at_sign_up_decides_rupees_or_dollars(self):
+        # Owner, 27 Dec 2026: India → ₹, any other country → $, whatever the mobile number; no country (older
+        # accounts) → the mobile number's country code; no dollar rate → everyone in ₹.
+        cfg = {**self.c, "usd_rate": 50}
+        self.assertEqual(billing.currency_for(cfg, "+447911123456", "IN"), "INR")
+        self.assertEqual(billing.currency_for(cfg, "+919876543210", "AE"), "USD")
+        self.assertEqual(billing.currency_for(cfg, "+447911123456", None), "USD")
+        self.assertEqual(billing.currency_for(cfg, "+919876543210", None), "INR")
+        self.assertEqual(billing.currency_for({**self.c, "usd_rate": 0}, "+447911123456", "GB"), "INR")
+
     def test_who_gets_growth_studio(self):
         # Credits (owner, 26 Dec 2026): Scale 4 free a day, BYOK Scale 2 (once its key is connected) and its own key
         # for scripts and guides; everyone can buy credits.
@@ -208,8 +218,8 @@ class PriceTests(unittest.TestCase):
         self.assertEqual(view["scale"]["table"]["growth"], "4 free credits a day · buy 100 for ₹849")
         self.assertEqual(view["byok_scale"]["table"]["growth"],
                          "Scripts and free guides on your own Gemini key · 2 free credits a day · buy 100 for ₹849")
-        self.assertEqual(view["practice"]["table"]["growth"], "Buy 50 for ₹500")
-        self.assertEqual(view["learn"]["table"]["growth"], "Buy 50 for ₹500")
+        self.assertEqual(view["practice"]["table"]["growth"], "20 free credits a month with your plan · buy 50 for ₹500")
+        self.assertEqual(view["learn"]["table"]["growth"], "10 free credits a month with your plan · buy 50 for ₹500")
         self.assertEqual((view["scale"]["daily_credits"], view["byok_scale"]["daily_credits"]), (4, 2))
         self.assertNotIn("growth_pack", view, "bought from Growth Studio, not the plans list")
         usd = billing.in_currency({**self.c, "usd_rate": 85}, "USD")
@@ -242,6 +252,7 @@ class PriceTests(unittest.TestCase):
         self.assertEqual(saved["plans"]["growth_pack"]["price"], 45900, "saved since: the admin's packs are kept")
 
     def test_launch_trial_is_one_month_with_four_credits_and_no_reports(self):
+        self.c["plans"]["launch"]["enabled"] = True        # switched off by default (owner, 27 Dec 2026)
         p = self.c["plans"]["launch"]
         self.assertEqual((p["price_month"], p["was_month"], p["sell_month"], p["sell_year"]), (59900, 299900, True, False))
         self.assertEqual((p["guided_reports"], p["credits"]), (0, 4), "owner, 26 Dec 2026")
@@ -300,6 +311,7 @@ class PriceTests(unittest.TestCase):
                          ["month_reports"], 0)
 
     def test_app_sees_only_enabled_visible_plans_in_order(self):
+        self.c["plans"]["launch"]["enabled"] = True        # switched off by default (owner, 27 Dec 2026)
         self.c["plans"]["practice"]["visible"] = False
         self.c["plans"]["per_report"]["order"] = 0
         view = billing.public_plans(self.c)

@@ -31,7 +31,20 @@ class PricingScreen extends ConsumerStatefulWidget {
 
 class _PricingScreenState extends ConsumerState<PricingScreen> {
   String? _busy; // which button is working: "<plan>:<type or period>"
-  String _period = 'year';
+
+  /// Owner, 27 Dec 2026: no Monthly/Yearly switch; "Choose" asks which, with what yearly saves.
+  Future<void> _choose(PlanOffer plan, String shown) async {
+    if (_busy != null) return;
+    final period = plan.periods.length < 2
+        ? shown
+        : await showModalBottomSheet<String>(
+            context: context,
+            showDragHandle: true,
+            isScrollControlled: true,
+            builder: (_) => PeriodSheet(plan: plan, currency: ref.read(billingPlansProvider).value?.currency ?? 'INR'),
+          );
+    if (period != null && mounted) await _buy(plan.id, period: period);
+  }
 
   Future<void> _buy(String plan, {String? reportType, String? period, int quantity = 1}) async {
     if (_busy != null) return;
@@ -94,8 +107,7 @@ class _PricingScreenState extends ConsumerState<PricingScreen> {
     // Growth Studio credits on sale to this counsellor (scripts, free guides, AI video edits).
     final offers = ref.watch(reelCreditsProvider).asData?.value.offers ?? const <GrowthPackOffer>[];
     final tiers = p.tiers;
-    final periods = {for (final t in tiers) ...t.periods};
-    final period = periods.contains(_period) || periods.isEmpty ? _period : periods.first;
+    const period = 'year'; // each card shows its yearly price (and the monthly one); Choose asks which
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
@@ -120,22 +132,7 @@ class _PricingScreenState extends ConsumerState<PricingScreen> {
           ],
           if (tiers.isNotEmpty) ...[
             const SizedBox(height: 22),
-            Row(
-              children: [
-                const Expanded(child: Text('Plans', style: AppText.sectionTitle)),
-                if (periods.length > 1)
-                  SegmentedButton<String>(
-                    key: const ValueKey('period'),
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: 'year', label: Text('Yearly')),
-                      ButtonSegment(value: 'month', label: Text('Monthly')),
-                    ],
-                    selected: {period},
-                    onSelectionChanged: (v) => setState(() => _period = v.first),
-                  ),
-              ],
-            ),
+            const Text('Plans', style: AppText.sectionTitle),
             const SizedBox(height: 4),
             Text(
               p.currency == 'USD'
@@ -162,7 +159,7 @@ class _PricingScreenState extends ConsumerState<PricingScreen> {
                 status: s,
                 canPay: p.paymentsAvailable,
                 busy: _busy,
-                onBuy: (per) => _buy(plan.id, period: per),
+                onBuy: (per) => _choose(plan, per),
                 onExtra: () => _buy('scale_extra'),
               ),
               const SizedBox(height: 12),
@@ -405,6 +402,15 @@ class TierCard extends StatelessWidget {
                 ],
               ),
             ),
+            if (plan.yearSaving > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Save ${formatMoney(plan.yearSaving, currency)} a year with yearly',
+                  key: ValueKey('saving-${plan.id}'),
+                  style: const TextStyle(color: AppColors.doneInk, fontWeight: FontWeight.w700),
+                ),
+              ),
           ],
           if (plan.description.isNotEmpty) ...[const SizedBox(height: 6), Text(plan.description, style: AppText.small)],
           const SizedBox(height: 10),
@@ -678,5 +684,121 @@ class NoCreditScreen extends ConsumerWidget {
         actions: [OutlinedButton(onPressed: () => context.go('/consult'), child: const Text('Back to my case'))],
       ),
     };
+  }
+}
+
+/// "Monthly or yearly?" when a plan is chosen: yearly first, with what it saves against 12 monthly payments.
+class PeriodSheet extends StatefulWidget {
+  const PeriodSheet({super.key, required this.plan, required this.currency});
+
+  final PlanOffer plan;
+  final String currency;
+
+  @override
+  State<PeriodSheet> createState() => _PeriodSheetState();
+}
+
+class _PeriodSheetState extends State<PeriodSheet> {
+  late String _period = widget.plan.periods.contains('year') ? 'year' : widget.plan.periods.first;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.plan, cur = widget.currency;
+    final saving = p.yearSaving;
+    final pct = saving > 0 ? (saving * 100 / (p.priceMonth * 12)).round() : 0;
+    String credits(String per) {
+      final n = p.rechargeCredits * (per == 'year' ? 12 : 1);
+      return n > 0 ? '$n free Growth credits' : '';
+    }
+
+    Widget option(String per) {
+      final selected = _period == per;
+      final year = per == 'year';
+      final lines = [
+        if (year) '${formatMoney((p.priceYear / 1200).round() * 100, cur)} a month, paid once a year',
+        if (!year) 'Paid every month',
+        credits(per),
+        // What this period gives differently (Scale and BYOK Scale by the month).
+        for (final e in p.tableFor(per).entries)
+          if (e.value != null && e.value != p.tableFor(year ? 'month' : 'year')[e.key]) e.value!,
+      ].where((l) => l.isNotEmpty);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: InkWell(
+          key: ValueKey('period-$per'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => setState(() => _period = per),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.lavender : AppColors.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: selected ? AppColors.royalPurple : AppColors.line, width: selected ? 1.5 : 1),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                  color: selected ? AppColors.royalPurple : AppColors.muted,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(year ? 'Yearly' : 'Monthly', style: AppText.label),
+                          if (year && saving > 0) ...[
+                            const SizedBox(width: 8),
+                            const StatusPill('Best value', tone: Tone.brand),
+                          ],
+                          const Spacer(),
+                          Text(
+                            '${formatMoney(p.price(per), cur)}/$per',
+                            style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.deepPurple),
+                          ),
+                        ],
+                      ),
+                      for (final l in lines) Text(l, style: AppText.smallMuted),
+                      if (year && saving > 0)
+                        Text(
+                          'You save ${formatMoney(saving, cur)} ($pct%) against paying monthly',
+                          style: const TextStyle(color: AppColors.doneInk, fontWeight: FontWeight.w700),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Choose ${p.name}', style: AppText.sheetTitle),
+            const SizedBox(height: 4),
+            const Text('Monthly or yearly?', style: AppText.smallMuted),
+            const SizedBox(height: 14),
+            for (final per in const ['year', 'month'])
+              if (p.periods.contains(per)) option(per),
+            const SizedBox(height: 4),
+            FilledButton(
+              key: const ValueKey('period-pay'),
+              onPressed: () => Navigator.of(context).pop(_period),
+              child: Text('Pay ${formatMoney(p.price(_period), cur)}'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

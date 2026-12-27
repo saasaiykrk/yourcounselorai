@@ -367,6 +367,7 @@ class BillingApiTests(unittest.TestCase):
     def test_disabled_plan_cannot_be_bought_and_prices_are_server_side(self):
         c = billing.validate({"enabled": True})
         c["plans"]["practice"]["enabled"] = False
+        c["plans"]["launch"]["enabled"] = True                 # switched off by default (27 Dec)
         self.configure(c)
         r = self.client.post("/v1/billing/orders", json={"plan": "practice", "period": "year"})
         self.assertEqual(r.status_code, 409)
@@ -380,8 +381,35 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual([p["id"] for p in plans["plans"]], ["launch", "learn", "byok_scale", "scale", "per_report"])
         self.assertEqual(plans["rows"][-1]["label"], "AI-Guided Case Taking")
 
+    def test_learn_and_practice_give_free_credits_with_every_payment(self):
+        # Owner, 27 Dec 2026: Learn 10 and Practice 20 free Growth credits a month, with every payment (a year: 12x).
+        self.configure({"enabled": True})
+        plans = {p["id"]: p for p in self.client.get("/v1/billing/plans").json()["plans"]}
+        self.assertEqual((plans["learn"]["recharge_credits"], plans["practice"]["recharge_credits"]), (10, 20))
+        self.assertIn("10 free credits a month with your plan", plans["learn"]["table"]["growth"])
+        self.assertNotIn("launch", plans, "Launch Trial is switched off")
+        self.paid(self.buy("learn", period="month"))
+        self.assertEqual(self.balance()["growth"], 10, "usable at once")
+        self.paid(self.buy("learn", period="month"))                  # recharged early: 10 more, at once
+        self.assertEqual(self.balance()["growth"], 20)
+        self.paid(self.buy("practice", period="year"))
+        self.assertEqual(self.balance()["growth"], 260, "a year of Practice: 12 x 20")
+        billing_db.admin_grant(self.cid, "learn", self.admin_id, "a gift", main.BILLING.config()[1], None, 30)
+        self.assertEqual(self.balance()["growth"], 260, "an admin's gift of days gives no credits")
+        self.configure({"enabled": True, "plans": {"learn": {"recharge_credits": 0}}})
+        self.paid(self.buy("learn", period="month"))
+        self.assertEqual(self.balance()["growth"], 260, "0 = none")
+        with self.assertRaises(billing.ConfigError):
+            billing.validate({"plans": {"practice": {"recharge_credits": -1}}})
+        # A refund of the plan takes its free credits back too.
+        o = self.buy("practice", period="month")
+        self.paid(o)
+        self.assertEqual(self.balance()["growth"], 280)
+        billing_db.record_refund(o["order"]["id"], "rfnd_test", 99900, self.admin_id, True, "test")
+        self.assertEqual(self.balance()["growth"], 260)
+
     def test_launch_trial_is_once_per_account(self):
-        self.configure(billing.validate({"enabled": True}))
+        self.configure(billing.validate({"enabled": True, "plans": {"launch": {"enabled": True}}}))  # off by default (27 Dec)
         plans = self.client.get("/v1/billing/plans").json()["plans"]
         self.assertEqual(plans[0]["id"], "launch")
         self.assertEqual((plans[0]["price_month"], plans[0]["was_month"], plans[0]["periods"]), (59900, 299900, ["month"]))
@@ -401,7 +429,7 @@ class BillingApiTests(unittest.TestCase):
         # Found in the owner's end-to-end check (25 Dec 2026): two checkouts opened before paying (two tabs, or
         # back and pay again) gave two trial months for two payments. The second payment grants nothing and is
         # refunded in full, once, however often Razorpay reports it.
-        self.configure(billing.validate({"enabled": True}))
+        self.configure(billing.validate({"enabled": True, "plans": {"launch": {"enabled": True}}}))  # off by default (27 Dec)
         o1 = self.client.post("/v1/billing/orders", json={"plan": "launch", "period": "month"}).json()
         o2 = self.client.post("/v1/billing/orders", json={"plan": "launch", "period": "month"}).json()
         self.paid(o1)
@@ -633,7 +661,7 @@ class BillingApiTests(unittest.TestCase):
         self.assertEqual(self.grow().kind, "credit")
 
     def test_practice_buys_fifty_for_a_year_and_each_action_uses_its_credits(self):
-        self.configure({"enabled": True})
+        self.configure({"enabled": True, "plans": {"practice": {"recharge_credits": 0}}})  # bought credits only
         self.paid(self.buy("practice"))
         e = self.grow()
         self.assertEqual((e.status_code, e.detail["error"], e.detail["plan"], e.detail["price"], e.detail["credits"]),
@@ -668,7 +696,7 @@ class BillingApiTests(unittest.TestCase):
     def test_own_scripts_and_raw_downloads_need_scale_or_credits(self):
         # Owner, 24 Dec 2026: Scale / BYOK Scale (the free script a day), or anyone with credits left.
         self.assertTrue(main.BILLING.growth_status({"id": self.cid})["own"], "pricing off: open")
-        self.configure({"enabled": True})
+        self.configure({"enabled": True, "plans": {"practice": {"recharge_credits": 0}}})  # bought credits only
         self.paid(self.buy("practice"))
         self.assertFalse(self.growth_status()["own"], "Practice with no credits: closed")
         self.paid(self.buy("growth_pack"))
@@ -718,7 +746,7 @@ class BillingApiTests(unittest.TestCase):
             return e, key
 
     def test_a_video_uses_two_credits_a_minute_and_a_failed_edit_gives_all_back(self):
-        self.configure({"enabled": True})
+        self.configure({"enabled": True, "plans": {"practice": {"recharge_credits": 0}}})  # bought credits only
         self.paid(self.buy("practice"))
         billing_db.admin_grant(self.cid, "growth_pack", self.admin_id, "test", main.BILLING.config()[1], 8, None)
         e, _ = self.reel(10)                                  # a 5-minute video, 8 credits
@@ -1069,6 +1097,32 @@ class BillingApiTests(unittest.TestCase):
     def mobile(self, number):
         with psycopg.connect(URL, autocommit=True) as c:
             c.execute("update clinicians set mobile=%s where id=%s", (number, self.cid))
+
+    def test_the_country_sets_the_prices_and_is_locked_after_a_payment(self):
+        # Owner, 27 Dec 2026: chosen at sign-up; India → ₹, anywhere else → $. A card from outside India paying a ₹
+        # price is still refunded (test_a_rupee_price_paid_with_a_card_from_outside_india_...).
+        self.configure({"enabled": True, "usd_rate": 50})
+        self.mobile("+919876543210")
+        with psycopg.connect(URL, autocommit=True) as c:
+            c.execute("update clinicians set country='AE' where id=%s", (self.cid,))
+        self.assertEqual(self.client.get("/v1/billing/plans").json()["currency"], "USD", "UAE, whatever the number")
+        with psycopg.connect(URL, autocommit=True) as c:
+            c.execute("update clinicians set country='IN' where id=%s", (self.cid,))
+        self.assertEqual(self.client.get("/v1/billing/plans").json()["currency"], "INR")
+        me = self.client.get("/v1/me").json()
+        body = {"full_name": me["full_name"] or "Dr Test", "gender": me["gender"] or "female",
+                "age": me["age_at_registration"] or 34, "role": me["role"], "registration_body": me["registration_body"],
+                "registration_number": me["registration_number"]}
+        self.assertEqual(self.client.patch("/v1/profile", json={**body, "country": "GB"}).status_code, 200,
+                         "before any payment it can be changed")
+        self.assertEqual(self.client.get("/v1/billing/plans").json()["currency"], "USD")
+        self.client.patch("/v1/profile", json={**body, "country": "IN"})
+        self.paid(self.buy("learn"))
+        r = self.client.patch("/v1/profile", json={**body, "country": "GB"})
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (409, "country_locked"))
+        self.assertEqual(self.client.patch("/v1/profile", json={**body, "country": "IN"}).status_code, 200,
+                         "the same country is fine")
+        self.assertEqual(self.client.get("/v1/billing/plans").json()["currency"], "INR")
 
     def test_a_mobile_number_from_outside_india_pays_in_dollars(self):
         self.configure({"enabled": True, "usd_rate": 85})

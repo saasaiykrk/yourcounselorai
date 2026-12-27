@@ -259,6 +259,11 @@ function planCard(id, p, form) {
       const trial = numberInput(p.trial_days, 0, 400);
       body.push(field("Free days for new clinicians", trial, "90 = 3 months. Starts by itself the first time a verified clinician opens the app; once per account. 0 = no free days."));
       more.trial_days = () => Number(trial.value);
+    }
+    if (id === "learn" || id === "practice") {
+      const rc = numberInput(p.recharge_credits ?? 0, 0, 10000);
+      body.push(field("Free Growth credits a month, with every payment", rc, "A yearly payment gives 12 times as many. Usable at once; they end with the month or year paid for. 0 = none. Changes apply to new payments."));
+      more.recharge_credits = () => Number(rc.value);
     } else if (id === "scale") {
       const n = numberInput(p.guided_per_month, 1, 10000), ex = moneyInput(p.extra_price);
       const dc = numberInput(p.daily_credits ?? 4, 0, 100);

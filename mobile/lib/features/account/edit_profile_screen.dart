@@ -10,6 +10,7 @@ import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/layout.dart';
+import '../../core/content/home_country.dart';
 import '../../core/widgets/mobile_number_field.dart';
 import '../../core/widgets/surfaces.dart';
 
@@ -49,6 +50,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
   late final _age = TextEditingController(text: widget.me.age?.toString() ?? '');
   late final _registration = TextEditingController(text: widget.me.registrationNumber ?? '');
   late MobileInput _mobile = (value: widget.me.mobile, typed: widget.me.mobile != null);
+  late String _country = widget.me.country ?? 'IN';
   late String? _gender = widget.me.gender;
   late ClinicianRole _role = ClinicianRole.values.firstWhere(
     (r) => r.apiValue == widget.me.role,
@@ -117,6 +119,8 @@ class _EditFormState extends ConsumerState<_EditForm> {
               registrationBody: _role.registrationBody,
               registrationNumber: _registrationValue,
               mobile: _mobileValue!,
+              // Sent when set before or changed now (older accounts keep going by their mobile number until then).
+              country: widget.me.country != null || _country != 'IN' ? _country : null,
             ),
           );
       ref.invalidate(meProvider);
@@ -133,6 +137,9 @@ class _EditFormState extends ConsumerState<_EditForm> {
         setState(
           () => _error = e is NetworkProblem
               ? "Couldn't reach YourCounselor. Check your connection and try again."
+              : e is BillingRefused
+              ? e
+                    .message // e.g. the country can't change after a payment
               : "Couldn't save your profile. Please try again.",
         );
       }
@@ -204,6 +211,16 @@ class _EditFormState extends ConsumerState<_EditForm> {
               fieldKey: const ValueKey('profile-mobile'),
               initial: widget.me.mobile,
               onChanged: (m) => setState(() => _mobile = m),
+            ),
+            const SizedBox(height: 16),
+            const Text('Country', style: AppText.label),
+            const SizedBox(height: 8),
+            CountryField(value: _country, onChanged: (c) => setState(() => _country = c)),
+            const SizedBox(height: 6),
+            Text(
+              '${countryNote(_country)} It can\'t be changed after a payment.',
+              key: const ValueKey('country-note'),
+              style: AppText.caption,
             ),
             const SizedBox(height: 6),
             const Text('Only our team sees these. They are never sent to the AI.', style: AppText.caption),

@@ -17,7 +17,7 @@ if HAVE:
 class PageTests(unittest.TestCase):
     def test_the_page_says_how_and_what(self):
         page = account_page.render()
-        for text in ("Account</b> → <b>Delete account", "DELETE", "saas.ai.yk@gmail.com", "What is deleted",
+        for text in ("Account</b> → <b>Delete account", "DELETE", "yourcounselor@fabeminds.com", "What is deleted",
                      "Payment records", "12-month", "can't be undone"):
             self.assertIn(text, page)
 

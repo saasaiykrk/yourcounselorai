@@ -157,7 +157,7 @@ def set_auto_approve(on: bool, admin_id) -> int:
 
 # --- sign-ups started before the email code (migration 019) -----------------------------------------
 _LEAD_COLS = ("full_name", "gender", "age", "role", "registration_body", "registration_number", "mobile",
-              "consent_version")
+              "consent_version", "country")
 
 
 def save_lead(email: str, p: dict) -> None:
@@ -187,11 +187,12 @@ def complete_lead(cid, email: str) -> bool:
             return False
         created = c.execute(
             """insert into clinicians (id, full_name, gender, age_at_registration, role, registration_body,
-                                       registration_number, mobile, consent_version, consent_at)
-                values (%s, %s, %s, %s, %s, %s, %s, %s, %s, now())
+                                       registration_number, mobile, consent_version, consent_at, country)
+                values (%s, %s, %s, %s, %s, %s, %s, %s, %s, now(), %s)
                 on conflict (id) do nothing returning id""",
             (str(cid), lead["full_name"], lead["gender"], lead["age"], lead["role"], lead["registration_body"],
-             lead["registration_number"], lead["mobile"], lead["consent_version"])).fetchone() is not None
+             lead["registration_number"], lead["mobile"], lead["consent_version"], lead.get("country"))
+        ).fetchone() is not None
         c.execute("""update signup_leads set status='completed', clinician_id=%s, completed_at=now(), updated_at=now()
                      where id=%s""", (str(cid), lead["id"]))
         if created:
@@ -213,15 +214,16 @@ def upsert_clinician_profile(cid, p: dict) -> None:
     with _conn() as c, c.transaction():
         c.execute(
             """insert into clinicians (id, full_name, gender, age_at_registration, role, registration_body,
-                                          registration_number, consent_version, consent_at, mobile)
-               values (%s,%s,%s,%s,%s,%s,%s,%s, now(), %s)
+                                          registration_number, consent_version, consent_at, mobile, country)
+               values (%s,%s,%s,%s,%s,%s,%s,%s, now(), %s, %s)
                on conflict (id) do update set full_name=excluded.full_name, gender=excluded.gender,
                  age_at_registration=excluded.age_at_registration, role=excluded.role,
                  registration_body=excluded.registration_body, registration_number=excluded.registration_number,
                  consent_version=excluded.consent_version, consent_at=now(), verification_status='pending',
-                 level=null, mobile=coalesce(excluded.mobile, clinicians.mobile)""",
+                 level=null, mobile=coalesce(excluded.mobile, clinicians.mobile),
+                 country=coalesce(excluded.country, clinicians.country)""",
             (str(cid), p["full_name"], p["gender"], p["age"], p["role"], p["registration_body"],
-             p.get("registration_number"), p["consent_version"], p.get("mobile")))
+             p.get("registration_number"), p["consent_version"], p.get("mobile"), p.get("country")))
         _auto_verify(c, cid)
 
 
@@ -236,12 +238,12 @@ def update_clinician_profile(cid, p: dict) -> dict | None:
         reverify = any((old[k] or None) != (p[k] or None) for k in ("role", "registration_body", "registration_number"))
         row = c.execute(
             """update clinicians set full_name=%s, gender=%s, age_at_registration=%s, role=%s, registration_body=%s,
-                 registration_number=%s, mobile=coalesce(%s, mobile),
+                 registration_number=%s, mobile=coalesce(%s, mobile), country=coalesce(%s, country),
                  verification_status = case when %s then 'pending' else verification_status end,
                  level = case when %s then null else level end
                where id=%s returning verification_status""",
             (p["full_name"], p["gender"], p["age"], p["role"], p["registration_body"], p["registration_number"],
-             p.get("mobile"), reverify, reverify, str(cid))).fetchone()
+             p.get("mobile"), p.get("country"), reverify, reverify, str(cid))).fetchone()
         if reverify and _auto_verify(c, cid):
             return {"verification_status": "verified", "reverify": True}
         return {"verification_status": row["verification_status"], "reverify": reverify}

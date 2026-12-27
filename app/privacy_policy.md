@@ -87,10 +87,10 @@ To delete your account, use **Account → Delete account** in the app, or follow
 YourCounselor is not for anyone under 18. We do not knowingly collect children's data from app users.
 
 ## 9. Questions and complaints
-Write to saas.ai.yk@gmail.com or to Fabeminds, 5/12, Vijay Vilas, Anandnagar, GB Road, Thane (MS), India. We acknowledge every complaint and respond within the period the law requires.
+Write to yourcounselor@fabeminds.com or to Fabeminds, 5/12, Vijay Vilas, Anandnagar, GB Road, Thane (MS), India. We acknowledge every complaint and respond within the period the law requires.
 
 ## 10. Changes
 We will post any change here and update the date above. Significant changes will be shown in the app.
 
 ## Contact
-saas.ai.yk@gmail.com
+yourcounselor@fabeminds.com

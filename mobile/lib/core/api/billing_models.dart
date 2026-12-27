@@ -70,6 +70,7 @@ class PlanOffer {
     this.guidedPerMonth = 0,
     this.extraPrice = 0,
     this.instructions = '',
+    this.rechargeCredits = 0,
   });
 
   factory PlanOffer.fromJson(Map<String, dynamic> j) => PlanOffer(
@@ -92,6 +93,7 @@ class PlanOffer {
     guidedPerMonth: _int(j['guided_per_month']),
     extraPrice: _int(j['extra_price']),
     instructions: j['instructions'] as String? ?? '',
+    rechargeCredits: _int(j['recharge_credits']),
   );
 
   /// per_report · learn · practice · byok_scale · scale
@@ -133,6 +135,14 @@ class PlanOffer {
 
   /// BYOK Scale: how to create a key.
   final String instructions;
+
+  /// Learn and Practice: free Growth credits a month with every payment (a yearly payment: 12 times as many).
+  final int rechargeCredits;
+
+  /// Both periods on sale: the yearly saving against 12 monthly payments (0 if none).
+  int get yearSaving => periods.contains('month') && periods.contains('year') && priceMonth * 12 > priceYear
+      ? priceMonth * 12 - priceYear
+      : 0;
 
   bool get isTier => kind == 'tier';
 

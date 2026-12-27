@@ -178,12 +178,13 @@ class BillingService:
         if not cfg.get("usd_rate"):
             return cfg
         if isinstance(c, dict) and "mobile" in c:
-            mobile = c["mobile"]
+            mobile, country = c["mobile"], c.get("country")
         else:
             cid = c["id"] if isinstance(c, dict) else c
             lookup = getattr(self.store, "clinician_mobile", None) if self.store_on() else None
-            mobile = lookup(cid) if lookup else None
-        return billing.in_currency(cfg, billing.currency_for(cfg, mobile))
+            where = getattr(self.store, "clinician_country", None) if self.store_on() else None
+            mobile, country = (lookup(cid) if lookup else None), (where(cid) if where else None)
+        return billing.in_currency(cfg, billing.currency_for(cfg, mobile, country))
 
     # --- what the clinician's plan unlocks ------------------------------------------------
     def features(self, cid) -> frozenset:

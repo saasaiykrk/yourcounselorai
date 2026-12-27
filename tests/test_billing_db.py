@@ -98,6 +98,7 @@ class BillingDbTests(unittest.TestCase):
 
     def test_launch_trial_gives_a_month_with_four_credits_and_no_reports_once(self):
         # Owner, 26 Dec 2026: 4 Growth Studio credits; AI-Guided reports are bought singly.
+        self.cfg["plans"]["launch"]["enabled"] = True      # switched off by default (owner, 27 Dec 2026)
         self.assertFalse(billing_db.had_plan(self.cid, "launch"))
         o = self.order("launch")
         billing_db.fulfil(o["id"], pay(), self.cfg)

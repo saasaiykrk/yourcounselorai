@@ -8,6 +8,8 @@ import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/surfaces.dart';
+import '../../core/widgets/layout.dart';
+import '../../core/widgets/brand_header.dart';
 import 'growth_credits_card.dart';
 import 'reels/reel_access.dart';
 import 'reels/reel_studio_screen.dart';
@@ -38,37 +40,42 @@ class GrowthHomeScreen extends ConsumerWidget {
       ),
     );
     return Scaffold(
-      appBar: AppBar(title: const Text('Growth Studio')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-        children: [
-          const Text(
-            'Make reels in your own voice, with free guides for the people who comment. Start with your Brand Kit; '
-            'everything you make uses it.',
-            style: AppText.bodyMuted,
-          ),
-          const SizedBox(height: 16),
-          // A new counsellor finishes the Brand Kit first; after that it moves down out of the way.
-          if (kit.value?.complete != true) brandKit,
-          // Owner, 25 Dec 2026: one clear start, two paths. AI or by hand, each with its cost shown up front.
-          _MakeReelCard(ready: kit.value?.complete == true),
-          const SizedBox(height: 12),
-          ListTile(
-            key: const ValueKey('growth-scripts'),
-            contentPadding: EdgeInsets.zero,
-            enabled: kit.value?.complete == true,
-            leading: const Icon(Icons.description_outlined, color: AppColors.royalPurple),
-            title: const Text('My scripts', style: AppText.label),
-            subtitle: const Text('Your drafts and approved scripts, with their videos.', style: AppText.caption),
-            trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-            onTap: () => context.push('/growth/scripts'),
-          ),
-          const SizedBox(height: 8),
-          const _ReelStudioCard(),
-          if (kit.value?.complete == true) brandKit,
-          const SizedBox(height: 12),
-          const GrowthCreditsCard(),
-        ],
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          children: [
+            // Owner, 27 Dec 2026: the same logo line as Consult.
+            const BrandHeader(showLevel: false),
+            const SizedBox(height: 12),
+            const PageHeading(
+              'Growth Studio',
+              message:
+                  'Make reels in your own voice, with free guides for the people who comment. Start with your '
+                  'Brand Kit; everything you make uses it.',
+            ),
+            const SizedBox(height: 16),
+            // A new counsellor finishes the Brand Kit first; after that it moves down out of the way.
+            if (kit.value?.complete != true) brandKit,
+            // Owner, 25 Dec 2026: one clear start, two paths. AI or by hand, each with its cost shown up front.
+            _MakeReelCard(ready: kit.value?.complete == true),
+            const SizedBox(height: 12),
+            ListTile(
+              key: const ValueKey('growth-scripts'),
+              contentPadding: EdgeInsets.zero,
+              enabled: kit.value?.complete == true,
+              leading: const Icon(Icons.description_outlined, color: AppColors.royalPurple),
+              title: const Text('My scripts', style: AppText.label),
+              subtitle: const Text('Your drafts and approved scripts, with their videos.', style: AppText.caption),
+              trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+              onTap: () => context.push('/growth/scripts'),
+            ),
+            const SizedBox(height: 8),
+            const _ReelStudioCard(),
+            if (kit.value?.complete == true) brandKit,
+            const SizedBox(height: 12),
+            const GrowthCreditsCard(),
+          ],
+        ),
       ),
     );
   }

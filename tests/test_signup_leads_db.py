@@ -57,6 +57,13 @@ class SignupLeadTests(unittest.TestCase):
         started = [r["email"] for r in db.signup_leads("started")]
         self.assertIn(self.email, started, "shown in /admin")
 
+    def test_the_country_chosen_at_sign_up_goes_to_the_account(self):
+        # Owner, 27 Dec 2026: the country sets the prices (India: ₹; anywhere else: US dollars).
+        db.save_lead(self.email, {**DETAILS, "country": "AE"})
+        cid = self.account(profile=False)
+        self.assertTrue(db.complete_lead(cid, self.email))
+        self.assertEqual(db.get_clinician(cid)["country"], "AE")
+
     def test_an_existing_account_is_never_touched(self):
         self.account()
         db.save_lead(self.email, DETAILS)

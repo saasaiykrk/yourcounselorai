@@ -337,6 +337,8 @@ class ProfileIn(BaseModel):
     registration_number: str | None = Field(default=None, max_length=40)
     consent_version: str = Field(max_length=20)
     mobile: Mobile = None                     # also used for offers and updates (Data Processing Agreement)
+    # Owner, 27 Dec 2026: chosen at sign-up; India → ₹ prices, anywhere else → US dollars (billing.currency_for).
+    country: str | None = Field(default=None, pattern="^[A-Z]{2}$")
 
 
 class SignupIn(ProfileIn):
@@ -357,6 +359,7 @@ class ProfileEditIn(BaseModel):
     registration_body: str = Field(pattern="^(RCI|NMC|SMC|none)$")
     registration_number: str | None = Field(default=None, max_length=40)
     mobile: Mobile = None                     # not sent (older apps): unchanged
+    country: str | None = Field(default=None, pattern="^[A-Z]{2}$")   # not sent: unchanged; locked once paid
 
 
 # A change to these means the registration must be checked again (and the level set again).
@@ -564,6 +567,13 @@ def edit_profile(body: ProfileEditIn, user: dict = Depends(current_user)):
         if reverify:
             row.update(verification_status="pending", level=None)
         return {"verification_status": row["verification_status"], "reverify": reverify}
+    old = db.get_clinician(user["id"])
+    if p.get("country") and old and old.get("country") != p["country"] and BILLING.store_on() \
+            and BILLING.store.has_paid(user["id"]):
+        # The country sets the prices; after a payment it stays (owner, 27 Dec 2026).
+        raise HTTPException(409, {"error": "country_locked",
+                                  "message": "Your country can't be changed after a payment. Write to "
+                                             "yourcounselor@fabeminds.com if it is wrong."})
     result = db.update_clinician_profile(user["id"], p)
     if result is None:
         raise HTTPException(404, "register first")

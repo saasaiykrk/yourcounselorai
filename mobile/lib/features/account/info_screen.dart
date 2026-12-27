@@ -39,7 +39,7 @@ class InfoScreen extends StatelessWidget {
           TextButton.icon(
             onPressed: () => contactSafetyTeam(context),
             icon: const Icon(Icons.mail_outline_rounded),
-            label: const Text('Questions? Contact the clinical safety team'),
+            label: const Text('Questions? Contact the support team'),
           ),
         ],
       ),
@@ -70,14 +70,14 @@ class _Point extends StatelessWidget {
   }
 }
 
-/// Opens the mail app addressed to the safety team. If there is no mail app,
+/// Opens the mail app addressed to the support team. If there is no mail app,
 /// shows the address with a copy button. Nothing about a case is pre-filled.
 Future<void> contactSafetyTeam(BuildContext context) async {
   final uri = Uri(
     scheme: 'mailto',
     path: kSafetyEmail,
     query:
-        'subject=${Uri.encodeComponent('YourCounselor: clinical safety')}'
+        'subject=${Uri.encodeComponent('YourCounselor: support')}'
         '&body=${Uri.encodeComponent('(Please do not include client names or other identifiers.)\n\n')}',
   );
   var opened = false;
@@ -90,7 +90,7 @@ Future<void> contactSafetyTeam(BuildContext context) async {
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Contact the clinical safety team'),
+      title: const Text('Contact the support team'),
       content: const Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

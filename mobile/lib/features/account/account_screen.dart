@@ -65,7 +65,7 @@ class AccountScreen extends ConsumerWidget {
               ('Crisis numbers', () => context.push('/safety')),
               ('Clinician Terms', () => context.push('/terms')),
               ('Data Processing Agreement', () => context.push('/dpa')),
-              ('Contact the clinical safety team', () => contactSafetyTeam(context)),
+              ('Contact the support team', () => contactSafetyTeam(context)),
               if (AppConfig.previewMode) ('Design preview: all screens', () => context.push('/gallery')),
             ],
           ),

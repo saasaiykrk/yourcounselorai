@@ -54,7 +54,7 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
-        <!-- Account → Contact the clinical safety team opens the mail app. -->
+        <!-- Account → Contact the support team opens the mail app. -->
         <intent>
             <action android:name="android.intent.action.SENDTO"/>
             <data android:scheme="mailto"/>

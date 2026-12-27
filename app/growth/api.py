@@ -109,7 +109,13 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
 
     @app.get("/v1/growth/brand-kit")
     def brand_kit(c: dict = Depends(counsellor)):
-        return {**kit_view(store.get_kit(c["id"])), "options": brand.options()}
+        view = kit_view(store.get_kit(c["id"]))
+        # Owner, 27 Dec 2026: no country in the Brand Kit yet → the one chosen at sign-up, ready to save.
+        if isinstance(view.get("kit"), dict) and not view["kit"].get("country"):
+            from .crisis import COUNTRIES
+            if c.get("country") in COUNTRIES:
+                view["kit"] = {**view["kit"], "country": c["country"]}
+        return {**view, "options": brand.options()}
 
     @app.put("/v1/growth/brand-kit")
     def brand_kit_save(body: KitIn, c: dict = Depends(counsellor)):
