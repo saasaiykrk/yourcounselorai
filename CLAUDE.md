@@ -46,8 +46,9 @@ Topic banks (`app/growth/rules/topic-banks/`, 13 December 2026): each counsellor
 using it (a sensitive topic needs a second confirmation); an admin can hide any topic for everyone.
 
 AI limits and support (27 December 2026): every Growth AI request passes the AI safety gate (`app/ai_gate.py`:
-per-counsellor failure stop, misuse limits, a pause for everyone, a daily spending ceiling, feature switches), with red
-alerts in the web admin, and support tickets go to the Support portal (`/support`). docs/AI-LIMITS.md explains each
+per-counsellor failure stop, misuse limits, a pause for everyone, a daily spending ceiling, feature switches; videos
+and Consult too, 27 December: stops lift when their ticket is resolved, every stop shows one "technical issue" message),
+with System health (red/amber cards with fix buttons) at the top of the web admin, and support tickets go to the Support portal (`/support`). docs/AI-LIMITS.md explains each
 limit, what the counsellor sees and "AI has stopped: what do I check?". Tickets never hold client details (rule 5).
 
 ## Files that need the `clinician-reviewed` label (CI enforces this)

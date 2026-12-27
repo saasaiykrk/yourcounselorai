@@ -191,6 +191,7 @@ class DbSupportTests(Flow, unittest.TestCase):
         db._DSN = URL
         self.ids = [str(uuid.uuid4()) for _ in range(4)]
         with psycopg.connect(URL, autocommit=True) as c:
+            c.execute("delete from support_tickets")
             for k, i in enumerate(self.ids):
                 c.execute("insert into auth.users (id, email) values (%s,%s)", (i, f"sup-{i[:8]}@clinic.test"))
                 c.execute("""insert into clinicians (id, role, registration_body, full_name, level, verification_status,
@@ -258,6 +259,73 @@ class AiStatusApiTests(unittest.TestCase):
         self.assertEqual(c.get("/v1/admin/ai-status", headers=admin).json()["stopped"], [])
         aid = d["alerts"][0]["id"]
         self.assertEqual(c.post(f"/v1/admin/alerts/{aid}/dismiss", headers=admin).json()["alerts"], [])
+
+
+    def test_resolving_the_ticket_lifts_the_stop_and_tells_the_counsellor(self):
+        c, admin = self.client, as_("admin")
+        cid = str(uuid.uuid4())
+        for _ in range(2):
+            self.gate.finish(self.gate.begin("scripts", cid, "10.0.0.1"), True, "generation_failed")
+        stopped = c.get("/v1/admin/ai-status", headers=admin).json()["stopped"]
+        tid = stopped[0]["ticket_id"]
+        self.assertTrue(tid)
+        t = c.get(f"/v1/support-desk/tickets/{tid}", headers=admin).json()["ticket"]
+        self.assertEqual((t["source"], t["priority"], t["status"]), ("auto", "high", "open"))
+        self.mail.sent.clear()
+        c.put(f"/v1/support-desk/tickets/{tid}", headers=admin, json={"status": "resolved"})
+        self.assertEqual(c.get("/v1/admin/ai-status", headers=admin).json()["stopped"], [], "lifted at once")
+        self.gate.finish(self.gate.begin("scripts", cid, "10.0.0.1"), False)
+        fixed = [(to, s) for to, s, _ in self.mail.sent if "fixed" in s]
+        self.assertEqual(fixed, [("dev@example.com", "YourCounselor: the issue is fixed")])
+
+        # Switch back on in AI status resolves the ticket too.
+        for _ in range(2):
+            self.gate.finish(self.gate.begin("guides", cid, "10.0.0.1"), True, "generation_failed")
+        tid2 = c.get("/v1/admin/ai-status", headers=admin).json()["stopped"][0]["ticket_id"]
+        c.post("/v1/admin/ai-status/unblock", headers=admin, json={"clinician_id": cid})
+        t = c.get(f"/v1/support-desk/tickets/{tid2}", headers=admin).json()["ticket"]
+        self.assertEqual(t["status"], "resolved")
+
+    def test_a_long_wait_turns_the_ticket_urgent_and_reminds_support(self):
+        c, admin = self.client, as_("admin")
+        cid = str(uuid.uuid4())
+        for _ in range(2):
+            self.gate.finish(self.gate.begin("scripts", cid, "10.0.0.1"), True, "generation_failed")
+        from datetime import timedelta
+        self.gate.store.blocks_[0]["since"] -= timedelta(hours=5)
+        self.mail.sent.clear()
+        h = c.get("/v1/admin/health", headers=admin).json()
+        self.assertIn("Waiting 5 h", h["items"][0]["message"])
+        tid = self.gate.store.blocks_[0]["ticket_id"]
+        self.assertEqual(c.get(f"/v1/support-desk/tickets/{tid}", headers=admin).json()["ticket"]["priority"],
+                         "urgent")
+        self.assertTrue(any("still waiting" in s for _, s, _ in self.mail.sent))
+
+    def test_alert_emails_at_most_five_an_hour_then_one_summary(self):
+        for i in range(8):
+            self.gate.store.add_alert("x", f"k{i}", f"Alert {i}", "m", {})
+            self.gate.on_flush()
+        alerts = [s for _, s, _ in self.mail.sent if s.startswith("YourCounselor alert")]
+        self.assertEqual(len(alerts), 5, alerts)
+        self.assertEqual(len(self.gate.store.open_alerts()), 8, "every alert still shows in the admin")
+        for a in self.gate.store.alerts:
+            if a["emailed"]:
+                a["emailed"] -= __import__("datetime").timedelta(hours=2)
+        self.gate.on_flush()
+        last = [s for _, s, _ in self.mail.sent if s.startswith("YourCounselor alert")][-1]
+        self.assertEqual(last, "YourCounselor alert: Alert 7 (+2 more)")
+
+    def test_health_and_allow_today(self):
+        c, admin = self.client, as_("admin")
+        self.assertEqual(c.get("/v1/admin/health", headers=as_("someone")).status_code, 403)
+        self.assertEqual(c.get("/v1/admin/health", headers=admin).json()["items"], [])
+        self.gate.spend_today = lambda: 5000.0
+        item = c.get("/v1/admin/health", headers=admin).json()["items"][0]
+        self.assertEqual((item["level"], item["action"]["do"]), ("red", "override"))
+        d = c.post("/v1/admin/ai-status/allow-today", headers=admin, json={"what": "spend"}).json()
+        self.assertFalse(d["spend_hit"])
+        self.assertEqual(c.get("/v1/admin/health", headers=admin).json()["items"], [])
+        self.assertEqual(c.post("/v1/internal/ai-gate/sweep").status_code, 403, "only the scheduler")
 
 
 if __name__ == "__main__":

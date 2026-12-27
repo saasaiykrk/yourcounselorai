@@ -115,8 +115,10 @@ jobs:
       - name: Deploy
         if: steps.changes.outputs.backend == 'true'
         run: |
+          # At most 10 copies of the server (owner, 27 Dec 2026): a flood of requests can't multiply the bill.
+          # Shown read-only in the web admin (AI status) through SERVER_MAX_INSTANCES.
           gcloud run deploy "$SERVICE" --source . --region "$REGION" \
-            --project "$PROJECT" --quiet
+            --project "$PROJECT" --max-instances 10 --update-env-vars SERVER_MAX_INSTANCES=10 --quiet
           # A rollback pins traffic to one revision; without this, every later deploy would build a
           # new revision that gets no traffic while the smoke test checks the old one.
           gcloud run services update-traffic "$SERVICE" --region "$REGION" \

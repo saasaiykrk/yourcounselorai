@@ -81,6 +81,11 @@ class MemoryJobs:
             r.update(status="running", attempts=r["attempts"] + 1, claimed_at=now, updated_at=now, error=None)
             return dict(r)
 
+    def running(self) -> int:
+        """Videos being edited now (each worker edits one at a time)."""
+        with self._lock:
+            return sum(1 for r in self._rows.values() if r["status"] == "running")
+
     def reviews_waiting(self) -> int:
         with self._lock:
             return sum(1 for r in self._rows.values() if r["status"] == "awaiting_review")
@@ -233,6 +238,13 @@ class DbJobs:
                                              order by created_at limit 1 for update skip locked)
                                  returning {COLS}""", (MAX_ATTEMPTS, STALE.total_seconds(),
                                                        REVIEW_TIMEOUT.total_seconds())).fetchone()
+
+    def running(self) -> int:
+        """Videos being edited now (each worker edits one at a time); a stale claim doesn't count."""
+        with self._conn() as c:
+            return c.execute("""select count(*) n from reel_jobs where status='running'
+                                and claimed_at > now() - make_interval(secs => %s)""",
+                             (STALE.total_seconds(),)).fetchone()["n"]
 
     def reviews_waiting(self) -> int:
         with self._conn() as c:

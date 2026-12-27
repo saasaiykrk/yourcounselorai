@@ -808,3 +808,12 @@ then deploy the server. Until it runs, the server works without the limits (it l
 AI status page and Support portal can't load.
 Afterwards: web admin → AI status (limits, switches, Test now) and the Support portal at `/support`. Alerts and tickets
 are emailed to yourcounselor@fabeminds.com through the existing mail settings. docs/AI-LIMITS.md explains everything.
+
+## System health, videos and Consult in the AI limits (run migration 039 before deploying this server)
+Owner, 27 Dec 2026. `db/migrations/039_ai_gate_videos_health.sql` adds what the second round of limits needs (stops
+linked to their ticket, pauses until Resume now, Allow for today, video minutes, alert email limit, blocked sign-up
+counts). Run it, then deploy the server and the video worker (both workflows now set the caps: at most 10 server
+copies, at most 3 videos edited at once). Until 039 runs, the server works without the limits (it logs "AI gate
+unavailable") and System health stays empty.
+Optional: a Cloud Scheduler job every 15 minutes, `POST /v1/internal/ai-gate/sweep` with the `X-Cron-Token` header
+(the same as the social scheduler). Also set **Billing → Budgets & alerts** in Google Cloud on both projects.

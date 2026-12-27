@@ -168,6 +168,8 @@ async function enter() {
   $("nav-team").hidden = !me.is_admin;
   show("view-desk");
   section("tickets");
+  const wanted = new URLSearchParams(location.search).get("ticket");      // "Open ticket" from the web admin
+  if (wanted) openTicket(wanted);
 }
 
 // --- tickets ----------------------------------------------------------------------------------------------------
