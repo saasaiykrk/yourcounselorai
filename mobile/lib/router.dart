@@ -28,6 +28,7 @@ import 'core/growth/topics.dart';
 import 'features/history/history_screen.dart';
 import 'features/home/home_shell.dart';
 import 'features/onboarding/onboarding_screens.dart';
+import 'features/states/own_crisis_numbers_screen.dart';
 import 'features/states/state_screens.dart';
 
 GoRouter buildRouter({String initialLocation = '/'}) {
@@ -90,6 +91,7 @@ GoRouter buildRouter({String initialLocation = '/'}) {
       GoRoute(path: '/consultation', builder: (_, _) => const ConsultationScreen()),
       GoRoute(path: '/reply', builder: (_, _) => const ReplyScreen()),
       GoRoute(path: '/safety', builder: (_, _) => const SafetyScreen()),
+      GoRoute(path: '/safety/mine', builder: (_, _) => const OwnCrisisNumbersScreen()),
       GoRoute(
         path: '/privacy',
         builder: (_, _) => const InfoScreen(doc: kPrivacyDoc),

@@ -68,6 +68,13 @@ class SafetyScreen extends ConsumerWidget {
                 ),
               ),
             const CrisisNumbersCard(),
+            if (markdown == null)
+              OutlinedButton.icon(
+                key: const ValueKey('own-crisis-open'),
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => context.push('/safety/mine'),
+                label: const Text('My local crisis numbers'),
+              ),
             if (parsed != null) const DisclaimerBlock(compact: true),
           ],
         ),

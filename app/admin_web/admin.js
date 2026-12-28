@@ -349,6 +349,10 @@ async function loadOverview() {
 const GENDER = { female: "Female", male: "Male", other: "Other", prefer_not_to_say: "Not stated" };
 
 function registration(c) {
+  // OTHER (28 Dec 2026): a licence from outside India; check it on that body's own register.
+  if (c.registration_body === "OTHER")
+    return "Outside India: " + (c.registration_authority || "(no body named)") + " " + (c.registration_number || "(no number)")
+      + (c.country ? " · " + c.country : "");
   return c.registration_body && c.registration_body !== "none"
     ? c.registration_body + " " + (c.registration_number || "(no number)") : "No registration given";
 }

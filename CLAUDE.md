@@ -41,7 +41,20 @@ Credits (26 December 2026): one wallet for Growth Studio (`app/billing.py` CREDI
 The admin edits packs, prices and daily credits in the web admin; what each action costs is fixed in code.
 Other countries (25 December 2026): counsellors outside India get their country's crisis line from
 `app/growth/rules/crisis-other-countries.md`, approved by the owner. India's numbers still come only from the clinical
-register (rule 8); the clinical assistant and clinical screens stay India-only.
+register (rule 8).
+
+## Counsellors outside India: owner's decision, 28 December 2026
+Counsellors outside India may buy and use Consult and AI-Guided Case Taking (dollar prices). Still required: the level
+comes only from an admin's check (rule 7); a licence from outside India is registration body `OTHER` with the licensing
+body's name (`registration_authority`), checked by hand. The clinical crisis card and the report PDF show the
+counsellor's country's lines from `app/growth/rules/crisis-other-countries.md` (`app/crisis_card.py`); India's numbers
+only from the clinical register (rule 8); a country not listed shows "call your local emergency number", never India's.
+Counsellors may add up to 3 numbers of their own, shown only to them as "Added by you, not checked by YourCounselor"
+(never logged, rule 5). Until the clinical rules cover other countries, Consult shows them the Indian-law note
+(`kIndianLawNote`); that change is in `skill/` and needs the clinician-reviewed label (draft:
+`docs/proposals/clinical-rules-other-countries.md`).
+Demo codes (28 December 2026): one per account, mobile number and phone (a one-way hash of the phone's ID), entered in
+the phone app; throwaway email addresses are refused (`app/data/disposable_email_domains.txt`).
 Topic banks (`app/growth/rules/topic-banks/`, 13 December 2026): each counsellor confirms a topic's 4 points before
 using it (a sensitive topic needs a second confirmation); an admin can hide any topic for everyone.
 Your own topic (27 December 2026, `app/growth/own_topics.py`, styles in `app/growth/rules/data/own-topic.json`): any

@@ -74,7 +74,7 @@ def signups(code_id) -> list[dict]:
 
 
 # --- a counsellor's demo -----------------------------------------------------------------------
-def redeem(cid, code: str, mobile: str, display_name: str) -> dict:
+def redeem(cid, code: str, mobile: str, display_name: str, device: str | None = None) -> dict:
     """Starts this account's demo, or raises demo.DemoError. One demo per account and per mobile number. The code's
     limits are checked under a lock on the code, so two sign-ups at once cannot both take the last place."""
     from . import billing_db
@@ -86,6 +86,8 @@ def redeem(cid, code: str, mobile: str, display_name: str) -> dict:
             raise demo.DemoError("already_used", demo.ALREADY_USED)
         if c.execute("select 1 from demo_redemptions where mobile=%s", (mobile,)).fetchone():
             raise demo.DemoError("already_used", demo.ALREADY_USED)
+        if device and c.execute("select 1 from demo_redemptions where device=%s", (device,)).fetchone():
+            raise demo.DemoError("already_used", demo.DEVICE_USED)          # one demo per phone (migration 040)
         n = c.execute(f"""select count(*) as total,
                                  count(*) filter (where (created_at at time zone 'Asia/Kolkata')::date = {_INDIA_DAY})
                                    as today, now() as now
@@ -93,9 +95,9 @@ def redeem(cid, code: str, mobile: str, display_name: str) -> dict:
         if not demo.open_now(d, n["now"], n["total"], n["today"]):
             raise demo.DemoError("full", demo.FULL)
         ends = n["now"] + timedelta(hours=d["hours"])
-        r = c.execute("""insert into demo_redemptions (code_id, clinician_id, mobile, starts_at, ends_at)
-                         values (%s,%s,%s,%s,%s) returning *""",
-                      (str(d["id"]), str(cid), mobile, n["now"], ends)).fetchone()
+        r = c.execute("""insert into demo_redemptions (code_id, clinician_id, mobile, starts_at, ends_at, device)
+                         values (%s,%s,%s,%s,%s,%s) returning *""",
+                      (str(d["id"]), str(cid), mobile, n["now"], ends, device)).fetchone()
         if d["credits"]:
             billing_db._insert_ent(c, cid, "demo", "growth", None, d["credits"], n["now"], ends, None,
                                    f"Webinar demo {d['code']}", None, None)

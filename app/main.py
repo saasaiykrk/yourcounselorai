@@ -60,10 +60,10 @@ from types import SimpleNamespace
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from typing import Annotated
 
-from . import account_page, ai_admin_api, ai_gate, ai_gate_api, support_api, billing_api, booking_api, byok, db, deid, demo, demo_api, demo_db, education, privacy_page, status_page, web_panel
+from . import account_page, ai_admin_api, ai_gate, ai_gate_api, support_api, billing_api, booking_api, byok, crisis_card, db, deid, demo, demo_api, demo_db, education, privacy_page, status_page, web_panel
 from . import notify
 from .ai_settings import AiStore, ModelRouter
 from .consultation import ConsultationEngine, ConsultationError, public_view
@@ -328,18 +328,37 @@ def normalize_mobile(raw: str | None) -> str | None:
 Mobile = Annotated[str | None, Field(default=None, max_length=30), AfterValidator(normalize_mobile)]
 
 
+def _check_licence(p) -> None:
+    """A licence from outside India needs the licensing body's name and the licence number; the name is kept only
+    for that choice (an admin checks it by hand, CLAUDE.md rule 7)."""
+    if p.registration_body == "OTHER":
+        if not p.registration_authority or len(p.registration_authority) < 2:
+            raise ValueError("registration_authority: the licensing body's name")
+        if not (p.registration_number or "").strip():
+            raise ValueError("registration_number: the licence number")
+    else:
+        p.registration_authority = None
+
+
 class ProfileIn(BaseModel):
     # The clinician's own details (never a client's); admin-only, never sent to the AI.
     full_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
     gender: str = Field(pattern="^(female|male|other|prefer_not_to_say)$")
     age: int = Field(ge=18, le=100)
     role: str = Field(pattern="^(counsellor_trainee|psychologist|psychiatrist)$")
-    registration_body: str = Field(pattern="^(RCI|NMC|SMC|none)$")
+    # OTHER (owner, 28 Dec 2026): a licence from outside India; the licensing body's name and the licence number.
+    registration_body: str = Field(pattern="^(RCI|NMC|SMC|OTHER|none)$")
     registration_number: str | None = Field(default=None, max_length=40)
+    registration_authority: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = None
     consent_version: str = Field(max_length=20)
     mobile: Mobile = None                     # also used for offers and updates (Data Processing Agreement)
     # Owner, 27 Dec 2026: chosen at sign-up; India → ₹ prices, anywhere else → US dollars (billing.currency_for).
     country: str | None = Field(default=None, pattern="^[A-Z]{2}$")
+
+    @model_validator(mode="after")
+    def _licence_abroad(self):
+        _check_licence(self)
+        return self
 
 
 class SignupIn(ProfileIn):
@@ -357,14 +376,21 @@ class ProfileEditIn(BaseModel):
     gender: str = Field(pattern="^(female|male|other|prefer_not_to_say)$")
     age: int = Field(ge=18, le=100)
     role: str = Field(pattern="^(counsellor_trainee|psychologist|psychiatrist)$")
-    registration_body: str = Field(pattern="^(RCI|NMC|SMC|none)$")
+    # OTHER (owner, 28 Dec 2026): a licence from outside India; the licensing body's name and the licence number.
+    registration_body: str = Field(pattern="^(RCI|NMC|SMC|OTHER|none)$")
     registration_number: str | None = Field(default=None, max_length=40)
+    registration_authority: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = None
     mobile: Mobile = None                     # not sent (older apps): unchanged
     country: str | None = Field(default=None, pattern="^[A-Z]{2}$")   # not sent: unchanged; locked once paid
 
+    @model_validator(mode="after")
+    def _licence_abroad(self):
+        _check_licence(self)
+        return self
+
 
 # A change to these means the registration must be checked again (and the level set again).
-_PROFESSIONAL = ("role", "registration_body", "registration_number")
+_PROFESSIONAL = ("role", "registration_body", "registration_number", "registration_authority")
 
 
 class ConsultIn(BaseModel):
@@ -476,7 +502,8 @@ def me_consent(body: ConsentIn, user: dict = Depends(current_user)):
 def me(user: dict = Depends(current_user)):
     features = {"consultation": CFG.consultation_enabled, "billing": BILLING.enabled(), "growth": _growth_on()}
     if CFG.dev_mode and user["id"] == "dev-clinician":
-        return {**_DEV_CLINICIAN, "features": {**features, "unlocked": sorted(BILLING.features(user["id"]))}}
+        return {**_DEV_CLINICIAN, "crisis": crisis_card.card(_DEV_CLINICIAN),
+                "features": {**features, "unlocked": sorted(BILLING.features(user["id"]))}}
     row = db.get_clinician(user["id"])
     if not row and user.get("proven_email") and db.complete_lead(user["id"], user["proven_email"]):
         row = db.get_clinician(user["id"])      # Create account: the details given before the code
@@ -488,10 +515,32 @@ def me(user: dict = Depends(current_user)):
     # A webinar demo (app/demo.py): its booking page and calendar while it runs, and whether it has ended unpaid.
     d = _demo_of(user["id"])
     unlocked = sorted(BILLING.features(user["id"])) if row["verification_status"] == "verified" or d else []
-    out = {**{k: v for k, v in row.items() if k != "proven_email"}, "features": {**features, "unlocked": unlocked}}
+    out = {**{k: v for k, v in row.items() if k not in ("proven_email", "own_crisis_lines")},
+           "crisis": crisis_card.card(row), "features": {**features, "unlocked": unlocked}}
     if d:
         out["demo"] = demo.view(d, BILLING.has_plan(user["id"]))
     return out
+
+
+class OwnCrisisLinesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    lines: list[dict] = Field(max_length=crisis_card.MAX_OWN)
+
+
+@app.put("/v1/me/crisis-lines")
+def own_crisis_lines(body: OwnCrisisLinesIn, user: dict = Depends(current_user)):
+    """The counsellor's own crisis numbers for their area (owner, 28 Dec 2026): shown on their clinical crisis card
+    as "Added by you, not checked by YourCounselor". Never logged (rule 5)."""
+    try:
+        lines = crisis_card.clean_own(body.lines)
+    except crisis_card.OwnLinesError as e:
+        raise HTTPException(422, {"error": "invalid", "message": str(e)})
+    if CFG.dev_mode and user["id"] == "dev-clinician":
+        _DEV_CLINICIAN["own_crisis_lines"] = lines
+        return {"crisis": crisis_card.card(_DEV_CLINICIAN)}
+    if not db.set_own_crisis_lines(user["id"], lines):
+        raise HTTPException(404, "register first")
+    return {"crisis": crisis_card.card(db.get_clinician(user["id"]))}
 
 
 # Create account works before sign-in, so it is limited per phone (network address) and in total.

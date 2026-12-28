@@ -817,3 +817,11 @@ copies, at most 3 videos edited at once). Until 039 runs, the server works witho
 unavailable") and System health stays empty.
 Optional: a Cloud Scheduler job every 15 minutes, `POST /v1/internal/ai-gate/sweep` with the `X-Cron-Token` header
 (the same as the social scheduler). Also set **Billing → Budgets & alerts** in Google Cloud on both projects.
+
+## Counsellors outside India and demo-code protection (run migration 040 before deploying this server)
+Owner, 28 Dec 2026. `db/migrations/040_abroad_and_demo_device.sql` adds: registration body `OTHER` with the licensing
+body's name (a licence from outside India, checked by hand in the web admin), the counsellor's own crisis numbers, and
+one demo per phone (a one-way hash of the phone's ID). Run it, then deploy the server. Until it runs, sign-up with a
+licence from outside India, saving own crisis numbers and demo codes fail.
+Demo codes now need the phone app (the web panel has no phone ID) and refuse throwaway email addresses. Refresh
+`app/data/disposable_email_domains.txt` from github.com/disposable-email-domains/disposable-email-domains now and then.

@@ -26,6 +26,21 @@ ALREADY_USED = "A demo has already been used with this account or mobile number.
 NOT_NEW = "Demo codes are for new accounts. Choose a plan to keep going."
 NO_MOBILE = "Add your mobile number to your profile first."
 BOOKINGS_FULL = "This demo page has taken its 5 test bookings."
+# Owner, 28 Dec 2026: one demo per phone, and no throwaway email addresses.
+DEVICE_NEEDED = "Demo codes work in the YourCounselor app on your phone. Open the app and enter the code there."
+DEVICE_USED = "A demo has already been used on this phone."
+DISPOSABLE_EMAIL = "Demo codes need your own email address, not a temporary one. Sign up with your usual email."
+DEVICE_RE = re.compile(r"^[A-Za-z0-9-]{8,128}$")
+
+
+def device_key(device: str | None) -> str | None:
+    """The phone's ID as the app sends it → the one-way hash kept for "one demo per phone" (never the ID itself),
+    or None if there is none (the web panel) or it doesn't look like one."""
+    import hashlib
+    d = (device or "").strip()
+    if not DEVICE_RE.match(d):
+        return None
+    return hashlib.sha256(f"yourcounselor-demo-device:{d.lower()}".encode()).hexdigest()
 
 
 class DemoError(Exception):

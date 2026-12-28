@@ -27,7 +27,7 @@ if HAVE:
     import psycopg
     from fastapi.testclient import TestClient
 
-    from app import billing, billing_db, booking, booking_api, booking_db, db, main
+    from app import billing, billing_db, booking, booking_api, booking_db, db, demo, main
     db._DSN = URL
 
 UTC = timezone.utc
@@ -44,7 +44,9 @@ class DemoApiTests(unittest.TestCase):
     def setUp(self):
         self.admin_id = self.person("verified", admin=True)
         self.who = self.admin_id
-        main.app.dependency_overrides[main.current_user] = lambda: {"id": self.who}
+        self.emails = {}                     # who → the sign-in email the session proves
+        main.app.dependency_overrides[main.current_user] = lambda: {"id": self.who,
+                                                                    "proven_email": self.emails.get(self.who)}
 
         def adm():
             row = db.get_clinician(self.who)
@@ -93,8 +95,12 @@ class DemoApiTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return r.json()["code"]
 
-    def redeem(self, who, code=None):
-        return self.as_(who).post("/v1/demo/redeem", json={"code": f"  {(code or self.code).lower()} "})
+    def redeem(self, who, code=None, device="each"):
+        """device "each": a phone of this account's own (one per person); None: no phone ID (the web panel)."""
+        body = {"code": f"  {(code or self.code).lower()} "}
+        if device:
+            body["device"] = f"phone-{who}" if device == "each" else device
+        return self.as_(who).post("/v1/demo/redeem", json=body)
 
     def demo_row(self, who):
         return _sql("select * from demo_redemptions where clinician_id=%s", who)[0]
@@ -103,6 +109,34 @@ class DemoApiTests(unittest.TestCase):
         return self.client.post(f"/v1/public/booking/{slug}", json={
             "starts_at": at.astimezone(UTC).isoformat().replace("+00:00", "Z"), "first_name": "Test",
             "email": f"tester{n}-{uuid.uuid4().hex[:6]}@example.com", "consent": True})
+
+    # --- cheating (owner, 28 Dec 2026): one demo per phone, no throwaway emails ---------------------------------
+    def test_one_demo_per_phone_whatever_the_email_or_mobile(self):
+        self.make_code(max_signups=10, daily_limit=None)
+        first, second = self.person(), self.person()      # two emails, two mobile numbers, one phone
+        phone, other = uuid.uuid4().hex[:16], uuid.uuid4().hex[:16]
+        self.assertEqual(self.redeem(first, device=phone).status_code, 200)
+        r = self.redeem(second, device=phone.upper())
+        self.assertEqual((r.status_code, r.json()["detail"]["message"]), (409, demo.DEVICE_USED))
+        self.assertEqual(self.redeem(second, device=other).status_code, 200, "another phone is fine")
+        row = self.demo_row(first)
+        self.assertRegex(row["device"], r"^[0-9a-f]{64}$")
+        self.assertNotIn(phone, row["device"], "a one-way hash, never the phone's ID")
+
+    def test_no_phone_id_no_demo(self):
+        self.make_code()
+        r = self.redeem(self.person(), device=None)
+        self.assertEqual((r.status_code, r.json()["detail"]["error"]), (409, "device_needed"))
+        self.assertIn("app on your phone", r.json()["detail"]["message"])
+
+    def test_throwaway_email_refused(self):
+        self.make_code()
+        who = self.person()
+        self.emails[who] = "someone@sub.mailinator.com"
+        r = self.redeem(who)
+        self.assertEqual((r.status_code, r.json()["detail"]["message"]), (422, demo.DISPOSABLE_EMAIL))
+        self.emails[who] = "someone@gmail.com"
+        self.assertEqual(self.redeem(who).status_code, 200)
 
     # --- the whole journey --------------------------------------------------------------------
     def test_a_webinar_demo_from_code_to_plan(self):

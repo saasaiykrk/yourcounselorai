@@ -39,7 +39,20 @@ class ApiClient {
   Future<void> acceptTerms(String version) => _send('POST', '/v1/me/consent', body: {'consent_version': version});
 
   /// A webinar demo code (owner, 27 Dec 2026): Growth Studio credits and a demo booking page for some hours.
-  Future<void> redeemDemo(String code) => _send('POST', '/v1/demo/redeem', body: {'code': code});
+  /// [device]: the phone's ID (one demo per phone; the server keeps only a one-way hash of it).
+  Future<void> redeemDemo(String code, {String? device}) =>
+      _send('POST', '/v1/demo/redeem', body: {'code': code, 'device': ?device});
+
+  /// The counsellor's own crisis numbers (owner, 28 Dec 2026).
+  Future<void> saveOwnCrisisLines(List<CrisisNumber> lines) => _send(
+    'PUT',
+    '/v1/me/crisis-lines',
+    body: {
+      'lines': [
+        for (final l in lines) {'service': l.service, 'number': l.number},
+      ],
+    },
+  );
 
   /// Report a problem (owner, 27 Dec 2026): the server adds the user's own name, email and mobile; we send where it
   /// happened and the error. Never case text. Returns the server's thank-you message.

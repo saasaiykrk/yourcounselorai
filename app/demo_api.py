@@ -18,15 +18,17 @@ from typing import Optional
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from . import db, demo, demo_db
+from . import db, demo, demo_db, disposable_email
 
 LOG = logging.getLogger(__name__)
 TRIES_PER_HOUR = 10          # codes typed per account an hour: enough for typos, too few to guess codes
-_STATUS = {"not_found": 404, "full": 410, "already_used": 409, "code_taken": 409, "invalid": 422}
+_STATUS = {"not_found": 404, "full": 410, "already_used": 409, "code_taken": 409, "invalid": 422,
+           "device_needed": 409, "disposable_email": 422}
 
 
 class RedeemIn(BaseModel):
     code: str = Field(max_length=40)
+    device: str | None = Field(default=None, max_length=128)   # the phone's ID (app); hashed, never stored as sent
 
 
 class DemoCodeIn(BaseModel):
@@ -95,9 +97,15 @@ def install(app: FastAPI, current_user, admin, billing) -> None:
         code = demo.normal_code(body.code)
         if not code:
             raise _refuse(demo.DemoError("not_found", demo.NOT_FOUND))
+        # Owner, 28 Dec 2026: one demo per phone (the web panel has no phone ID), and no throwaway email addresses.
+        device = demo.device_key(body.device)
+        if not device:
+            raise _refuse(demo.DemoError("device_needed", demo.DEVICE_NEEDED))
+        if disposable_email.is_disposable(user.get("proven_email") or c.get("proven_email") or user.get("email")):
+            raise _refuse(demo.DemoError("disposable_email", demo.DISPOSABLE_EMAIL))
         tidy()
         try:
-            r = demo_db.redeem(c["id"], code, c["mobile"], c.get("full_name") or "")
+            r = demo_db.redeem(c["id"], code, c["mobile"], c.get("full_name") or "", device)
         except demo.DemoError as e:
             raise _refuse(e)
         except Exception as e:                   # noqa: BLE001 - no database or migration 035 not run

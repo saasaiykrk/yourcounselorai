@@ -207,6 +207,15 @@ void main() {
     await tester.tap(find.textContaining('Afghanistan').last);
     await tester.pumpAndSettle();
     expect(find.text('Prices in US dollars, paid with your card.'), findsOneWidget);
+    // Owner, 28 Dec 2026: outside India a psychologist gives their licensing body and licence number.
+    await tester.ensureVisible(find.byKey(const ValueKey('licence-authority')));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+    expect(_onPressed(tester, 'Send code'), isNull, reason: 'the licensing body is still missing');
+    await tester.tap(find.byType(Checkbox));
+    await tester.enterText(find.byKey(const ValueKey('licence-authority')), 'National Psychology Board');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
     expect(_onPressed(tester, 'Send code'), isNull, reason: 'consent still missing');
     expect(started, isEmpty);
     expect(auth.codesRequested, isEmpty);
@@ -222,6 +231,10 @@ void main() {
       ('Dr New Clinician', '+919876543210', 'B4567'),
     );
     expect(started.single.$2.toJson()['country'], 'AF', reason: 'sent with the details');
+    expect(
+      (started.single.$2.registrationBody, started.single.$2.toJson()['registration_authority']),
+      ('OTHER', 'National Psychology Board'),
+    );
     expect(auth.codesRequested, ['new@clinic.in'], reason: 'the code is sent after the details are saved');
     expect(router.state.uri.path, '/code');
     expect(find.textContaining('new@clinic.in'), findsOneWidget);

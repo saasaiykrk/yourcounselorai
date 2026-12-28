@@ -15,8 +15,10 @@ class Me {
     this.gender,
     this.age,
     this.registrationNumber,
+    this.registrationAuthority,
     this.mobile,
     this.country,
+    this.crisis,
     this.unlocked,
     this.growth = false,
     this.consentVersion,
@@ -39,8 +41,10 @@ class Me {
     gender: json['gender'] as String?,
     age: (json['age_at_registration'] as num?)?.toInt(),
     registrationNumber: json['registration_number'] as String?,
+    registrationAuthority: json['registration_authority'] as String?,
     mobile: json['mobile'] as String?,
     country: json['country'] as String?,
+    crisis: json['crisis'] is Map ? CrisisCard.fromJson(Map<String, dynamic>.from(json['crisis'] as Map)) : null,
     consentVersion: json['consent_version'] as String?,
     demoActive: (json['demo'] as Map?)?['active'] == true,
     demoEndsAt: DateTime.tryParse('${(json['demo'] as Map?)?['ends_at'] ?? ''}'),
@@ -86,6 +90,15 @@ class Me {
   /// The country chosen at sign-up (IN, AE, …): it sets the prices. Null for accounts from before it was asked.
   final String? country;
 
+  /// A licence from outside India (registration body OTHER): the licensing body's name.
+  final String? registrationAuthority;
+
+  /// The clinical crisis card for this counsellor's country (owner, 28 Dec 2026). Null from an older server.
+  final CrisisCard? crisis;
+
+  /// Practises outside India: the clinical references (Indian law) come with a note.
+  bool get outsideIndia => country != null && country != 'IN';
+
   /// What the clinician's plan unlocks (library, pdf, booking, appointments, guided_own_key,
   /// guided_included). Null: the server didn't say (an older server) — nothing is locked in the app;
   /// the server still checks every request.
@@ -120,6 +133,43 @@ class Me {
   bool get isRejected => verificationStatus == 'rejected';
 }
 
+/// `/v1/me` → crisis: the clinical crisis card for the counsellor's country (app/crisis_card.py).
+class CrisisCard {
+  const CrisisCard({
+    this.source = 'india',
+    this.country = 'IN',
+    this.countryName,
+    this.lines = const [],
+    this.own = const [],
+  });
+
+  factory CrisisCard.fromJson(Map<String, dynamic> j) => CrisisCard(
+    source: '${j['source'] ?? 'india'}',
+    country: '${j['country'] ?? 'IN'}',
+    countryName: j['country_name'] as String?,
+    lines: _lines(j['lines']),
+    own: _lines(j['own']),
+  );
+
+  static List<CrisisNumber> _lines(Object? v) => [
+    for (final l in v is List ? v : const [])
+      if (l is Map) (service: '${l['service'] ?? ''}', number: '${l['number'] ?? ''}'),
+  ];
+
+  /// india: the clinical register (in the app) · listed: [lines] for the country · unlisted: no numbers.
+  final String source;
+  final String country;
+  final String? countryName;
+  final List<CrisisNumber> lines;
+
+  /// Numbers the counsellor added: "Added by you, not checked by YourCounselor".
+  final List<CrisisNumber> own;
+
+  bool get india => source == 'india';
+}
+
+typedef CrisisNumber = ({String service, String number});
+
 /// `POST /v1/profile`.
 class ProfileSubmission {
   const ProfileSubmission({
@@ -132,7 +182,11 @@ class ProfileSubmission {
     required this.consentVersion,
     required this.mobile,
     this.country = 'IN',
+    this.registrationAuthority,
   });
+
+  /// OTHER (a licence from outside India): the licensing body's name.
+  final String? registrationAuthority;
 
   /// The country chosen at sign-up: India → ₹ prices; any other → US dollars.
   final String country;
@@ -162,6 +216,7 @@ class ProfileSubmission {
     'consent_version': consentVersion,
     'mobile': mobile,
     'country': country,
+    'registration_authority': ?registrationAuthority,
   };
 }
 
@@ -177,7 +232,11 @@ class ProfileEdit {
     required this.registrationNumber,
     required this.mobile,
     this.country,
+    this.registrationAuthority,
   });
+
+  /// OTHER (a licence from outside India): the licensing body's name.
+  final String? registrationAuthority;
 
   /// Null: unchanged. Locked by the server after a first payment.
   final String? country;
@@ -198,6 +257,7 @@ class ProfileEdit {
     'registration_number': registrationNumber,
     'mobile': mobile,
     'country': ?country,
+    'registration_authority': ?registrationAuthority,
   };
 }
 
@@ -321,6 +381,7 @@ class AdminClinician {
     required this.verificationStatus,
     this.registrationBody,
     this.registrationNumber,
+    this.registrationAuthority,
     this.level,
     this.verificationNote,
     this.createdAt,
@@ -339,6 +400,7 @@ class AdminClinician {
     verificationStatus: j['verification_status'] as String? ?? 'pending',
     registrationBody: j['registration_body'] as String?,
     registrationNumber: j['registration_number'] as String?,
+    registrationAuthority: j['registration_authority'] as String?,
     level: j['level'] as String?,
     verificationNote: j['verification_note'] as String?,
     createdAt: _date(j['created_at']),
@@ -350,6 +412,7 @@ class AdminClinician {
   final String verificationStatus;
   final String? registrationBody;
   final String? registrationNumber;
+  final String? registrationAuthority;
   final String? level;
   final String? verificationNote;
   final DateTime? createdAt;

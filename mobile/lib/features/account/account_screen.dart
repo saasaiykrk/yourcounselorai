@@ -123,7 +123,12 @@ class _Profile extends StatelessWidget {
               Text(me.fullName ?? role, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               if (me.fullName != null) Text(role, style: AppText.smallMuted),
               if (me.registrationBody != null && me.registrationBody != 'none')
-                Text('${me.registrationBody} registration', style: AppText.caption),
+                Text(
+                  me.registrationBody == 'OTHER'
+                      ? 'Licence: ${me.registrationAuthority ?? 'outside India'}'
+                      : '${me.registrationBody} registration',
+                  style: AppText.caption,
+                ),
             ],
           ),
         ),

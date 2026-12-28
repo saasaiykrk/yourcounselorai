@@ -22,6 +22,7 @@ import 'api/billing_models.dart';
 import 'api/calendar_models.dart';
 import 'config.dart';
 import 'repositories.dart';
+import 'security/device_id.dart';
 
 final authServiceProvider = Provider<AuthService>(
   (ref) => AppConfig.mode == AppMode.live ? SupabaseAuthService() : DevAuthService(AppConfig.devToken),
@@ -70,10 +71,16 @@ final adminRepositoryProvider = Provider<AdminRepository>(
 /// The signed-in clinician's profile and verified level. Re-read with `ref.invalidate(meProvider)`.
 final meProvider = FutureProvider.autoDispose<Me>((ref) => ref.watch(profileRepositoryProvider).me());
 
+/// Saves the counsellor's own crisis numbers (PUT /v1/me/crisis-lines).
+final saveOwnCrisisLinesProvider = Provider<Future<void> Function(List<CrisisNumber> lines)>(
+  (ref) =>
+      (lines) => ref.read(apiClientProvider).saveOwnCrisisLines(lines),
+);
+
 /// Starts a webinar demo with the code typed (POST /v1/demo/redeem).
 final redeemDemoProvider = Provider<Future<void> Function(String code)>(
   (ref) =>
-      (code) => ref.read(apiClientProvider).redeemDemo(code),
+      (code) async => ref.read(apiClientProvider).redeemDemo(code, device: await DeviceId.get()),
 );
 
 /// Records that the clinician accepted updated terms (POST /v1/me/consent).

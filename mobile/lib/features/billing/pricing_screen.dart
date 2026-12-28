@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/content/safety_content.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/api/billing_models.dart';
 import '../../core/billing/purchase.dart';
@@ -136,7 +137,8 @@ class _PricingScreenState extends ConsumerState<PricingScreen> {
             const SizedBox(height: 4),
             Text(
               p.currency == 'USD'
-                  ? 'Prices in US dollars (your mobile number is from outside India). Paid in advance; renew any time.'
+                  ? 'Prices in US dollars (you practise outside India). Paid in advance; renew any time. '
+                        'AI-Guided Case Taking: $kIndianLawNote'
                   : 'Prices in ₹. Paid in advance; renew any time.',
               style: AppText.caption,
             ),

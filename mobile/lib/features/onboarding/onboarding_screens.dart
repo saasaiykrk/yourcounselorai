@@ -15,6 +15,7 @@ import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/licence_fields.dart';
 import '../../core/widgets/layout.dart';
 import '../../core/widgets/mobile_number_field.dart';
 import '../../core/widgets/surfaces.dart';
@@ -503,8 +504,11 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
   final _age = TextEditingController();
   String? _gender;
   final _registration = TextEditingController();
+  final _authority = TextEditingController(); // a licence from outside India: the licensing body
   MobileInput _mobile = (value: null, typed: false);
   String _country = 'IN';
+
+  bool get _abroad => _role.licenceAbroad(_country);
   final _email = TextEditingController();
   bool _consent = false;
   bool _busy = false;
@@ -525,20 +529,22 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
       _name.text.trim().length >= 2 &&
       _gender != null &&
       _ageValue != null &&
-      _mobileValue != null;
+      _mobileValue != null &&
+      (!_abroad || (_authority.text.trim().length >= 2 && _registration.text.trim().isNotEmpty));
 
   ProfileSubmission get _submission => ProfileSubmission(
     fullName: _name.text.trim(),
     gender: _gender!,
     age: _ageValue!,
     role: _role.apiValue,
-    registrationBody: _role.registrationBody,
+    registrationBody: _role.registrationBodyFor(_country),
     registrationNumber: _role.asksRegistration && _registration.text.trim().isNotEmpty
         ? _registration.text.trim()
         : null,
     consentVersion: AppConfig.consentVersion,
     mobile: _mobileValue!,
     country: _country,
+    registrationAuthority: _abroad ? _authority.text.trim() : null,
   );
 
   Future<void> _submit() async {
@@ -580,6 +586,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
     _name.dispose();
     _age.dispose();
     _registration.dispose();
+    _authority.dispose();
     _email.dispose();
     super.dispose();
   }
@@ -721,7 +728,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
               for (final role in ClinicianRole.values) ...[
                 ChoiceCard(
                   title: role.label,
-                  subtitle: role.detail,
+                  subtitle: role.detailFor(_country),
                   selected: _role == role,
                   onTap: () => setState(() => _role = role),
                 ),
@@ -729,7 +736,9 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
               ],
             ],
           ),
-          if (_role.asksRegistration)
+          if (_abroad)
+            LicenceAbroadFields(authority: _authority, number: _registration, onChanged: () => setState(() {}))
+          else if (_role.asksRegistration)
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
