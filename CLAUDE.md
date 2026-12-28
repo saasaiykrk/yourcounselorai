@@ -57,7 +57,8 @@ Demo codes (28 December 2026): one per account, mobile number and phone (a one-w
 the phone app; throwaway email addresses are refused (`app/data/disposable_email_domains.txt`).
 Demo videos (28 December 2026, `app/demo_videos.py`): India sees English and Hindi, other countries the international
 video; links the admin pastes in the web admin (Registrations → Demo videos), nothing stored by us. Shown in Account
-(Watch the demo) and offered once after the Brand Kit is first finished; never on the Growth Studio home.
+(Watch the demo) and offered once after the Brand Kit is first finished; never on the Growth Studio home. A YouTube
+link plays inside the app (YouTube's own player), with "Open in YouTube" below it.
 Topic banks (`app/growth/rules/topic-banks/`, 13 December 2026): each counsellor confirms a topic's 4 points before
 using it (a sensitive topic needs a second confirmation); an admin can hide any topic for everyone.
 Your own topic (27 December 2026, `app/growth/own_topics.py`, styles in `app/growth/rules/data/own-topic.json`): any

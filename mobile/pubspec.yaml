@@ -32,6 +32,7 @@ dependencies:
   wakelock_plus: ^1.8.2
   web: ^1.1.1
   webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1   # the YouTube demo player's full-screen button
 
 dev_dependencies:
   flutter_test:
