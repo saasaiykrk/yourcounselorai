@@ -19,6 +19,7 @@ class Me {
     this.mobile,
     this.country,
     this.crisis,
+    this.demoVideos = const [],
     this.unlocked,
     this.growth = false,
     this.consentVersion,
@@ -45,6 +46,10 @@ class Me {
     mobile: json['mobile'] as String?,
     country: json['country'] as String?,
     crisis: json['crisis'] is Map ? CrisisCard.fromJson(Map<String, dynamic>.from(json['crisis'] as Map)) : null,
+    demoVideos: [
+      for (final v in (json['demo_videos'] as List? ?? const []))
+        if (v is Map && v['url'] is String) DemoVideo.fromJson(Map<String, dynamic>.from(v)),
+    ],
     consentVersion: json['consent_version'] as String?,
     demoActive: (json['demo'] as Map?)?['active'] == true,
     demoEndsAt: DateTime.tryParse('${(json['demo'] as Map?)?['ends_at'] ?? ''}'),
@@ -96,6 +101,10 @@ class Me {
   /// The clinical crisis card for this counsellor's country (owner, 28 Dec 2026). Null from an older server.
   final CrisisCard? crisis;
 
+  /// The demo videos for this counsellor's country (owner, 28 Dec 2026): India English and Hindi, or the
+  /// international one. Empty until the admin adds a link (then nothing about the demo is shown).
+  final List<DemoVideo> demoVideos;
+
   /// Practises outside India: the clinical references (Indian law) come with a note.
   bool get outsideIndia => country != null && country != 'IN';
 
@@ -131,6 +140,23 @@ class Me {
   bool get needsProfile => verificationStatus == 'none';
   bool get isVerified => verificationStatus == 'verified' && level != null;
   bool get isRejected => verificationStatus == 'rejected';
+}
+
+/// `/v1/me` → demo_videos: one demo video (app/demo_videos.py). The link is set by the admin.
+class DemoVideo {
+  const DemoVideo({required this.key, required this.label, required this.url, this.minutes});
+
+  factory DemoVideo.fromJson(Map<String, dynamic> j) => DemoVideo(
+    key: j['key'] as String? ?? '',
+    label: j['label'] as String? ?? 'Watch',
+    url: j['url'] as String,
+    minutes: (j['minutes'] as num?)?.toInt(),
+  );
+
+  final String key;
+  final String label;
+  final String url;
+  final int? minutes;
 }
 
 /// `/v1/me` → crisis: the clinical crisis card for the counsellor's country (app/crisis_card.py).

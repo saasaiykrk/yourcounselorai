@@ -63,7 +63,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from typing import Annotated
 
-from . import account_page, ai_admin_api, ai_gate, ai_gate_api, support_api, billing_api, booking_api, byok, crisis_card, db, deid, demo, demo_api, demo_db, education, privacy_page, status_page, web_panel
+from . import account_page, ai_admin_api, ai_gate, ai_gate_api, support_api, billing_api, booking_api, byok, crisis_card, db, deid, demo, demo_api, demo_db, demo_videos, education, privacy_page, status_page, web_panel
 from . import notify
 from .ai_settings import AiStore, ModelRouter
 from .consultation import ConsultationEngine, ConsultationError, public_view
@@ -498,11 +498,21 @@ def me_consent(body: ConsentIn, user: dict = Depends(current_user)):
     return {"consent_version": body.consent_version}
 
 
+def _demo_videos(country) -> list:
+    """The demo videos for this counsellor's country (app/demo_videos.py). Never fails /v1/me."""
+    try:
+        return demo_videos.for_country(GROWTH.demo_videos(), country)
+    except Exception:       # e.g. before migration 040 adds the column
+        logging.getLogger(__name__).warning("demo videos unavailable")
+        return []
+
+
 @app.get("/v1/me")
 def me(user: dict = Depends(current_user)):
     features = {"consultation": CFG.consultation_enabled, "billing": BILLING.enabled(), "growth": _growth_on()}
     if CFG.dev_mode and user["id"] == "dev-clinician":
         return {**_DEV_CLINICIAN, "crisis": crisis_card.card(_DEV_CLINICIAN),
+                "demo_videos": _demo_videos(_DEV_CLINICIAN.get("country")),
                 "features": {**features, "unlocked": sorted(BILLING.features(user["id"]))}}
     row = db.get_clinician(user["id"])
     if not row and user.get("proven_email") and db.complete_lead(user["id"], user["proven_email"]):
@@ -516,7 +526,8 @@ def me(user: dict = Depends(current_user)):
     d = _demo_of(user["id"])
     unlocked = sorted(BILLING.features(user["id"])) if row["verification_status"] == "verified" or d else []
     out = {**{k: v for k, v in row.items() if k not in ("proven_email", "own_crisis_lines")},
-           "crisis": crisis_card.card(row), "features": {**features, "unlocked": unlocked}}
+           "crisis": crisis_card.card(row), "demo_videos": _demo_videos(row.get("country")),
+           "features": {**features, "unlocked": unlocked}}
     if d:
         out["demo"] = demo.view(d, BILLING.has_plan(user["id"]))
     return out

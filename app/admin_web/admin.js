@@ -274,7 +274,7 @@ function selectView(name, filter) {
     else tab.removeAttribute("aria-current");
     $("panel-" + v).hidden = v !== name;
   }
-  if (name === "clinicians") { if (filter != null) setSeg("clinician-filter", (clinicianStatus = filter)); loadClinicians(); loadAutoApprove(); loadGrowthSwitch(); }
+  if (name === "clinicians") { if (filter != null) setSeg("clinician-filter", (clinicianStatus = filter)); loadClinicians(); loadAutoApprove(); loadGrowthSwitch(); loadDemoVideos(); }
   else if (name === "incidents") { if (filter != null) setSeg("incident-filter", (incidentStatus = filter)); loadIncidents(); }
   else if (name === "pricing") loadPricing();
   else if (name === "subs") loadSubs(filter);
@@ -413,6 +413,34 @@ async function setGrowthSwitch() {
     if (err.message !== "signed-out") $("growth-switch-error").textContent = "Couldn't save: " + err.message;
   } finally {
     box.disabled = false;
+  }
+}
+
+// Demo videos (owner, 28 Dec 2026): links shown in the app's Account and once after the Brand Kit.
+const DEMO_KEYS = ["india_en", "india_hi", "intl"];
+async function loadDemoVideos() {
+  try {
+    const v = (await api("GET", "/v1/admin/demo-videos")).videos || {};
+    for (const k of DEMO_KEYS) {
+      $("demo-" + k + "-url").value = (v[k] && v[k].url) || "";
+      $("demo-" + k + "-minutes").value = (v[k] && v[k].minutes) || "";
+    }
+  } catch (err) {
+    if (err.message !== "signed-out") $("demo-videos-error").textContent = "Couldn't load the demo videos.";
+  }
+}
+
+async function saveDemoVideos() {
+  $("demo-videos-error").textContent = "";
+  const videos = {};
+  for (const k of DEMO_KEYS) {
+    videos[k] = { url: $("demo-" + k + "-url").value.trim(), minutes: $("demo-" + k + "-minutes").value || null };
+  }
+  try {
+    await api("PUT", "/v1/admin/demo-videos", { videos });
+    toast("Demo videos saved");
+  } catch (err) {
+    if (err.message !== "signed-out") $("demo-videos-error").textContent = "Couldn't save: " + err.message;
   }
 }
 
@@ -864,6 +892,7 @@ async function start() {
   $("clinician-search").addEventListener("input", renderClinicians);
   $("auto-approve").addEventListener("change", setAutoApprove);
   $("growth-switch").addEventListener("change", setGrowthSwitch);
+  $("demo-videos-save").addEventListener("click", saveDemoVideos);
   $("refresh-overview").addEventListener("click", () => { loadOverview(); loadCounts(); });
   $("refresh-clinicians").addEventListener("click", () => { loadClinicians(); loadCounts(); });
   $("refresh-incidents").addEventListener("click", () => { loadIncidents(); loadCounts(); });

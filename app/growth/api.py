@@ -324,4 +324,21 @@ def install(app, store, verified_clinician, admin, normalize_phone: Callable[[st
         store.set_enabled(body.enabled, a["id"])
         return {"enabled": body.enabled}
 
+    # Demo videos (owner, 28 Dec 2026): the links shown in Account and once after the Brand Kit (app/demo_videos.py).
+    @app.get("/v1/admin/demo-videos")
+    def admin_demo_videos(a: dict = Depends(admin)):
+        from .. import demo_videos
+        return {"videos": store.demo_videos(), "keys": {k: {"who": w, "label": l}
+                                                         for k, (w, l) in demo_videos.VIDEOS.items()}}
+
+    @app.put("/v1/admin/demo-videos")
+    def admin_set_demo_videos(body: dict, a: dict = Depends(admin)):
+        from .. import demo_videos
+        try:
+            videos = demo_videos.clean(body.get("videos") if isinstance(body, dict) else None)
+        except demo_videos.VideoError as e:
+            raise HTTPException(422, str(e)) from None
+        store.set_demo_videos(videos, a["id"])
+        return {"videos": videos}
+
     return brand_kit_required

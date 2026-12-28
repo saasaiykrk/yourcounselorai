@@ -164,6 +164,19 @@
           </label>
           <p class="error small" id="growth-switch-error" role="alert"></p>
         </div>
+        <div class="panel auto-approve" id="demo-videos">
+          <b>Demo videos</b>
+          <span class="muted small">Shown in the app under Account → Watch the demo, and once after a counsellor finishes
+            their Brand Kit. Paste the full web link (for example an unlisted YouTube video). An empty link hides
+            that video. India sees English and Hindi; counsellors outside India see the international video.</span>
+          <div class="demo-video-rows">
+            <label>India, English <input type="url" id="demo-india_en-url" placeholder="Paste the link"> minutes <input type="number" id="demo-india_en-minutes" min="1" max="60" style="width:4em"></label><br>
+            <label>India, Hindi <input type="url" id="demo-india_hi-url" placeholder="Paste the link"> minutes <input type="number" id="demo-india_hi-minutes" min="1" max="60" style="width:4em"></label><br>
+            <label>Outside India <input type="url" id="demo-intl-url" placeholder="Paste the link"> minutes <input type="number" id="demo-intl-minutes" min="1" max="60" style="width:4em"></label>
+          </div>
+          <button type="button" id="demo-videos-save">Save demo videos</button>
+          <p class="error small" id="demo-videos-error" role="alert"></p>
+        </div>
         <div class="toolbar">
           <div class="seg" role="group" aria-label="Show" id="clinician-filter">
             <button type="button" data-value="pending" aria-pressed="true">Waiting</button>

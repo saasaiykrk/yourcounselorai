@@ -17,3 +17,7 @@ alter table signup_leads add column if not exists registration_authority text;
 
 alter table demo_redemptions add column if not exists device text check (device ~ '^[0-9a-f]{64}$');
 create unique index if not exists demo_redemptions_device on demo_redemptions (device) where device is not null;
+
+-- Demo videos (owner, 28 Dec 2026): links the admin pastes in the web admin (Registrations → Demo videos), e.g.
+-- unlisted YouTube links. India: English and Hindi; outside India: one international video. No video is stored here.
+alter table growth_settings add column if not exists demo_videos jsonb not null default '{}'::jsonb;

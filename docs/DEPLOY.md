@@ -823,5 +823,8 @@ Owner, 28 Dec 2026. `db/migrations/040_abroad_and_demo_device.sql` adds: registr
 body's name (a licence from outside India, checked by hand in the web admin), the counsellor's own crisis numbers, and
 one demo per phone (a one-way hash of the phone's ID). Run it, then deploy the server. Until it runs, sign-up with a
 licence from outside India, saving own crisis numbers and demo codes fail.
+040 also adds the demo-video links: after deploying, upload the three demo videos (India English, India Hindi,
+international), for example to YouTube as Unlisted, and paste the links in web admin → Registrations → Demo videos.
+Until a link is there, the app shows nothing about the demo.
 Demo codes now need the phone app (the web panel has no phone ID) and refuse throwaway email addresses. Refresh
 `app/data/disposable_email_domains.txt` from github.com/disposable-email-domains/disposable-email-domains now and then.

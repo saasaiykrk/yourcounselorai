@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/api/api_exceptions.dart';
@@ -11,6 +12,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/mobile_number_field.dart';
 import '../../core/widgets/surfaces.dart';
+import '../account/demo_screen.dart';
 import 'brand_preview.dart';
 
 /// Picks a photo or logo, already made small on the device (at most 600 px, JPEG). Tests replace it.
@@ -273,7 +275,12 @@ class _WizardState extends ConsumerState<_Wizard> {
         }
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('Brand Kit saved. Everything you make will use it.')));
+        // Owner, 28 Dec 2026: the first time the Brand Kit is finished, offer the demo once (Watch or Skip for now).
+        final watch = !widget.kit.complete && await offerDemoOnce(context, ref);
+        if (!mounted) return;
+        final router = GoRouter.maybeOf(context);
         Navigator.of(context).pop();
+        if (watch) router?.push('/demo');
         return;
       }
       setState(() => _page = to);

@@ -19,6 +19,7 @@ class MemoryStore:
     def __init__(self):
         self._lock = threading.Lock()
         self._enabled = False
+        self._demo_videos: dict = {}
         self._kits: dict[str, dict] = {}
         self.guard_log: list[dict] = []
         self.ai_calls: list[dict] = []
@@ -33,6 +34,12 @@ class MemoryStore:
 
     def set_enabled(self, on: bool, admin_id) -> None:
         self._enabled = on
+
+    def demo_videos(self) -> dict:
+        return dict(self._demo_videos)
+
+    def set_demo_videos(self, videos: dict, admin_id) -> None:
+        self._demo_videos = dict(videos)
 
     def get_kit(self, cid) -> dict:
         with self._lock:
@@ -223,6 +230,20 @@ class DbStore:
                            updated_at=now()""", (on, str(admin_id)))
             c.execute("""insert into admin_audit (actor_id, action, target_id, detail)
                          values (%s,'growth_switch',null,%s)""", (str(admin_id), json.dumps({"on": on})))
+
+    def demo_videos(self) -> dict:
+        with self._conn() as c:
+            row = c.execute("select demo_videos from growth_settings where id=1").fetchone()
+        return (row and row["demo_videos"]) or {}
+
+    def set_demo_videos(self, videos: dict, admin_id) -> None:
+        with self._conn() as c, c.transaction():
+            c.execute("""insert into growth_settings (id, demo_videos, updated_by, updated_at) values (1,%s,%s,now())
+                         on conflict (id) do update set demo_videos=excluded.demo_videos,
+                           updated_by=excluded.updated_by, updated_at=now()""",
+                      (json.dumps(videos), str(admin_id)))
+            c.execute("""insert into admin_audit (actor_id, action, target_id, detail)
+                         values (%s,'demo_videos',null,%s)""", (str(admin_id), json.dumps({"videos": sorted(videos)})))
 
     def get_kit(self, cid) -> dict:
         with self._conn() as c:
