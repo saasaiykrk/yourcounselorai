@@ -2,9 +2,11 @@
 
 **Owner's decision, 25 December 2026.** Counsellors outside India get their country's crisis line in their reels,
 captions, guides and pages from this file (Brand Kit "Country where you practise"). Approved by the owner; not part
-of the clinical register. India's numbers still come only from
-`skill/clinical-assist/references/crisis-resources.md`, and the clinical assistant and clinical screens stay
-India-only. A country not listed here shows India's lines. Each counsellor approves every piece before export.
+of the clinical register. Owner, 28 December 2026: also the crisis card on the clinical screens and the report PDF for
+counsellors outside India (`app/crisis_card.py`); a country not listed there shows "call your local emergency number"
+(never India's lines). India's numbers still come only from
+`skill/clinical-assist/references/crisis-resources.md`, and the clinical assistant's own wording stays India-only
+until a clinician reviews it. In Growth content a country not listed here shows India's lines. Each counsellor approves every piece before export.
 
 Numbers taken from each service's or government's public information on 25 December 2026 (desk check, no test call).
 Bahrain, Kuwait and Oman: public sources disagree on a national mental-health line, so only the emergency number is

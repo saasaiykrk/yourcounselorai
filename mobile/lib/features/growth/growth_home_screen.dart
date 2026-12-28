@@ -150,8 +150,8 @@ class _PathTile extends StatelessWidget {
     child: ListTile(
       enabled: enabled,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      // The stars are the logo's pink, like the Growth tab (owner, 27 Dec 2026).
-      leading: Icon(icon, color: icon == Icons.auto_awesome_rounded ? AppColors.brandPink : AppColors.royalPurple),
+      // Owner, 28 Dec 2026: "Do it with AI" back to purple, like the other path.
+      leading: Icon(icon, color: AppColors.royalPurple),
       title: Text(title, style: AppText.label),
       subtitle: Text(text, style: AppText.caption),
       trailing: Icon(enabled ? Icons.chevron_right_rounded : Icons.lock_outline, color: AppColors.muted),

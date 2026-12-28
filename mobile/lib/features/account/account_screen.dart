@@ -13,6 +13,7 @@ import '../../core/widgets/layout.dart';
 import '../../core/widgets/surfaces.dart';
 import '../consult/consult_controller.dart';
 import '../consultation/consultation_controller.dart';
+import 'demo_screen.dart';
 import 'info_screen.dart';
 
 const _roles = {
@@ -54,6 +55,7 @@ class AccountScreen extends ConsumerWidget {
               ),
             ),
           ),
+          WatchDemoCard(videos: me.value?.demoVideos ?? const []),
           _LinkGroup(
             links: [
               if (me.value != null && !me.value!.needsProfile) ('Edit profile', () => context.push('/account/profile')),
@@ -123,7 +125,12 @@ class _Profile extends StatelessWidget {
               Text(me.fullName ?? role, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               if (me.fullName != null) Text(role, style: AppText.smallMuted),
               if (me.registrationBody != null && me.registrationBody != 'none')
-                Text('${me.registrationBody} registration', style: AppText.caption),
+                Text(
+                  me.registrationBody == 'OTHER'
+                      ? 'Licence: ${me.registrationAuthority ?? 'outside India'}'
+                      : '${me.registrationBody} registration',
+                  style: AppText.caption,
+                ),
             ],
           ),
         ),

@@ -225,8 +225,25 @@ String _date(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}';
 /// The download's file name: date and time only, never anything from the case.
 String reportPdfFileName(DateTime at) => 'YourCounselor-report-${_date(at)}-${_two(at.hour)}${_two(at.minute)}.pdf';
 
-/// Lays out a delivered reply. A held-back reply cannot be exported.
-ReportDocument reportDocument(ConsultReply reply, {required DateTime generatedAt}) {
+/// The emergency line printed on a report (owner, 28 Dec 2026): India's register numbers, the counsellor's country's
+/// lines, or "call your local emergency number" for a country we have no checked numbers for (never India's). The
+/// counsellor's own numbers are added, marked as theirs.
+String reportCrisisLine(CrisisCard? card) {
+  String join(Iterable<CrisisNumber> l) => l.map((c) => '${c.service} ${c.number}').join(' · ');
+  final own = card == null || card.own.isEmpty ? '' : ' Added by you, not checked by YourCounselor: ${join(card.own)}.';
+  if (card == null || card.india) {
+    return 'In an emergency (India): ${kCrisisLines.map((c) => '${c.service} ${c.number}').join(' · ')}. '
+        '$kCrisisVerifiedNote$own';
+  }
+  final where = card.countryName ?? 'your country';
+  if (card.lines.isEmpty) return 'In an emergency: call your local emergency number.$own';
+  return 'In an emergency ($where): ${join(card.lines)}. From public sources, checked 25 Dec 2026; confirm your '
+      'local pathway.$own';
+}
+
+/// Lays out a delivered reply. A held-back reply cannot be exported. [crisis]: the counsellor's crisis card (India's
+/// numbers when null).
+ReportDocument reportDocument(ConsultReply reply, {required DateTime generatedAt, CrisisCard? crisis}) {
   if (!reply.delivered) throw ArgumentError('only a delivered reply can be downloaded');
   final body = reply.text
       .split('\n')
@@ -245,9 +262,7 @@ ReportDocument reportDocument(ConsultReply reply, {required DateTime generatedAt
       'Passed the app\'s safety checks',
     ].join(' · '),
     precautions: kPdfPrecautions,
-    crisisLine:
-        'In an emergency (India): ${kCrisisLines.map((c) => '${c.service} ${c.number}').join(' · ')}. '
-        '$kCrisisVerifiedNote',
+    crisisLine: reportCrisisLine(crisis),
     blocks: parseReportMarkdown(body),
     disclaimer: kDisclaimer,
     footer: 'YourCounselor · Confidential · De-identified · For professional use only',
@@ -284,8 +299,8 @@ Map<int, pw.TableColumnWidth> _columnWidths(List<List<String>> rows) {
 Future<pw.Font> _font(String asset) async => pw.Font.ttf(await rootBundle.load(asset));
 
 /// Builds the PDF bytes for a delivered reply.
-Future<Uint8List> buildReportPdf(ConsultReply reply, {required DateTime generatedAt}) async {
-  final doc = reportDocument(reply, generatedAt: generatedAt);
+Future<Uint8List> buildReportPdf(ConsultReply reply, {required DateTime generatedAt, CrisisCard? crisis}) async {
+  final doc = reportDocument(reply, generatedAt: generatedAt, crisis: crisis);
   final regular = await _font('assets/fonts/NunitoSans-Regular.ttf');
   final bold = await _font('assets/fonts/NunitoSans-Bold.ttf');
   final heading = await _font('assets/fonts/Nunito-ExtraBold.ttf');

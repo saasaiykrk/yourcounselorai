@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'core/content/legal_content.dart';
 import 'features/account/account_screen.dart';
 import 'features/account/delete_account_screen.dart';
+import 'features/account/demo_screen.dart';
 import 'features/account/edit_profile_screen.dart';
 import 'features/account/info_screen.dart';
 import 'core/api/api_exceptions.dart';
@@ -28,6 +29,7 @@ import 'core/growth/topics.dart';
 import 'features/history/history_screen.dart';
 import 'features/home/home_shell.dart';
 import 'features/onboarding/onboarding_screens.dart';
+import 'features/states/own_crisis_numbers_screen.dart';
 import 'features/states/state_screens.dart';
 
 GoRouter buildRouter({String initialLocation = '/'}) {
@@ -90,6 +92,8 @@ GoRouter buildRouter({String initialLocation = '/'}) {
       GoRoute(path: '/consultation', builder: (_, _) => const ConsultationScreen()),
       GoRoute(path: '/reply', builder: (_, _) => const ReplyScreen()),
       GoRoute(path: '/safety', builder: (_, _) => const SafetyScreen()),
+      GoRoute(path: '/safety/mine', builder: (_, _) => const OwnCrisisNumbersScreen()),
+      GoRoute(path: '/demo', builder: (_, _) => const DemoScreen()),
       GoRoute(
         path: '/privacy',
         builder: (_, _) => const InfoScreen(doc: kPrivacyDoc),

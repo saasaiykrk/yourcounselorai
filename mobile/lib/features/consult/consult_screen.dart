@@ -61,6 +61,7 @@ class _ConsultScreenState extends ConsumerState<ConsultScreen> {
       if (next is ConsultReplied && next.reply.delivered) setState(_text.clear);
     });
     final offered = ref.watch(meProvider).value?.guidedConsultation ?? false;
+    final abroad = ref.watch(meProvider).value?.outsideIndia ?? false;
     final guided = offered && (_guidedChoice ?? true);
     return ProtectedScreen(
       child: Scaffold(
@@ -81,6 +82,13 @@ class _ConsultScreenState extends ConsumerState<ConsultScreen> {
                 icon: Icons.visibility_outlined,
                 tone: Tone.neutral,
                 text: 'Preview build: sample case, not connected to the server.',
+              ),
+            if (abroad)
+              const NoticeBanner(
+                key: ValueKey('indian-law-note'),
+                icon: Icons.public_rounded,
+                tone: Tone.check,
+                text: kIndianLawNote,
               ),
             if (offered)
               SegmentedButton<bool>(

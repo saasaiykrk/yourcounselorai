@@ -50,6 +50,11 @@ const kPdfPrecautions = <String>[
 /// The register asks app screens to state when the numbers were last checked.
 const kCrisisVerifiedNote = 'Numbers verified to 24 Sep 2026; confirm your local pathway.';
 
+/// Shown to counsellors outside India before Consult and AI-Guided Case Taking (owner, 28 Dec 2026), until the
+/// clinical rules cover other countries (that change needs a clinician's review).
+const kIndianLawNote =
+    'Clinical references follow Indian law and ICD-11. Check your own country\'s law and reporting rules.';
+
 enum ConsultMode {
   auto('auto', 'Auto', 'We pick the best format from what you wrote.'),
   fullPlan(
@@ -102,4 +107,14 @@ enum ClinicianRole {
 
   /// Asks for a registration number (optional: verification may ask for it later).
   bool get asksRegistration => registrationBody != 'none';
+
+  /// Owner, 28 Dec 2026: outside India a psychologist or psychiatrist gives their own country's licence (the
+  /// licensing body's name and the licence number, both needed); an admin checks it by hand.
+  bool licenceAbroad(String country) => asksRegistration && country != 'IN';
+
+  /// RCI / NMC in India; OTHER for a licence from outside India; none for trainees.
+  String registrationBodyFor(String country) => licenceAbroad(country) ? 'OTHER' : registrationBody;
+
+  String detailFor(String country) =>
+      licenceAbroad(country) ? 'Your licence from your country\'s licensing body' : detail;
 }

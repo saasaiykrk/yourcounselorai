@@ -21,7 +21,7 @@ Future<void> downloadReportPdf(
   Future<void> Function()? record,
   void Function(bool busy)? onBusy,
 }) async {
-  Me? me;
+  Me? me = ref.read(meProvider).value;
   if (record == null) {
     try {
       me = await ref.read(meProvider.future);
@@ -101,7 +101,7 @@ Future<void> downloadReportPdf(
   final export = ref.read(reportPdfExporterProvider);
   onBusy?.call(true);
   try {
-    await _record(messenger, record) && await _export(messenger, export, reply);
+    await _record(messenger, record) && await _export(messenger, export, reply, me?.crisis);
   } finally {
     onBusy?.call(false);
   }
@@ -119,10 +119,15 @@ Future<bool> _record(ScaffoldMessengerState messenger, Future<void> Function()? 
   return true;
 }
 
-Future<bool> _export(ScaffoldMessengerState messenger, ReportPdfExporter export, ConsultReply reply) async {
+Future<bool> _export(
+  ScaffoldMessengerState messenger,
+  ReportPdfExporter export,
+  ConsultReply reply,
+  CrisisCard? crisis,
+) async {
   try {
     final now = DateTime.now();
-    final bytes = await buildReportPdf(reply, generatedAt: now);
+    final bytes = await buildReportPdf(reply, generatedAt: now, crisis: crisis);
     await export(bytes, reportPdfFileName(now));
     return true;
   } catch (_) {

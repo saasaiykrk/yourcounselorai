@@ -11,6 +11,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/layout.dart';
 import '../../core/content/home_country.dart';
+import '../../core/widgets/licence_fields.dart';
 import '../../core/widgets/mobile_number_field.dart';
 import '../../core/widgets/surfaces.dart';
 
@@ -49,6 +50,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
   late final _name = TextEditingController(text: widget.me.fullName ?? '');
   late final _age = TextEditingController(text: widget.me.age?.toString() ?? '');
   late final _registration = TextEditingController(text: widget.me.registrationNumber ?? '');
+  late final _authority = TextEditingController(text: widget.me.registrationAuthority ?? '');
   late MobileInput _mobile = (value: widget.me.mobile, typed: widget.me.mobile != null);
   late String _country = widget.me.country ?? 'IN';
   late String? _gender = widget.me.gender;
@@ -69,19 +71,31 @@ class _EditFormState extends ConsumerState<_EditForm> {
   String? get _registrationValue =>
       _role.asksRegistration && _registration.text.trim().isNotEmpty ? _registration.text.trim() : null;
 
-  bool get _valid => _name.text.trim().length >= 2 && _gender != null && _ageValue != null && _mobileValue != null;
+  /// A licence from outside India (owner, 28 Dec 2026): the licensing body and the number are both needed.
+  bool get _abroad => _role.licenceAbroad(_country);
+
+  String? get _authorityValue => _abroad ? _authority.text.trim() : null;
+
+  bool get _valid =>
+      _name.text.trim().length >= 2 &&
+      _gender != null &&
+      _ageValue != null &&
+      _mobileValue != null &&
+      (!_abroad || ((_authorityValue ?? '').length >= 2 && _registrationValue != null));
 
   /// Role or registration differ from what was verified.
   bool get _professionalChange =>
       _role.apiValue != widget.me.role ||
-      _role.registrationBody != (widget.me.registrationBody ?? 'none') ||
-      (_registrationValue ?? '') != (widget.me.registrationNumber ?? '');
+      _role.registrationBodyFor(_country) != (widget.me.registrationBody ?? 'none') ||
+      (_registrationValue ?? '') != (widget.me.registrationNumber ?? '') ||
+      (_authorityValue ?? '') != (widget.me.registrationAuthority ?? '');
 
   @override
   void dispose() {
     _name.dispose();
     _age.dispose();
     _registration.dispose();
+    _authority.dispose();
     super.dispose();
   }
 
@@ -116,8 +130,9 @@ class _EditFormState extends ConsumerState<_EditForm> {
               gender: _gender!,
               age: _ageValue!,
               role: _role.apiValue,
-              registrationBody: _role.registrationBody,
+              registrationBody: _role.registrationBodyFor(_country),
               registrationNumber: _registrationValue,
+              registrationAuthority: _authorityValue,
               mobile: _mobileValue!,
               // Sent when set before or changed now (older accounts keep going by their mobile number until then).
               country: widget.me.country != null || _country != 'IN' ? _country : null,
@@ -234,7 +249,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
             for (final role in ClinicianRole.values) ...[
               ChoiceCard(
                 title: role.label,
-                subtitle: role.detail,
+                subtitle: role.detailFor(_country),
                 selected: _role == role,
                 onTap: () => setState(() => _role = role),
               ),
@@ -242,7 +257,9 @@ class _EditFormState extends ConsumerState<_EditForm> {
             ],
           ],
         ),
-        if (_role.asksRegistration)
+        if (_abroad)
+          LicenceAbroadFields(authority: _authority, number: _registration, onChanged: () => setState(() {}))
+        else if (_role.asksRegistration)
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

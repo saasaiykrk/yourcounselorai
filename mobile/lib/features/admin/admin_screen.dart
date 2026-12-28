@@ -62,7 +62,9 @@ const _severity = {
   'wrong_clinical': AppColors.checkDot,
 };
 
-String _registration(AdminClinician c) => c.registrationBody != null && c.registrationBody != 'none'
+String _registration(AdminClinician c) => c.registrationBody == 'OTHER'
+    ? 'Outside India: ${c.registrationAuthority ?? '(no body named)'} ${c.registrationNumber ?? '(no number)'}'
+    : c.registrationBody != null && c.registrationBody != 'none'
     ? '${c.registrationBody} ${c.registrationNumber ?? '(no number)'}'
     : 'No registration given';
 
