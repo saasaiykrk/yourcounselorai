@@ -528,7 +528,7 @@ class _WaitJourneyState extends State<WaitJourney> with TickerProviderStateMixin
                             ),
                           ),
                         ),
-                      // The pink light: from the brain towards the next stop, fading as it gets there, again and again.
+                      // The pink light (the lighter logo pink; the cards are berry): from the brain towards the next stop, fading as it gets there, again and again.
                       if (!done && at < n - 1)
                         AnimatedBuilder(
                           animation: _flow,
@@ -537,22 +537,24 @@ class _WaitJourneyState extends State<WaitJourney> with TickerProviderStateMixin
                             final from = x(at) + dot / 2;
                             final to = x(at + 1) + dot / 2;
                             return Positioned(
-                              left: from + (to - from) * t - 6,
-                              top: (traveller + 8) / 2 - 6,
+                              left: from + (to - from) * t - 8,
+                              top: (traveller + 8) / 2 - 8,
                               child: Opacity(
-                                opacity: (1 - _flow.value).clamp(0.0, 1.0),
+                                opacity: _flow.value < 0.7
+                                    ? 1.0
+                                    : ((1 - _flow.value) / 0.3).clamp(0.0, 1.0), // fades only at the stop
                                 child: Container(
                                   key: const ValueKey('journey-light'),
-                                  width: 12,
-                                  height: 12,
+                                  width: 16,
+                                  height: 16,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: AppColors.berry,
+                                    color: AppColors.brandPink,
                                     boxShadow: [
                                       BoxShadow(
-                                        color: AppColors.berry.withValues(alpha: 0.5),
-                                        blurRadius: 8,
-                                        spreadRadius: 2,
+                                        color: AppColors.brandPink.withValues(alpha: 0.7),
+                                        blurRadius: 10,
+                                        spreadRadius: 3,
                                       ),
                                     ],
                                   ),
@@ -578,8 +580,8 @@ class _WaitJourneyState extends State<WaitJourney> with TickerProviderStateMixin
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: AppColors.berry.withValues(alpha: (1 - _flow.value) * 0.9),
-                                      width: 2.5,
+                                      color: AppColors.brandPink.withValues(alpha: 1 - _flow.value),
+                                      width: 3.5,
                                     ),
                                   ),
                                 ),
