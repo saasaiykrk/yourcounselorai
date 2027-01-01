@@ -68,7 +68,7 @@ funny.
 
 Waiting screens (1 January 2027, `mobile/lib/core/widgets/wait_panel.dart`): Consult, AI-Guided reports, scripts,
 guides, own-topic points and video editing show a journey of the steps that really happen (no made-up percentage),
-the owner's psychology concept cards (`mobile/assets/concepts/concepts.json`: name and one sentence only; sentences
+the owner's psychology concept cards in brand pink (`mobile/assets/concepts/concepts.json`: name and one sentence only; sentences
 claiming proof held back until the owner approves new wording), a quiz made from the cards, a breathing pause, and for
 Consult and AI-Guided "Use the app while you wait" with a "ready" notice. Cards never repeat on a phone until all are
 shown (position kept on the phone only). Nothing of the report is shown before `inspect()` passes (rule 6).

@@ -134,9 +134,12 @@ final conceptsProvider = FutureProvider<List<Concept>>((ref) async {
   }
 });
 
-/// Owner, 1 Jan 2027: the cards in a very light green, so they read as something apart from the journey.
-const _cardTint = Color(0xFFF1F9F3);
-const _cardEdge = Color(0xFFCFE8D6);
+/// Owner, 1 Jan 2027: the cards in full brand pink with white text, set apart from the journey. Berry, the deeper
+/// brand pink, so white text stays easy to read (the logo pink is for large text and graphics only).
+const _cardTint = AppColors.berry;
+const _cardEdge = AppColors.berry;
+const _ink = Colors.white;
+final _inkSoft = Colors.white.withValues(alpha: 0.85);
 
 /// Every [kQuizEvery]th card is a quiz: the sentence as the clue, three names to choose from.
 const kQuizEvery = 4;
@@ -275,21 +278,28 @@ class _ConceptCardsState extends ConsumerState<ConceptCards> {
   Widget _card(Concept c) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Text('DID YOU KNOW?', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+      Text(
+        'DID YOU KNOW?',
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: _inkSoft),
+      ),
       const SizedBox(height: 6),
       Text(
         c.name,
         key: const ValueKey('concept-name'),
-        style: AppText.label.copyWith(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.deepPurple),
+        style: AppText.label.copyWith(fontSize: 18, fontWeight: FontWeight.w800, color: _ink),
       ),
       const SizedBox(height: 4),
-      Text(c.line, key: const ValueKey('concept-line'), style: AppText.body),
+      Text(
+        c.line,
+        key: const ValueKey('concept-line'),
+        style: AppText.body.copyWith(color: _ink, fontWeight: FontWeight.w600),
+      ),
       if (widget.onUseTopic != null)
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
             key: const ValueKey('concept-use'),
-            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: _ink),
             onPressed: () => widget.onUseTopic!(c.name),
             child: const Text('Make a reel on this'),
           ),
@@ -300,11 +310,17 @@ class _ConceptCardsState extends ConsumerState<ConceptCards> {
   Widget _quiz(Concept c, List<String> choices) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Text('QUICK QUIZ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+      Text(
+        'QUICK QUIZ',
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: _inkSoft),
+      ),
       const SizedBox(height: 6),
-      Text('"${c.line}"', style: AppText.body),
+      Text(
+        '"${c.line}"',
+        style: AppText.body.copyWith(color: _ink, fontWeight: FontWeight.w600),
+      ),
       const SizedBox(height: 4),
-      const Text('Which idea is this?', style: AppText.smallMuted),
+      Text('Which idea is this?', style: AppText.smallMuted.copyWith(color: _inkSoft)),
       const SizedBox(height: 8),
       for (final name in choices)
         Padding(
@@ -313,21 +329,20 @@ class _ConceptCardsState extends ConsumerState<ConceptCards> {
             key: ValueKey('quiz-$name'),
             style: OutlinedButton.styleFrom(
               alignment: Alignment.centerLeft,
-              backgroundColor: _picked == null
-                  ? null
-                  : name == c.name
-                  ? AppColors.doneBg
-                  : (name == _picked ? AppColors.checkBg : null),
+              side: const BorderSide(color: _ink, width: 1.5),
+              foregroundColor: _ink,
+              disabledForegroundColor: _picked != null && name == c.name ? AppColors.berry : _inkSoft,
+              backgroundColor: _picked != null && name == c.name ? _ink : null,
             ),
             onPressed: _picked == null ? () => setState(() => _picked = name) : null,
-            child: Text(name, style: AppText.small),
+            child: Text(name, style: const TextStyle(fontSize: 15, height: 1.5, fontWeight: FontWeight.w700)),
           ),
         ),
       if (_picked != null)
         Text(
           _picked == c.name ? 'Right!' : 'It was ${c.name}.',
           key: const ValueKey('quiz-result'),
-          style: AppText.label,
+          style: AppText.label.copyWith(color: _ink),
         ),
     ],
   );
@@ -389,15 +404,19 @@ class _BreathingPauseState extends State<BreathingPause> with SingleTickerProvid
                     height: 120 * size,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: AppColors.royalPurple.withValues(alpha: 0.25),
-                      border: Border.all(color: AppColors.royalPurple, width: 2),
+                      color: _ink.withValues(alpha: 0.25),
+                      border: Border.all(color: _ink, width: 2),
                     ),
                   ),
                 ),
               ),
               const SizedBox(height: 8),
-              Text(inhale ? 'Breathe in…' : 'Breathe out…', style: AppText.label),
-              TextButton(onPressed: widget.onDone, child: const Text('Back to the cards')),
+              Text(inhale ? 'Breathe in…' : 'Breathe out…', style: AppText.label.copyWith(color: _ink)),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: _ink),
+                onPressed: widget.onDone,
+                child: const Text('Back to the cards'),
+              ),
             ],
           );
         },
@@ -428,8 +447,11 @@ enum JourneyTraveller { brain, dot }
 /// What travels along the journey everywhere in the app (the owner chooses from the mock-ups).
 const kJourneyTraveller = JourneyTraveller.brain;
 
-class _WaitJourneyState extends State<WaitJourney> with SingleTickerProviderStateMixin {
+class _WaitJourneyState extends State<WaitJourney> with TickerProviderStateMixin {
   late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+
+  /// The pink ping around the brain and the pink light heading to the next stop (loops; never a progress fill).
+  late final _flow = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
 
   @override
   void didChangeDependencies() {
@@ -437,14 +459,17 @@ class _WaitJourneyState extends State<WaitJourney> with SingleTickerProviderStat
     // Respect "remove animations" in the phone's accessibility settings.
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       _pulse.stop();
+      _flow.stop();
     } else if (!_pulse.isAnimating) {
       _pulse.repeat(reverse: true);
+      _flow.repeat();
     }
   }
 
   @override
   void dispose() {
     _pulse.dispose();
+    _flow.dispose();
     super.dispose();
   }
 
@@ -502,6 +527,65 @@ class _WaitJourneyState extends State<WaitJourney> with SingleTickerProviderStat
                               color: i < at || done ? Colors.white : AppColors.muted,
                             ),
                           ),
+                        ),
+                      // The pink light: from the brain towards the next stop, fading as it gets there, again and again.
+                      if (!done && at < n - 1)
+                        AnimatedBuilder(
+                          animation: _flow,
+                          builder: (context, _) {
+                            final t = Curves.easeInOut.transform(_flow.value);
+                            final from = x(at) + dot / 2;
+                            final to = x(at + 1) + dot / 2;
+                            return Positioned(
+                              left: from + (to - from) * t - 6,
+                              top: (traveller + 8) / 2 - 6,
+                              child: Opacity(
+                                opacity: (1 - _flow.value).clamp(0.0, 1.0),
+                                child: Container(
+                                  key: const ValueKey('journey-light'),
+                                  width: 12,
+                                  height: 12,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: AppColors.berry,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: AppColors.berry.withValues(alpha: 0.5),
+                                        blurRadius: 8,
+                                        spreadRadius: 2,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      // The ping: a pink ring grows out of the brain and fades.
+                      if (!done)
+                        AnimatedBuilder(
+                          animation: _flow,
+                          builder: (context, _) {
+                            final size = traveller * (1 + 0.7 * _flow.value);
+                            return Positioned(
+                              left: x(at) + dot / 2 - size / 2,
+                              top: traveller / 2 - size / 2,
+                              child: IgnorePointer(
+                                child: Container(
+                                  key: const ValueKey('journey-ping'),
+                                  width: size,
+                                  height: size,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: AppColors.berry.withValues(alpha: (1 - _flow.value) * 0.9),
+                                      width: 2.5,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       if (!done)
                         AnimatedPositioned(
