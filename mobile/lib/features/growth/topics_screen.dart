@@ -43,7 +43,7 @@ class _TopicsScreenState extends ConsumerState<TopicsScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => TopicSheet(topic: t),
+      builder: (_) => SafeArea(top: false, child: TopicSheet(topic: t)),
     );
     if (!mounted) return;
     ref.invalidate(todaysTopicsProvider); // a confirmation may have changed

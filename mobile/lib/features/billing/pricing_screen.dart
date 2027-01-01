@@ -42,7 +42,10 @@ class _PricingScreenState extends ConsumerState<PricingScreen> {
             context: context,
             showDragHandle: true,
             isScrollControlled: true,
-            builder: (_) => PeriodSheet(plan: plan, currency: ref.read(billingPlansProvider).value?.currency ?? 'INR'),
+            builder: (_) => SafeArea(
+              top: false,
+              child: PeriodSheet(plan: plan, currency: ref.read(billingPlansProvider).value?.currency ?? 'INR'),
+            ),
           );
     if (period != null && mounted) await _buy(plan.id, period: period);
   }

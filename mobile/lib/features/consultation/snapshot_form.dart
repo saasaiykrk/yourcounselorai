@@ -59,10 +59,29 @@ enum _Issue { identifier, possibleName, badNumber }
 class _SnapshotFormState extends State<SnapshotForm> {
   late final Map<String, _Draft> _drafts = {for (final f in widget.snapshot.fields) f.key: _Draft(f)};
 
+  /// Owner, 1 Jan 2027: one group of questions at a time, with Back / Next and a progress bar.
+  int _page = 0;
+  final _scroll = ScrollController();
+
+  /// The fields asked for this case, by group, in order: one page each.
+  List<MapEntry<String, List<SnapshotField>>> get _groups {
+    final groups = <String, List<SnapshotField>>{};
+    for (final f in _s.fields.where((f) => !f.optional)) {
+      groups.putIfAbsent(f.group, () => []).add(f);
+    }
+    return groups.entries.toList();
+  }
+
+  void _go(int page) {
+    setState(() => _page = page);
+    if (_scroll.hasClients) _scroll.jumpTo(0); // each step starts at its top
+  }
+
   CaseSnapshot get _s => widget.snapshot;
 
   @override
   void dispose() {
+    _scroll.dispose();
     for (final d in _drafts.values) {
       d.text.dispose();
     }
@@ -162,23 +181,53 @@ class _SnapshotFormState extends State<SnapshotForm> {
   @override
   Widget build(BuildContext context) {
     // Asked for this case, by group; the rest (not needed for this case) fold away at the end.
-    final groups = <String, List<SnapshotField>>{};
-    for (final f in _s.fields.where((f) => !f.optional)) {
-      groups.putIfAbsent(f.group, () => []).add(f);
-    }
-    final optional = _s.fields.where((f) => f.optional).toList();
+    final all = _groups;
+    final paged = !widget.editing && all.length > 1;
+    final page = _page.clamp(0, all.isEmpty ? 0 : all.length - 1);
+    final last = !paged || page == all.length - 1;
+    final groups = paged ? [all[page]] : all;
+    final optional = last ? _s.fields.where((f) => f.optional).toList() : const <SnapshotField>[];
     final remaining = _remaining;
     return Column(
       children: [
         Expanded(
           child: ListView(
             key: const ValueKey('snapshot-form'),
+            controller: _scroll,
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              Text(_s.text('form_title'), style: AppText.sectionTitle),
-              const SizedBox(height: 4),
-              Text(_s.text('form_intro'), style: AppText.smallMuted),
-              for (final g in groups.entries) ...[
+              if (paged) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Step ${page + 1} of ${all.length}',
+                        key: const ValueKey('snapshot-step'),
+                        style: AppText.label,
+                      ),
+                    ),
+                    Text(all[page].key, style: AppText.caption),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    key: const ValueKey('snapshot-progress'),
+                    value: (page + 1) / all.length,
+                    minHeight: 6,
+                    backgroundColor: AppColors.line,
+                    color: AppColors.deepPurple,
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (!paged || page == 0) ...[
+                Text(_s.text('form_title'), style: AppText.sectionTitle),
+                const SizedBox(height: 4),
+                Text(_s.text('form_intro'), style: AppText.smallMuted),
+              ],
+              for (final g in groups) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(2, 18, 2, 8),
                   child: Text(g.key.toUpperCase(), style: AppText.caption.copyWith(letterSpacing: 0.8)),
@@ -250,10 +299,36 @@ class _SnapshotFormState extends State<SnapshotForm> {
                       ],
                     )
                   else ...[
-                    FilledButton(
-                      key: const ValueKey('snapshot-continue'),
-                      onPressed: widget.busy || remaining > 0 ? null : () => widget.onSave(_entries(), done: true),
-                      child: Text(widget.busy ? 'Saving…' : _s.text('continue')),
+                    Row(
+                      children: [
+                        if (paged && page > 0) ...[
+                          Expanded(
+                            child: OutlinedButton(
+                              key: const ValueKey('snapshot-back'),
+                              onPressed: widget.busy ? null : () => _go(page - 1),
+                              child: const Text('Back'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                        ],
+                        Expanded(
+                          child: last
+                              ? FilledButton(
+                                  key: const ValueKey('snapshot-continue'),
+                                  onPressed: widget.busy || remaining > 0
+                                      ? null
+                                      : () => widget.onSave(_entries(), done: true),
+                                  // Owner, 1 Jan 2027: "Processing", not "Saving": the answers are being worked on.
+                                  child: Text(widget.busy ? 'Processing…' : _s.text('continue')),
+                                )
+                              : FilledButton(
+                                  key: const ValueKey('snapshot-next'),
+                                  // Free to move on: every required field is still checked before Continue.
+                                  onPressed: widget.busy ? null : () => _go(page + 1),
+                                  child: const Text('Next'),
+                                ),
+                        ),
+                      ],
                     ),
                     TextButton(
                       onPressed: widget.busy || remaining == 0 ? null : _skipRemaining,

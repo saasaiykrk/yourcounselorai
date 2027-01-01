@@ -30,7 +30,10 @@ Future<void> showReportProblem(BuildContext context, {required String screen, St
     isScrollControlled: true,
     useRootNavigator: true,
     useSafeArea: true,
-    builder: (_) => ReportProblemSheet(screen: screen, error: error),
+    builder: (_) => SafeArea(
+      top: false,
+      child: ReportProblemSheet(screen: screen, error: error),
+    ),
   );
 }
 

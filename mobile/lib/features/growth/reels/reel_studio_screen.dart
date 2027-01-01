@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -16,6 +17,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../core/widgets/wait_panel.dart';
 import '../../../core/api/api_exceptions.dart';
 import '../../../core/growth/credits.dart';
 import '../../../core/growth/post_kit.dart';
@@ -1156,30 +1158,32 @@ class _Progress extends StatelessWidget {
         child: Text(job.error ?? 'This reel could not be made. Your credit was given back.', style: AppText.body),
       );
     }
+    // Owner, 1 Jan 2027: the editor's real steps as a journey, with concept cards while it works.
     final current = job.steps.indexOf(job.stepLabel ?? '');
+    const icons = [
+      Icons.search_rounded,
+      Icons.subtitles_rounded,
+      Icons.content_cut_rounded,
+      Icons.movie_creation_rounded,
+      Icons.verified_rounded,
+    ];
+    final stops = [
+      const WaitStop('Video uploaded', Icons.cloud_done_rounded), // the job exists only after the upload
+      for (var i = 0; i < job.steps.length; i++) WaitStop(job.steps[i], i < icons.length ? icons[i] : Icons.circle),
+    ];
     return ListView(
+      key: const ValueKey('rs-progress'),
       padding: const EdgeInsets.all(24),
       children: [
         const Text('Your reel is in the edit room', style: AppText.sectionTitle),
-        const SizedBox(height: 6),
-        const Text('You can leave this screen; editing continues on our side.', style: AppText.smallMuted),
         const SizedBox(height: 16),
-        // The job exists only after the upload finished, so this is always true here.
-        const ListTile(
-          key: ValueKey('rs-uploaded'),
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(Icons.check_circle, color: AppColors.deepPurple),
-          title: Text('Video uploaded', style: AppText.small),
+        WaitPanel(
+          title: 'YOUR VIDEO\'S JOURNEY',
+          stops: stops,
+          current: current < 0 ? 1 : current + 1,
+          timeNote: 'You can leave this screen; editing continues on our side',
+          onUseTopic: (name) => context.push('/growth/own-topic', extra: name),
         ),
-        for (var i = 0; i < job.steps.length; i++)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(
-              i < current ? Icons.check_circle : (i == current ? Icons.radio_button_checked : Icons.circle_outlined),
-              color: i <= current ? AppColors.deepPurple : AppColors.muted,
-            ),
-            title: Text(job.steps[i], style: i == current ? AppText.label : AppText.small),
-          ),
       ],
     );
   }

@@ -561,7 +561,10 @@ class _RegistrationsTabState extends ConsumerState<_RegistrationsTab> {
       isScrollControlled: true,
       useRootNavigator: true,
       showDragHandle: true,
-      builder: (_) => _DecisionSheet(clinician: c, approve: approve, changeLevel: changeLevel),
+      builder: (_) => SafeArea(
+        top: false,
+        child: _DecisionSheet(clinician: c, approve: approve, changeLevel: changeLevel),
+      ),
     );
     if (level != null && mounted) {
       final who = c.fullName ?? c.email;

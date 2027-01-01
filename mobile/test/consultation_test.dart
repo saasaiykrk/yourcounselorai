@@ -308,6 +308,7 @@ void main() {
 
       await _answer(tester, '34, female');
       expect(find.textContaining('Has risk been screened'), findsOneWidget);
+      expect(find.text('Question 2 of at most 8'), findsOneWidget, reason: 'a clear count, not "2 of up to 8"');
       await tester.tap(find.text('Asked and absent')); // quick reply
       await tester.pumpAndSettle();
       expect(find.textContaining('How long has this been going on'), findsOneWidget);

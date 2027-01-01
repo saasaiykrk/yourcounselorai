@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exceptions.dart';
 import '../../core/growth/reels.dart' show guideShareMessage;
 import '../../core/growth/scripts.dart';
 import '../../core/growth/keep_waiting.dart';
+import '../../core/widgets/wait_panel.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -43,6 +45,7 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
   bool _loading = true;
   bool _busy = false;
   bool _waiting = false; // the connection dropped; the server is still making the guide
+  bool _making = false; // a guide is being made (the journey and cards show)
   String? _error;
   final _keyword = TextEditingController();
 
@@ -149,6 +152,7 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
     if (!mounted) return;
     final repo = ref.read(growthRepositoryProvider);
     final before = _guide?.updatedAt;
+    setState(() => _making = true);
     await _run(
       () => keepWaiting<GrowthHandout?>(
         () => repo.handout(
@@ -173,7 +177,12 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
       ),
       cost: cost,
     );
-    if (mounted) setState(() => _waiting = false);
+    if (mounted) {
+      setState(() {
+        _waiting = false;
+        _making = false;
+      });
+    }
   }
 
   Future<void> _open() async {
@@ -541,7 +550,20 @@ class _FreeGuideCardState extends ConsumerState<FreeGuideCard> {
                 style: AppText.caption,
               ),
             ),
-          if (_busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator()),
+          if (_busy && _making)
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: WaitPanel(
+                title: 'MAKING YOUR FREE GUIDE',
+                stops: kGuideStops,
+                current: 1,
+                timeNote: 'Usually about a minute',
+                cards: true,
+                onUseTopic: (name) => context.push('/growth/own-topic', extra: name),
+              ),
+            )
+          else if (_busy)
+            const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator()),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),

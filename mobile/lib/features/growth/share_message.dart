@@ -13,7 +13,10 @@ Future<String?> askShareMessage(BuildContext context, {required String initial, 
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _ShareMessageSheet(initial: initial, what: what),
+    builder: (_) => SafeArea(
+      top: false,
+      child: _ShareMessageSheet(initial: initial, what: what),
+    ),
   );
   // Sent before the share menu opens; not awaited, so a clipboard that never answers can't block the share.
   if (text != null && text.isNotEmpty) unawaited(Clipboard.setData(ClipboardData(text: text)).catchError((_) {}));

@@ -100,7 +100,7 @@ class _MobileNumberFieldState extends State<MobileNumberField> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => const _CountrySheet(),
+      builder: (_) => SafeArea(top: false, child: const _CountrySheet()),
     );
     if (picked == null || !mounted) return;
     _country = picked;

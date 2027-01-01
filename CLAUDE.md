@@ -66,6 +66,13 @@ topic, psychology or general / trending, gets 4 AI-suggested points the counsell
 as for a bank topic. News facts only from the counsellor; the AI never takes a side; sensitive topics as above, never
 funny.
 
+Waiting screens (1 January 2027, `mobile/lib/core/widgets/wait_panel.dart`): Consult, AI-Guided reports, scripts,
+guides, own-topic points and video editing show a journey of the steps that really happen (no made-up percentage),
+the owner's psychology concept cards (`mobile/assets/concepts/concepts.json`: name and one sentence only; sentences
+claiming proof held back until the owner approves new wording), a quiz made from the cards, a breathing pause, and for
+Consult and AI-Guided "Use the app while you wait" with a "ready" notice. Cards never repeat on a phone until all are
+shown (position kept on the phone only). Nothing of the report is shown before `inspect()` passes (rule 6).
+
 AI limits and support (27 December 2026): every Growth AI request passes the AI safety gate (`app/ai_gate.py`:
 per-counsellor failure stop, misuse limits, a pause for everyone, a daily spending ceiling, feature switches; videos
 and Consult too, 27 December: stops lift when their ticket is resolved, every stop shows one "technical issue" message),

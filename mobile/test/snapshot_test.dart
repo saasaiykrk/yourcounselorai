@@ -151,8 +151,23 @@ final _form = find.byKey(const ValueKey('snapshot-form'));
 // The form's own list (text fields have scrollables of their own).
 final _list = find.descendant(of: _form, matching: find.byType(Scrollable)).first;
 
+/// One group per page: press Next until [f] is on the page, then scroll to it.
+Future<void> _reach(WidgetTester tester, Finder f, {double delta = 200}) async {
+  for (var i = 0; ; i++) {
+    try {
+      await tester.scrollUntilVisible(f, delta, scrollable: _list, maxScrolls: 15);
+      return;
+    } on StateError {
+      final next = find.byKey(const ValueKey('snapshot-next'));
+      if (i > 8 || next.evaluate().isEmpty) rethrow;
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+    }
+  }
+}
+
 Future<void> _tap(WidgetTester tester, Finder f) async {
-  await tester.scrollUntilVisible(f, 200, scrollable: _list);
+  await _reach(tester, f);
   await tester.ensureVisible(f); // to the top, clear of the button bar
   await tester.pumpAndSettle();
   await tester.tap(f);
@@ -160,6 +175,16 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 }
 
 Finder _inField(String key, Finder f) => find.descendant(of: find.byKey(ValueKey('snapshot-$key')), matching: f);
+
+/// To the last page, where Continue is.
+Future<void> _toLast(WidgetTester tester) async {
+  final next = find.byKey(const ValueKey('snapshot-next'));
+  while (next.evaluate().isNotEmpty) {
+    await tester.ensureVisible(next);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+  }
+}
 
 FilledButton _continue(WidgetTester tester) =>
     tester.widget<FilledButton>(find.byKey(const ValueKey('snapshot-continue')));
@@ -172,9 +197,13 @@ void main() {
     expect(find.text('From your case'), findsWidgets);
     expect(_inField('age', find.text('From your case')), findsOneWidget);
     expect(find.text('${_defs.length - _prefilled.length} to go'), findsOneWidget);
-    expect(_continue(tester).onPressed, isNull, reason: 'Continue stays off until every field is resolved');
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('snapshot-medications')), 200, scrollable: _list);
+    expect(find.text('Step 1 of 6'), findsOneWidget, reason: 'one group at a time');
+    expect(find.byKey(const ValueKey('snapshot-continue')), findsNothing, reason: 'Next until the last step');
+    await _reach(tester, find.byKey(const ValueKey('snapshot-medications')));
     expect(_inField('medications', find.text('Needs an answer or a status')), findsOneWidget);
+    await _toLast(tester);
+    expect(find.text('Step 6 of 6'), findsOneWidget);
+    expect(_continue(tester).onPressed, isNull, reason: 'Continue stays off until every field is resolved');
   });
 
   testWidgets('CR1-04: every field answered or given a status, then Continue sends the whole snapshot', (tester) async {
@@ -195,6 +224,7 @@ void main() {
         await _tap(tester, find.byKey(ValueKey('status-$key-$status')));
       }
     }
+    await _toLast(tester);
     expect(_continue(tester).onPressed, isNotNull);
     await tester.tap(find.byKey(const ValueKey('snapshot-continue')));
     await tester.pumpAndSettle();
@@ -255,7 +285,7 @@ void main() {
     final repo = _SnapshotRepo();
     await _open(tester, repo);
     final occupation = find.byKey(const ValueKey('snapshot-text-occupation'));
-    await tester.scrollUntilVisible(occupation, 200, scrollable: _list);
+    await _reach(tester, occupation);
     await tester.enterText(occupation, 'IT professional at Infosys');
     await tester.pumpAndSettle();
     expect(find.textContaining('Possible name or employer: Infosys'), findsOneWidget);
@@ -275,7 +305,7 @@ void main() {
     await _open(tester, repo);
     expect(find.text('${_defs.length - _prefilled.length - notNeeded.length} to go'), findsOneWidget);
     expect(find.byKey(const ValueKey('snapshot-education')), findsNothing, reason: 'folded until opened');
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('snapshot-optional')), 300, scrollable: _list);
+    await _reach(tester, find.byKey(const ValueKey('snapshot-optional')), delta: 300);
     expect(find.textContaining('More details (optional) (5)'), findsOneWidget);
     await tester.tap(find.textContaining('More details (optional)'));
     await tester.pumpAndSettle();

@@ -19,7 +19,7 @@ Future<bool> unlockPrinting(BuildContext context, WidgetRef ref, EducationPage p
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (_) => PrintOfferSheet(offer: offer),
+    builder: (_) => SafeArea(top: false, child: PrintOfferSheet(offer: offer)),
   );
   if (!context.mounted || choice == null) return false;
   if (choice == _Choice.plans) {

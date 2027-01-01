@@ -9,6 +9,7 @@ import 'core/config.dart';
 import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
 import 'core/web/web_frame.dart';
+import 'core/widgets/ready_notice.dart';
 import 'router.dart';
 
 Future<void> main() async {
@@ -36,8 +37,13 @@ class YourCounselorApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       routerConfig: router,
-      // The web panel on a wide screen: the app in a centred column, so lines stay readable.
-      builder: kIsWeb ? (context, child) => WebFrame(child: child ?? const SizedBox.shrink()) : null,
+      scaffoldMessengerKey: appMessengerKey,
+      builder: (context, child) {
+        // "Your report is ready", wherever the clinician is in the app.
+        final app = ReadyNotice(router: router, child: child ?? const SizedBox.shrink());
+        // The web panel on a wide screen: the app in a centred column, so lines stay readable.
+        return kIsWeb ? WebFrame(child: app) : app;
+      },
     );
   }
 }
