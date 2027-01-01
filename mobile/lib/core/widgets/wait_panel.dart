@@ -450,7 +450,7 @@ const kJourneyTraveller = JourneyTraveller.brain;
 class _WaitJourneyState extends State<WaitJourney> with TickerProviderStateMixin {
   late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
 
-  /// The pink ping around the brain and the pink light heading to the next stop (loops; never a progress fill).
+  /// The pink light heading to the next stop (loops; never a progress fill). No ring: the brain marks the step.
   late final _flow = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
 
   @override
@@ -557,32 +557,6 @@ class _WaitJourneyState extends State<WaitJourney> with TickerProviderStateMixin
                                         spreadRadius: 3,
                                       ),
                                     ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      // The ping: a pink ring grows out of the brain and fades.
-                      if (!done)
-                        AnimatedBuilder(
-                          animation: _flow,
-                          builder: (context, _) {
-                            final size = traveller * (1 + 0.7 * _flow.value);
-                            return Positioned(
-                              left: x(at) + dot / 2 - size / 2,
-                              top: traveller / 2 - size / 2,
-                              child: IgnorePointer(
-                                child: Container(
-                                  key: const ValueKey('journey-ping'),
-                                  width: size,
-                                  height: size,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: AppColors.brandPink.withValues(alpha: 1 - _flow.value),
-                                      width: 3.5,
-                                    ),
                                   ),
                                 ),
                               ),
