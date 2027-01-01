@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/widgets/wait_panel.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/growth/topics.dart';
 import '../../core/providers.dart';
@@ -14,7 +15,10 @@ import '../../core/widgets/surfaces.dart';
 /// structure as Today's 5. Type it, choose a kind and a style, get 4 points from the AI (free), edit and confirm
 /// them, then write the script as for any topic (server: POST /v1/growth/own-topic/points, then /v1/growth/scripts).
 class OwnTopicScreen extends ConsumerStatefulWidget {
-  const OwnTopicScreen({super.key});
+  const OwnTopicScreen({super.key, this.initialTitle});
+
+  /// From a concept card ("Make a reel on this"): the topic box starts with the concept's name.
+  final String? initialTitle;
 
   @override
   ConsumerState<OwnTopicScreen> createState() => _OwnTopicScreenState();
@@ -23,7 +27,7 @@ class OwnTopicScreen extends ConsumerStatefulWidget {
 class _OwnTopicScreenState extends ConsumerState<OwnTopicScreen> {
   static const pointMax = 48;
 
-  final _title = TextEditingController();
+  late final _title = TextEditingController(text: (widget.initialTitle ?? '').trim());
   final _facts = TextEditingController();
   final _view = TextEditingController();
   final _points = [for (var i = 0; i < 4; i++) TextEditingController()];
@@ -281,9 +285,18 @@ class _OwnTopicScreenState extends ConsumerState<OwnTopicScreen> {
               key: const ValueKey('ot-suggest'),
               icon: const Icon(Icons.auto_awesome_rounded),
               onPressed: _busy ? null : _suggest,
-              label: Text(_busy ? 'Thinking…' : 'Suggest 4 points (free)'),
+              label: Text(_busy ? 'Writing 4 points…' : 'Suggest 4 points (free)'),
             ),
-            if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.only(top: 14),
+                child: WaitPanel(
+                  title: 'WRITING 4 POINTS ON YOUR TOPIC',
+                  stops: kPointsStops,
+                  current: 1,
+                  timeNote: 'Usually under a minute',
+                ),
+              ),
           ] else ...[
             Text('${s['title']}', style: AppText.sectionTitle),
             if (s['style_note'] != null) ...[

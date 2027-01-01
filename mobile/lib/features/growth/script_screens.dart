@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/widgets/wait_panel.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/growth/brand_kit.dart';
 import '../../core/growth/keep_waiting.dart';
@@ -238,7 +239,17 @@ class _ScriptSetupScreenState extends ConsumerState<ScriptSetupScreen> {
                 style: AppText.caption,
               ),
             ),
-          if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
+          if (_busy)
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: WaitPanel(
+                title: 'WRITING YOUR SCRIPT',
+                stops: kScriptStops,
+                current: 1,
+                timeNote: 'Usually under a minute',
+                onUseTopic: (name) => context.push('/growth/own-topic', extra: name),
+              ),
+            ),
         ],
       ),
     );

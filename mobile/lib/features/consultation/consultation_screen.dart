@@ -10,6 +10,8 @@ import '../../core/deid/cleaner.dart';
 import '../../core/security/screen_protection.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/ready_notice.dart';
+import '../../core/widgets/wait_panel.dart';
 import '../../core/widgets/safety_widgets.dart';
 import '../../core/widgets/surfaces.dart';
 import '../consult/check_sheet.dart';
@@ -130,16 +132,22 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
           ),
           titleSpacing: 0,
           title: const Text('Guided consultation', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-          actions: [
-            if (c != null && c.stage == ConsultationStage.questioning)
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: Center(child: Text('${c.questionsAsked} of up to ${c.maxQuestions}', style: AppText.caption)),
-              ),
-          ],
+          // Owner, 1 Jan 2027: a clear count and a bar, not "2 of up to 4".
+          bottom: c != null && c.stage == ConsultationStage.questioning && !s.generating
+              ? _QuestionProgress(
+                  number: (c.question?.number ?? c.questionsAsked).clamp(1, c.maxQuestions),
+                  max: c.maxQuestions,
+                  busy: s.busy,
+                )
+              : null,
         ),
         body: s.generating
-            ? const _Generating()
+            ? _Generating(
+                onLeave: () {
+                  ref.read(backgroundWaitProvider.notifier).start(BackgroundWait.guided);
+                  context.go('/consult');
+                },
+              )
             : c?.snapshot != null && (c!.stage == ConsultationStage.snapshot || _editingSnapshot)
             ? Column(
                 children: [
@@ -448,6 +456,52 @@ class _CaseAssessment extends StatelessWidget {
               ],
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "Question 2 of at most 4", a bar, and a word that it can finish sooner.
+class _QuestionProgress extends StatelessWidget implements PreferredSizeWidget {
+  const _QuestionProgress({required this.number, required this.max, required this.busy});
+
+  final int number;
+  final int max;
+  final bool busy;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(44);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  busy ? 'Preparing the next question…' : 'Question $number of at most $max',
+                  key: const ValueKey('question-progress'),
+                  style: AppText.label,
+                ),
+              ),
+              const Text('may finish sooner', style: AppText.caption),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: number / max,
+              minHeight: 6,
+              backgroundColor: AppColors.line,
+              color: AppColors.deepPurple,
+            ),
+          ),
         ],
       ),
     );
@@ -882,53 +936,31 @@ class _EditFactDialogState extends State<_EditFactDialog> {
   }
 }
 
-class _Generating extends StatefulWidget {
-  const _Generating();
+/// Owner, 1 Jan 2027: the report wait as a journey with concept cards, and a way to use the app meanwhile.
+class _Generating extends StatelessWidget {
+  const _Generating({required this.onLeave});
 
-  @override
-  State<_Generating> createState() => _GeneratingState();
-}
-
-class _GeneratingState extends State<_Generating> {
-  Timer? _ticker;
-  int _elapsed = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => setState(() => _elapsed++));
-  }
-
-  @override
-  void dispose() {
-    _ticker?.cancel();
-    super.dispose();
-  }
+  final VoidCallback onLeave;
 
   @override
   Widget build(BuildContext context) {
-    final clock = '${_elapsed ~/ 60}:${(_elapsed % 60).toString().padLeft(2, '0')}';
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(width: 44, height: 44, child: CircularProgressIndicator(strokeWidth: 3.5)),
-            const SizedBox(height: 20),
-            const Text('Writing your consultation report', textAlign: TextAlign.center, style: AppText.sheetTitle),
-            const SizedBox(height: 8),
-            const Text(
-              'Case summary sent securely · drafting with the clinical knowledge base · safety checks on the report',
-              textAlign: TextAlign.center,
-              style: AppText.smallMuted,
-            ),
-            const SizedBox(height: 12),
-            Text(clock, style: AppText.caption),
-            const SizedBox(height: 6),
-            const Text('Usually 1–3 minutes. Keep the app open.', style: AppText.caption),
-          ],
-        ),
+    return SafeArea(
+      top: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        children: [
+          const Text('Writing your consultation report', style: AppText.sheetTitle),
+          const SizedBox(height: 4),
+          const Text("You'll only see it after it passes the safety checks.", style: AppText.smallMuted),
+          const SizedBox(height: 18),
+          WaitPanel(
+            title: "YOUR CASE'S JOURNEY",
+            stops: kReportStops,
+            current: kReportWritingStop,
+            timeNote: 'Usually 1–3 minutes',
+            onLeave: onLeave,
+          ),
+        ],
       ),
     );
   }

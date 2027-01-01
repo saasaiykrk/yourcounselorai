@@ -29,7 +29,10 @@ Future<bool> showCheckSheet(
     isScrollControlled: true,
     useRootNavigator: true,
     useSafeArea: true,
-    builder: (_) => CheckSheet(text: text, mode: mode, onSend: onSend),
+    builder: (_) => SafeArea(
+      top: false,
+      child: CheckSheet(text: text, mode: mode, onSend: onSend),
+    ),
   );
   return sent ?? false;
 }

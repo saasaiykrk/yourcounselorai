@@ -14,7 +14,7 @@ Future<void> showReportSheet(BuildContext context) {
     isScrollControlled: true,
     useRootNavigator: true,
     useSafeArea: true,
-    builder: (_) => const ReportSheet(),
+    builder: (_) => SafeArea(top: false, child: const ReportSheet()),
   );
 }
 

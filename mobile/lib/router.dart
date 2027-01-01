@@ -74,7 +74,10 @@ GoRouter buildRouter({String initialLocation = '/'}) {
       GoRoute(path: '/calendar/settings', builder: (_, _) => const CalendarSettingsScreen()),
       GoRoute(path: '/growth/brand-kit', builder: (_, _) => const BrandKitScreen()),
       GoRoute(path: '/growth/topics', builder: (_, _) => const TopicsScreen()),
-      GoRoute(path: '/growth/own-topic', builder: (_, _) => const OwnTopicScreen()),
+      GoRoute(
+        path: '/growth/own-topic',
+        builder: (_, state) => OwnTopicScreen(initialTitle: state.extra is String ? state.extra as String : null),
+      ),
       GoRoute(path: '/growth/scripts', builder: (_, _) => const ScriptsListScreen()),
       GoRoute(
         path: '/growth/scripts/new',

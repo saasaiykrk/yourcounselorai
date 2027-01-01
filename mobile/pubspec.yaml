@@ -2,7 +2,7 @@ name: your_counselor
 description: "YourCounselor: clinical reference and documentation aid for registered mental-health professionals."
 publish_to: 'none'
 
-version: 1.0.4+6
+version: 1.0.5+7
 
 environment:
   sdk: ^3.13.4
@@ -46,6 +46,7 @@ flutter:
   assets:
     - assets/brand/
     - assets/reel_previews/
+    - assets/concepts/
 
   # Fonts are bundled so the app never fetches them at runtime.
   # Static weights were cut from the Google Fonts variable files (OFL, see assets/fonts/OFL.txt).

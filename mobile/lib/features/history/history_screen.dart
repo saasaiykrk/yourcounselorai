@@ -278,7 +278,10 @@ class _HistoryConsultScreenState extends ConsumerState<HistoryConsultScreen> {
       isScrollControlled: true,
       useRootNavigator: true,
       showDragHandle: true,
-      builder: (_) => _LabelSheet(consultId: d.id, current: d.title),
+      builder: (_) => SafeArea(
+        top: false,
+        child: _LabelSheet(consultId: d.id, current: d.title),
+      ),
     );
     if (saved == true) {
       _changed = true;

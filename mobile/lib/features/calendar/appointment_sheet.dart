@@ -17,7 +17,10 @@ Future<bool?> showAppointmentSheet(BuildContext context, Appointment a) async {
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => AppointmentSheet(appointment: a, onTagged: () => tagged = true),
+    builder: (_) => SafeArea(
+      top: false,
+      child: AppointmentSheet(appointment: a, onTagged: () => tagged = true),
+    ),
   );
   return r == true || tagged;
 }
@@ -52,7 +55,7 @@ Future<bool?> showAddAppointmentSheet(BuildContext context, DateTime day) => sho
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,
-  builder: (_) => AddAppointmentSheet(day: day),
+  builder: (_) => SafeArea(top: false, child: AddAppointmentSheet(day: day)),
 );
 
 class AppointmentSheet extends ConsumerStatefulWidget {
