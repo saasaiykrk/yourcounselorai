@@ -537,24 +537,22 @@ class _WaitJourneyState extends State<WaitJourney> with TickerProviderStateMixin
                             final from = x(at) + dot / 2;
                             final to = x(at + 1) + dot / 2;
                             return Positioned(
-                              left: from + (to - from) * t - 8,
-                              top: (traveller + 8) / 2 - 8,
+                              left: from + (to - from) * t - 6,
+                              top: (traveller + 8) / 2 - 6,
                               child: Opacity(
-                                opacity: _flow.value < 0.7
-                                    ? 1.0
-                                    : ((1 - _flow.value) / 0.3).clamp(0.0, 1.0), // fades only at the stop
+                                opacity: (1 - _flow.value).clamp(0.0, 1.0),
                                 child: Container(
                                   key: const ValueKey('journey-light'),
-                                  width: 16,
-                                  height: 16,
+                                  width: 12,
+                                  height: 12,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     color: AppColors.berry,
                                     boxShadow: [
                                       BoxShadow(
-                                        color: AppColors.berry.withValues(alpha: 0.7),
-                                        blurRadius: 10,
-                                        spreadRadius: 3,
+                                        color: AppColors.berry.withValues(alpha: 0.5),
+                                        blurRadius: 8,
+                                        spreadRadius: 2,
                                       ),
                                     ],
                                   ),
@@ -580,8 +578,8 @@ class _WaitJourneyState extends State<WaitJourney> with TickerProviderStateMixin
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: AppColors.berry.withValues(alpha: 1 - _flow.value),
-                                      width: 3.5,
+                                      color: AppColors.berry.withValues(alpha: (1 - _flow.value) * 0.9),
+                                      width: 2.5,
                                     ),
                                   ),
                                 ),
