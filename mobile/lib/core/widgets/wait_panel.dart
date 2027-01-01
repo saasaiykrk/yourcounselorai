@@ -134,6 +134,10 @@ final conceptsProvider = FutureProvider<List<Concept>>((ref) async {
   }
 });
 
+/// Owner, 1 Jan 2027: the cards in a very light green, so they read as something apart from the journey.
+const _cardTint = Color(0xFFF1F9F3);
+const _cardEdge = Color(0xFFCFE8D6);
+
 /// Every [kQuizEvery]th card is a quiz: the sentence as the clue, three names to choose from.
 const kQuizEvery = 4;
 
@@ -234,9 +238,9 @@ class _ConceptCardsState extends ConsumerState<ConceptCards> {
             key: ValueKey('concept-$_position-${quiz != null}'),
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
             decoration: BoxDecoration(
-              color: AppColors.lavender.withValues(alpha: 0.35),
+              color: _cardTint,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.line),
+              border: Border.all(color: _cardEdge),
             ),
             child: quiz == null ? _card(c) : _quiz(c, quiz),
           ),
@@ -363,9 +367,9 @@ class _BreathingPauseState extends State<BreathingPause> with SingleTickerProvid
       key: const ValueKey('breathing'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.lavender.withValues(alpha: 0.35),
+        color: _cardTint,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: _cardEdge),
       ),
       child: AnimatedBuilder(
         animation: _c,
