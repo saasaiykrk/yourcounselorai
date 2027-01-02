@@ -8,7 +8,6 @@ import '../../core/demo/preview_data.dart';
 import '../../core/deid/cleaner.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/layout.dart';
-import '../../core/widgets/ready_notice.dart';
 import '../../core/widgets/wait_panel.dart';
 import 'consult_controller.dart';
 
@@ -60,13 +59,6 @@ class _DraftingScreenState extends ConsumerState<DraftingScreen> {
     });
   }
 
-  /// "Use the app while you wait": the server keeps writing; a notice offers the reply when it is ready.
-  void _leave() {
-    _left = true;
-    ref.read(backgroundWaitProvider.notifier).start(BackgroundWait.consult);
-    context.go('/consult');
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.listen(consultControllerProvider, (_, next) => _maybeFinish(next));
@@ -87,8 +79,7 @@ class _DraftingScreenState extends ConsumerState<DraftingScreen> {
             title: "YOUR CASE'S JOURNEY",
             stops: kReportStops,
             current: _current,
-            timeNote: 'Usually 1–2 minutes',
-            onLeave: state is ConsultSending ? _leave : null,
+            timeNote: 'Usually 1–2 minutes. It opens here by itself',
           ),
         ],
       ),

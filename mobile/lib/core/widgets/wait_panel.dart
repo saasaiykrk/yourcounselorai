@@ -633,9 +633,6 @@ class WaitPanel extends StatefulWidget {
     required this.stops,
     required this.current,
     required this.timeNote,
-    this.onLeave,
-    this.leaveLabel = 'Use the app while you wait',
-    this.leaveNote = "We'll tell you when it's ready.",
     this.onUseTopic,
     this.showClock = true,
     this.cards = true,
@@ -646,9 +643,6 @@ class WaitPanel extends StatefulWidget {
   final List<WaitStop> stops;
   final int current;
   final String timeNote;
-  final VoidCallback? onLeave;
-  final String leaveLabel;
-  final String leaveNote;
   final void Function(String name)? onUseTopic;
   final bool showClock;
   final bool cards;
@@ -691,17 +685,6 @@ class _WaitPanelState extends State<WaitPanel> {
           key: const ValueKey('wait-time'),
           style: AppText.smallMuted.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
         ),
-        if (widget.onLeave != null) ...[
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            key: const ValueKey('wait-leave'),
-            onPressed: widget.onLeave,
-            icon: const Icon(Icons.notifications_active_outlined, size: 18),
-            label: Text(widget.leaveLabel),
-          ),
-          const SizedBox(height: 4),
-          Text(widget.leaveNote, textAlign: TextAlign.center, style: AppText.caption),
-        ],
         if (widget.cards) ...[const SizedBox(height: 18), ConceptCards(onUseTopic: widget.onUseTopic)],
       ],
     );

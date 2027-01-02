@@ -64,7 +64,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstra
 from typing import Annotated
 
 from . import account_page, ai_admin_api, ai_gate, ai_gate_api, support_api, billing_api, booking_api, byok, crisis_card, db, deid, demo, demo_api, demo_db, demo_videos, education, privacy_page, status_page, web_panel
-from . import notify
+from . import history_view, notify
 from .ai_settings import AiStore, ModelRouter
 from .consultation import ConsultationEngine, ConsultationError, public_view
 from .growth import api as growth_api
@@ -773,7 +773,16 @@ def history_list(q: str | None = Query(None, max_length=100), mode: str | None =
                  c: dict = Depends(verified_clinician)):
     q = (q or "").strip() or None
     rows = _dev_history.list(c["id"], q, mode) if CFG.dev_mode else db.list_history(c["id"], q, mode)
-    return {"consults": [{k: v for k, v in r.items() if k != "hidden_at"} for r in rows]}
+    return {"consults": [_history_row(r) for r in rows]}
+
+
+def _history_row(r: dict) -> dict:
+    """One History list row; a guided consultation's preview in the clinician's words (app/history_view.py)."""
+    out = {k: v for k, v in r.items() if k not in ("hidden_at", "first_input")}
+    tidy = history_view.guided_preview(r.get("first_input") or r.get("preview") or "")
+    if tidy is not None:
+        out["preview"] = tidy
+    return out
 
 
 @app.get("/v1/history/{conv_id}")
@@ -1183,7 +1192,7 @@ def admin_clinician_consults(clinician_id: uuid.UUID, q: str | None = Query(None
     else:
         rows = db.list_history(clinician_id, q, None, limit=200, include_hidden=True)
         db.audit(a["id"], "view_consult_list", clinician_id, {"q": bool(q)})
-    return {"consults": rows}
+    return {"consults": [_history_row(r) | {"hidden_at": r.get("hidden_at")} for r in rows]}
 
 
 @app.get("/v1/admin/consults/{conv_id}")

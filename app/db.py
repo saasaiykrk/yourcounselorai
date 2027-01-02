@@ -455,6 +455,7 @@ def list_history(cid, q: str | None = None, mode: str | None = None, limit: int 
         return c.execute(
             f"""select c.id, c.title, c.created_at, c.hidden_at, max(t.created_at) as last_at, count(t.id) as turns,
                        left((array_agg(t.input_deid order by t.created_at))[1], 160) as preview,
+                       left((array_agg(t.input_deid order by t.created_at))[1], 4000) as first_input,
                        array_agg(distinct t.requested_mode) as modes,
                        (array_agg(t.status order by t.created_at desc))[1] as last_status
                 from conversations c join turns t on t.conversation_id = c.id

@@ -15,6 +15,7 @@ import '../../core/widgets/layout.dart';
 import '../../core/widgets/surfaces.dart';
 import '../consult/reply_markdown.dart';
 import '../consult/report_pdf_action.dart';
+import 'guided_case.dart';
 
 /// The clinician's past consults. Fetched from the server each time and kept
 /// in memory only; nothing is written to the phone.
@@ -392,7 +393,10 @@ class ConsultTurnsView extends StatelessWidget {
           AppCard(
             color: AppColors.background,
             padding: const EdgeInsets.all(12),
-            child: SelectableText(t.input, style: AppText.small),
+            child: switch (GuidedCase.parse(t.input)) {
+              final GuidedCase g => GuidedCaseView(g),
+              null => SelectableText(t.input, style: AppText.small),
+            },
           ),
           const SizedBox(height: 12),
           if (t.delivered) ...[

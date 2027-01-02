@@ -26,6 +26,8 @@ class PageBody extends StatelessWidget {
         children: [
           Expanded(
             child: SingleChildScrollView(
+              // Scrolling the page closes the keyboard (owner, 2 Jan 2027).
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: padding,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _spaced(children, gap)),
             ),

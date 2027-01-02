@@ -115,7 +115,7 @@ class DevHistoryStore:
     def _summary(self, c: dict) -> dict:
         t = c["turns"]
         return {"id": c["id"], "title": c["title"], "created_at": c["created_at"], "hidden_at": c["hidden_at"],
-                "last_at": t[-1]["created_at"], "turns": len(t), "preview": t[0]["input_deid"][:160],
+                "last_at": t[-1]["created_at"], "turns": len(t), "preview": t[0]["input_deid"][:160], "first_input": t[0]["input_deid"][:4000],
                 "modes": sorted({x["requested_mode"] for x in t}), "last_status": t[-1]["status"]}
 
     def list(self, owner: str, q: str | None, mode: str | None, include_hidden: bool = False) -> list[dict]:

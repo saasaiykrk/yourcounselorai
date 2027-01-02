@@ -82,8 +82,10 @@ class ConsultationController extends Notifier<GuidedState> {
     return _run(() => _repo.start(text: text, redactionCounts: redactionCounts));
   }
 
-  /// Opens an unfinished consultation from the server.
+  /// Opens an unfinished consultation from the server. If its report is being written right now (the screen was
+  /// closed and opened again), the wait goes on instead: reloading would lose the report on its way.
   Future<bool> resume(String id) {
+    if (state.generating && state.consultation?.id == id) return Future.value(true);
     clear();
     return _run(() => _repo.get(id));
   }
@@ -178,6 +180,17 @@ class ConsultationController extends Notifier<GuidedState> {
       return null;
     } on ApiException catch (e) {
       if (generation != _generation) return null;
+      if (e is Conflict && e.detail == kBusy) {
+        // The report is already being written (asked for before, then the screen was closed): wait for that one,
+        // never a second request or a second credit.
+        final found = await _recoverReport(c.id, sentAt, generation);
+        if (generation != _generation) return null;
+        if (found != null) {
+          ref.invalidate(billingStatusProvider);
+          state = state.copyWith(consultation: found, busy: false, generating: false);
+          return found.reply;
+        }
+      }
       state = state.copyWith(busy: false, generating: false, error: e);
       return null;
     } catch (_) {

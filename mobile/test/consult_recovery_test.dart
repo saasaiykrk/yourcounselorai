@@ -1,6 +1,7 @@
 // The app lost its connection while a report was being written (for example, it went to the
 // background): it must pick up the finished reply instead of showing "can't be reached", and must
 // never start (and pay for) a second report for the same request.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -131,6 +132,42 @@ void main() {
     expect(c.read(consultationControllerProvider).error, isNull);
   });
 
+  test('guided report: if it is already being written (screen closed, opened again), it waits for that one', () async {
+    final repo = _Guided(readyAfter: 3, reportError: const Conflict(kBusy));
+    final c = ProviderContainer(
+      overrides: [
+        consultationRepositoryProvider.overrideWithValue(repo),
+        consultRecoveryProvider.overrideWithValue((
+          within: const Duration(seconds: 2),
+          every: const Duration(milliseconds: 10),
+        )),
+      ],
+    );
+    addTearDown(c.dispose);
+    final ctl = c.read(consultationControllerProvider.notifier);
+    await ctl.resume('g1');
+    final reply = await ctl.generateReport();
+    expect(reply?.text, 'MODE: A | the report');
+    expect(repo.reports, 1, reason: 'one request: the running one is picked up, never a second one');
+    expect(c.read(consultationControllerProvider).error, isNull, reason: 'no "Still working on your last step"');
+  });
+
+  test('guided: opening the consultation again while its report is being written keeps waiting', () async {
+    final repo = _Guided(readyAfter: 1000, reportHold: true);
+    final c = ProviderContainer(overrides: [consultationRepositoryProvider.overrideWithValue(repo)]);
+    addTearDown(c.dispose);
+    final ctl = c.read(consultationControllerProvider.notifier);
+    await ctl.resume('g1');
+    unawaited(ctl.generateReport());
+    await Future<void>.delayed(Duration.zero);
+    expect(c.read(consultationControllerProvider).generating, isTrue);
+    final getsBefore = repo.gets;
+    await ctl.resume('g1');
+    expect(c.read(consultationControllerProvider).generating, isTrue, reason: 'still the wait screen, not Generate');
+    expect(repo.gets, getsBefore, reason: 'not reloaded, so the report on its way is not lost');
+    repo.release();
+  });
+
   test('API: the result is fetched by request id; not ready is null', () async {
     final seen = <String>[];
     var ready = false;
@@ -183,9 +220,13 @@ ResponseBody _json(int status, Object body) => ResponseBody.fromString(
 
 /// Guided consultation whose report call loses its connection; the report is saved on the server.
 class _Guided implements ConsultationRepository {
-  _Guided({required this.readyAfter});
+  _Guided({required this.readyAfter, this.reportError = const NetworkProblem(), this.reportHold = false});
 
   final int readyAfter;
+  final ApiException reportError;
+  final bool reportHold;
+  final _hold = Completer<void>();
+  void release() => _hold.complete();
   int reports = 0;
   int gets = 0;
 
@@ -205,7 +246,8 @@ class _Guided implements ConsultationRepository {
   @override
   Future<(Consultation, ConsultReply)> report(String id, {bool force = false, bool useOwnKey = false}) async {
     reports++;
-    throw const NetworkProblem();
+    if (reportHold) await _hold.future;
+    throw reportError;
   }
 
   @override
