@@ -210,6 +210,7 @@ class _SnapshotFormState extends State<SnapshotForm> {
       children: [
         Expanded(
           child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             key: const ValueKey('snapshot-form'),
             controller: _scroll,
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),

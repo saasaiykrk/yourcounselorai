@@ -604,7 +604,7 @@ ApiException mapStatus(int? status, Object? body) {
     401 => const Unauthorized(),
     403 => const NotVerified(),
     404 => const NotFound(),
-    409 => Conflict(detail is String ? detail : null),
+    409 => Conflict(detail is String ? detail : (error == kBusy ? kBusy : null)),
     429 => const DailyLimitReached(),
     422 when detail is Map && detail['error'] == 'identifiers_detected' => IdentifiersDetected([
       for (final t in (detail['types'] as List? ?? const [])) '$t',

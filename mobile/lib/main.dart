@@ -8,8 +8,8 @@ import 'core/auth/auth_service.dart';
 import 'core/config.dart';
 import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/keyboard.dart';
 import 'core/web/web_frame.dart';
-import 'core/widgets/ready_notice.dart';
 import 'router.dart';
 
 Future<void> main() async {
@@ -37,10 +37,9 @@ class YourCounselorApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       routerConfig: router,
-      scaffoldMessengerKey: appMessengerKey,
       builder: (context, child) {
-        // "Your report is ready", wherever the clinician is in the app.
-        final app = ReadyNotice(router: router, child: child ?? const SizedBox.shrink());
+        // Owner, 2 Jan 2027: a tap outside a text box closes the keyboard, on every screen.
+        final app = TapOutsideClosesKeyboard(child: child ?? const SizedBox.shrink());
         // The web panel on a wide screen: the app in a centred column, so lines stay readable.
         return kIsWeb ? WebFrame(child: app) : app;
       },

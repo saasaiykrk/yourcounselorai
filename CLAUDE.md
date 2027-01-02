@@ -69,8 +69,9 @@ funny.
 Waiting screens (1 January 2027, `mobile/lib/core/widgets/wait_panel.dart`): Consult, AI-Guided reports, scripts,
 guides, own-topic points and video editing show a journey of the steps that really happen (no made-up percentage),
 the owner's psychology concept cards in brand pink (`mobile/assets/concepts/concepts.json`: name and one sentence only; sentences
-claiming proof held back until the owner approves new wording), a quiz made from the cards, a breathing pause, and for
-Consult and AI-Guided "Use the app while you wait" with a "ready" notice. Cards never repeat on a phone until all are
+claiming proof held back until the owner approves new wording), a quiz made from the cards and a breathing pause. The clinician stays on the
+wait screen and the report opens by itself (2 January 2027: "Use the app while you wait" removed; coming back to a
+consultation whose report is being written shows the wait, never a second request or credit). Cards never repeat on a phone until all are
 shown (position kept on the phone only). Nothing of the report is shown before `inspect()` passes (rule 6).
 
 AI limits and support (27 December 2026): every Growth AI request passes the AI safety gate (`app/ai_gate.py`:

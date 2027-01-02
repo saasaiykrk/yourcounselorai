@@ -10,7 +10,6 @@ import '../../core/deid/cleaner.dart';
 import '../../core/security/screen_protection.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/ready_notice.dart';
 import '../../core/widgets/wait_panel.dart';
 import '../../core/widgets/safety_widgets.dart';
 import '../../core/widgets/surfaces.dart';
@@ -87,14 +86,19 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
 
   Future<void> _send([String? option]) => _cleanThen(option ?? _answer.text, _ctrl.answer);
 
-  Future<void> _generate({required bool force}) async {
-    final router = GoRouter.of(context);
-    final reply = await _ctrl.generateReport(force: force);
-    if (reply == null || !mounted) return;
+  // The report opens when it is ready, from [build]'s listener, so it also opens when this screen was closed and
+  // opened again while the report was being written.
+  Future<void> _generate({required bool force}) => _ctrl.generateReport(force: force);
+
+  bool _opened = false;
+
+  void _openReport(ConsultReply reply) {
+    if (_opened || !mounted) return;
+    _opened = true;
     // Show it on the existing reply screen; follow-ups continue the same conversation.
     ref.read(consultControllerProvider.notifier).showReply(reply);
     final (route, extra) = routeForOutcome(ConsultReplied(reply));
-    router.pushReplacement(route, extra: extra);
+    GoRouter.of(context).pushReplacement(route, extra: extra);
   }
 
   Future<bool> _saveSnapshot(Map<String, SnapshotEntry> fields, {bool done = false, bool skipRemaining = false}) async {
@@ -119,7 +123,13 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(consultationControllerProvider);
-    ref.listen(consultationControllerProvider, (_, _) => _scrollToEnd());
+    ref.listen(consultationControllerProvider, (prev, next) {
+      _scrollToEnd();
+      final reply = next.consultation?.reply;
+      if (prev != null && prev.generating && !next.generating && reply != null && next.error == null) {
+        _openReport(reply);
+      }
+    });
     final c = s.consultation;
 
     return ProtectedScreen(
@@ -142,12 +152,7 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
               : null,
         ),
         body: s.generating
-            ? _Generating(
-                onLeave: () {
-                  ref.read(backgroundWaitProvider.notifier).start(BackgroundWait.guided);
-                  context.go('/consult');
-                },
-              )
+            ? const _Generating()
             : c?.snapshot != null && (c!.stage == ConsultationStage.snapshot || _editingSnapshot)
             ? Column(
                 children: [
@@ -173,6 +178,7 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
                   children: [
                     Expanded(
                       child: ListView(
+                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                         controller: _scroll,
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                         children: [
@@ -181,7 +187,8 @@ class _ConsultationScreenState extends ConsumerState<ConsultationScreen> {
                           else if (c != null && c.caseSummary.isNotEmpty)
                             _Bubble(mine: false, label: 'Case so far', text: c.caseSummary),
                           if (c != null) ..._conversation(c),
-                          if (s.busy) const _Thinking(),
+                          // While questioning, the bar at the top already says "Preparing the next question…".
+                          if (s.busy && c?.stage != ConsultationStage.questioning) const _Thinking(),
                           if (s.error != null && !s.busy)
                             _ErrorCard(error: s.error!, onRetry: c == null ? null : _ctrl.retry),
                           if (c != null && !s.busy) ..._stageBody(c),
@@ -666,8 +673,8 @@ class _ReadyCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             c.snapshot == null
-                ? 'Takes 1–3 minutes. The report always has the same sections; anything not provided is marked.'
-                : 'Takes 1–3 minutes. The report always has the same sections.',
+                ? 'Takes 1–3 minutes and opens by itself: please stay here. Anything not provided is marked.'
+                : 'Takes 1–3 minutes and opens by itself: please stay here.',
             textAlign: TextAlign.center,
             style: AppText.caption,
           ),
@@ -938,9 +945,7 @@ class _EditFactDialogState extends State<_EditFactDialog> {
 
 /// Owner, 1 Jan 2027: the report wait as a journey with concept cards, and a way to use the app meanwhile.
 class _Generating extends StatelessWidget {
-  const _Generating({required this.onLeave});
-
-  final VoidCallback onLeave;
+  const _Generating();
 
   @override
   Widget build(BuildContext context) {
@@ -957,8 +962,7 @@ class _Generating extends StatelessWidget {
             title: "YOUR CASE'S JOURNEY",
             stops: kReportStops,
             current: kReportWritingStop,
-            timeNote: 'Usually 1–3 minutes',
-            onLeave: onLeave,
+            timeNote: 'Usually 1–3 minutes. It opens here by itself',
           ),
         ],
       ),

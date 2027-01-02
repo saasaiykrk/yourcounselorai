@@ -6,12 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
-import 'package:your_counselor/core/api/api_exceptions.dart';
-import 'package:your_counselor/core/content/safety_content.dart';
-import 'package:your_counselor/core/widgets/ready_notice.dart';
 import 'package:your_counselor/core/widgets/wait_panel.dart';
-import 'package:your_counselor/features/consult/consult_controller.dart';
 
 const _three = [Concept('Alpha Effect', 'One.'), Concept('Beta Bias', 'Two.'), Concept('Gamma Gap', 'Three.')];
 
@@ -147,46 +142,5 @@ void main() {
     expect(find.byIcon(Icons.psychology_rounded), findsOneWidget);
     expect(find.byIcon(Icons.check_rounded), findsNWidgets(3), reason: 'phone, cleaner and secure send are done');
     await tester.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('"Use the app while you wait": the reply is offered when it is ready', (tester) async {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final router = GoRouter(
-      routes: [
-        GoRoute(
-          path: '/',
-          builder: (_, _) => const Scaffold(body: Text('home')),
-        ),
-        GoRoute(
-          path: '/reply',
-          builder: (_, _) => const Scaffold(body: Text('the reply')),
-        ),
-      ],
-    );
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp.router(
-          routerConfig: router,
-          scaffoldMessengerKey: appMessengerKey,
-          builder: (context, child) => ReadyNotice(router: router, child: child!),
-        ),
-      ),
-    );
-    final consult = container.read(consultControllerProvider.notifier);
-    // Without "Use the app while you wait" nothing is shown (the waiting screen opens the reply itself).
-    consult.state = const ConsultSending(ConsultMode.auto);
-    consult.state = const ConsultFailed(ServerProblem(null));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('ready-notice')), findsNothing);
-
-    container.read(backgroundWaitProvider.notifier).start(BackgroundWait.consult);
-    consult.state = const ConsultSending(ConsultMode.auto);
-    await tester.pump();
-    consult.state = const ConsultFailed(ServerProblem(null));
-    await tester.pumpAndSettle();
-    expect(find.text('Your consult could not be finished.'), findsOneWidget);
-    expect(container.read(backgroundWaitProvider), isNull, reason: 'told once');
   });
 }

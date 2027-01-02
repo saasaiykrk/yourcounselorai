@@ -35,6 +35,9 @@ final class DailyLimitReached extends ApiException {
 
 /// 409: the request does not fit where things are, e.g. the previous step of a
 /// guided consultation is still being processed, or more information is needed.
+/// [Conflict.detail] when the server is still working on the previous step of this consultation.
+const kBusy = 'busy';
+
 final class Conflict extends ApiException {
   const Conflict([this.detail]);
 
