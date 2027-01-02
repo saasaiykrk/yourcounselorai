@@ -196,14 +196,21 @@ void main() {
     expect(_form, findsOneWidget, reason: 'the form comes before any question');
     expect(find.text('From your case'), findsWidgets);
     expect(_inField('age', find.text('From your case')), findsOneWidget);
-    expect(find.text('${_defs.length - _prefilled.length} to go'), findsOneWidget);
+    expect(find.text('3 questions left on this step. You can come back to them.'), findsOneWidget);
+    expect(find.text('Client · 3 to answer'), findsOneWidget);
     expect(find.text('Step 1 of 6'), findsOneWidget, reason: 'one group at a time');
     expect(find.byKey(const ValueKey('snapshot-continue')), findsNothing, reason: 'Next until the last step');
     await _reach(tester, find.byKey(const ValueKey('snapshot-medications')));
     expect(_inField('medications', find.text('Needs an answer or a status')), findsOneWidget);
     await _toLast(tester);
     expect(find.text('Step 6 of 6'), findsOneWidget);
-    expect(_continue(tester).onPressed, isNull, reason: 'Continue stays off until every field is resolved');
+    // Owner, 1 Jan 2027: Continue is never grey; with answers missing it goes to the first step that needs one.
+    await tester.tap(find.byKey(const ValueKey('snapshot-continue')));
+    await tester.pumpAndSettle();
+    expect(repo.saves, isEmpty, reason: 'nothing is sent while a required field is open');
+    expect(find.text('Step 1 of 6'), findsOneWidget, reason: 'Client is the first step with an open question');
+    expect(find.byKey(const ValueKey('snapshot-missing')), findsOneWidget);
+    expect(find.textContaining('to answer'), findsOneWidget);
   });
 
   testWidgets('CR1-04: every field answered or given a status, then Continue sends the whole snapshot', (tester) async {

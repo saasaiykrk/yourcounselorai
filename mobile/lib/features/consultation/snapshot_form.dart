@@ -61,6 +61,9 @@ class _SnapshotFormState extends State<SnapshotForm> {
 
   /// Owner, 1 Jan 2027: one group of questions at a time, with Back / Next and a progress bar.
   int _page = 0;
+
+  /// Continue was tapped with answers missing: the step it took the clinician to says what to do.
+  bool _showMissing = false;
   final _scroll = ScrollController();
 
   /// The fields asked for this case, by group, in order: one page each.
@@ -70,6 +73,20 @@ class _SnapshotFormState extends State<SnapshotForm> {
       groups.putIfAbsent(f.group, () => []).add(f);
     }
     return groups.entries.toList();
+  }
+
+  /// Owner, 1 Jan 2027: Continue with answers missing goes to the first step that needs one, instead of staying grey.
+  void _goToMissing() {
+    final all = _groups;
+    var target = all.length - 1; // optional fields with a problem are on the last step
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].value.any((f) => !_ok(f))) {
+        target = i;
+        break;
+      }
+    }
+    _showMissing = true;
+    _go(target);
   }
 
   void _go(int page) {
@@ -188,6 +205,7 @@ class _SnapshotFormState extends State<SnapshotForm> {
     final groups = paged ? [all[page]] : all;
     final optional = last ? _s.fields.where((f) => f.optional).toList() : const <SnapshotField>[];
     final remaining = _remaining;
+    final pageMissing = paged ? all[page].value.where((f) => !_ok(f)).length : 0;
     return Column(
       children: [
         Expanded(
@@ -206,7 +224,11 @@ class _SnapshotFormState extends State<SnapshotForm> {
                         style: AppText.label,
                       ),
                     ),
-                    Text(all[page].key, style: AppText.caption),
+                    Text(
+                      pageMissing > 0 ? '${all[page].key} · $pageMissing to answer' : all[page].key,
+                      key: const ValueKey('snapshot-step-left'),
+                      style: pageMissing > 0 ? AppText.caption.copyWith(color: AppColors.checkInk) : AppText.caption,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -221,6 +243,23 @@ class _SnapshotFormState extends State<SnapshotForm> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                if (_showMissing && pageMissing > 0)
+                  Container(
+                    key: const ValueKey('snapshot-missing'),
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 6),
+                    decoration: BoxDecoration(
+                      color: AppColors.checkBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.checkBorder),
+                    ),
+                    child: Text(
+                      pageMissing == 1
+                          ? 'Answer the highlighted question, or choose Not known, to continue.'
+                          : 'Answer the $pageMissing highlighted questions, or choose Not known, to continue.',
+                      style: AppText.small,
+                    ),
+                  ),
               ],
               if (!paged || page == 0) ...[
                 Text(_s.text('form_title'), style: AppText.sectionTitle),
@@ -269,7 +308,19 @@ class _SnapshotFormState extends State<SnapshotForm> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (remaining > 0)
+                  if (paged && !last && pageMissing > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        pageMissing == 1
+                            ? '1 question left on this step. You can come back to it.'
+                            : '$pageMissing questions left on this step. You can come back to them.',
+                        key: const ValueKey('snapshot-step-note'),
+                        textAlign: TextAlign.center,
+                        style: AppText.caption,
+                      ),
+                    )
+                  else if (remaining > 0)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: Text(
@@ -315,8 +366,11 @@ class _SnapshotFormState extends State<SnapshotForm> {
                           child: last
                               ? FilledButton(
                                   key: const ValueKey('snapshot-continue'),
-                                  onPressed: widget.busy || remaining > 0
+                                  // Never grey for missing answers: it shows which step still needs one.
+                                  onPressed: widget.busy
                                       ? null
+                                      : remaining > 0
+                                      ? _goToMissing
                                       : () => widget.onSave(_entries(), done: true),
                                   // Owner, 1 Jan 2027: "Processing", not "Saving": the answers are being worked on.
                                   child: Text(widget.busy ? 'Processing…' : _s.text('continue')),
